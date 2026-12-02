@@ -525,7 +525,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
         [[false, "Recreate it"], [true, "Swap into photo"]],
         chooseEdit,
         <InfoTip label="Recreate or edit">
-          Recreate it (the default): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. For a quick fixed swap with no prompt writing, use Direct swap. Only for photos you have the rights to. You can switch after writing.
+          Recreate it (the default): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. Only for photos you have the rights to. You can switch after writing.
         </InfoTip>,
       )}
     </div>

@@ -1,23 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { InfoTip } from "@/components/info-tip";
-import { DIRECT_SWAP_TIP } from "@/lib/tips";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { GenerateImage } from "@/components/generate-image";
 import { ImageDrop } from "@/components/image-drop";
 import { uploadImage } from "@/components/image-slot";
 import { useToast } from "@/components/toast";
-import { swapPromptFor, writeSwapStandalone } from "@/app/(app)/inject/actions";
+import { swapPromptFor } from "@/app/(app)/inject/actions";
 import { useGeneration } from "@/components/app-context";
-import { CopyOpen } from "@/components/copy-open";
-import { AttachStrip, TaggedPrompt } from "@/components/attach-strip";
-import type { StandalonePrompt } from "@/lib/inject-standalone";
 import { chipItem } from "@/components/ui/segmented";
 import { CharacterPicker } from "@/components/character-picker";
 import { tokenGate } from "@/components/out-of-tokens";
@@ -39,20 +33,15 @@ const PROMPT_MAX = 5000;
 const MAX_EDIT_EXTRAS = 2;
 
 /**
- * "Direct swap" swaps her straight into a photo with the artifact's fixed swap prompt (the photo first, her references
- * after it). "Edit" sends your own prompt: the photo as @image1, then the references you pick, then extra images.
+ * "Edit" sends your own prompt: the photo as @image1, then the references you pick, then extra images.
  */
-export function QuickGenerate({ mode, characters }: { mode: "direct_swap" | "edit"; characters: QuickCharacter[] }) {
+export function QuickGenerate({ mode, characters }: { mode: "edit"; characters: QuickCharacter[] }) {
   const router = useRouter();
   const generation = useGeneration();
-  const [swap, setSwap] = useState<{ busy?: boolean; prompt?: StandalonePrompt; error?: string }>({});
   const { toast, show } = useToast(2500);
   const [characterId, setCharacterId] = useState(characters.find((c) => c.refCount > 0)?.id ?? characters[0]?.id ?? "");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [extras, setExtras] = useState<(Photo | null)[]>(Array(MAX_EDIT_EXTRAS).fill(null));
-  const [who, setWho] = useState("");
-  const [extra, setExtra] = useState("");
-  const [xref, setXref] = useState(false);
   const [editPrompt, setEditPrompt] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [starting, setStarting] = useState(false);
@@ -99,13 +88,6 @@ export function QuickGenerate({ mode, characters }: { mode: "direct_swap" | "edi
     }
   }
 
-  if (!characters.length && mode === "direct_swap") {
-    return (
-      <p className="mt-6 text-neutral-400">
-        You need a character first. <Link href="/characters/new" className="underline">Create one</Link>.
-      </p>
-    );
-  }
 
   // @image order for Edit: the photo, the references picked (in their listed order), then the extra images.
   const extraPaths = extras.filter((x): x is Photo & { path: string } => !!x?.path).map((x) => x.path);
@@ -173,30 +155,7 @@ export function QuickGenerate({ mode, characters }: { mode: "direct_swap" | "edi
       {photo?.busy && <p className="-mt-4 text-xs text-neutral-500">Uploading...</p>}
       {photo?.error && <p role="alert" className="-mt-4 text-sm text-red-400">{photo.error}</p>}
 
-      {mode === "direct_swap" ? (
-        <section className="flex flex-col gap-3">
-          <p className="text-sm text-neutral-400">
-            {generation
-              ? "Swaps her straight into the photo: the photo goes first, then her face and body references, with a fixed swap prompt. No prompt-writing step. For a prompt tailored to the photo, use Write prompts."
-              : "A ready-made swap prompt that puts her into any photo, keeping its pose, outfit and background. Instant and free: it doesn't use any of your daily prompts. For a prompt tailored to the photo, use Write prompts."}{" "}
-            <InfoTip label="When to use Direct swap">{DIRECT_SWAP_TIP}</InfoTip>
-          </p>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span>Which person <span className="text-xs text-neutral-500">optional</span></span>
-            <Input value={who} maxLength={200} onChange={(e) => setWho(e.target.value)} placeholder='e.g. "on the left"' />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span>Extra direction <span className="text-xs text-neutral-500">optional, added if it fits</span></span>
-            <Textarea value={extra} maxLength={2000} onChange={(e) => setExtra(e.target.value)} />
-          </label>
-          {generation && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={xref} onChange={(e) => setXref(e.target.checked)} /> X references
-              <span className="text-xs text-neutral-500">also send her X Reference photos</span>
-            </label>
-          )}
-        </section>
-      ) : (
+      {mode === "edit" && (
         <>
           {characterId && options.length > 0 && (
             <fieldset className="flex flex-col gap-2">
@@ -257,43 +216,7 @@ export function QuickGenerate({ mode, characters }: { mode: "direct_swap" | "edi
         </>
       )}
 
-      {mode === "direct_swap" && !generation ? (
-        <section className="flex flex-col gap-3">
-          <div>
-            <Button
-              type="button"
-              size="lg"
-              disabled={!characterId || !refCount || swap.busy}
-              onClick={async () => {
-                setSwap({ busy: true });
-                const r = await writeSwapStandalone({ characterId, who: who.trim() || undefined, extra: extra.trim() || undefined });
-                if (!r.ok && r.redirectTo) return router.push(r.redirectTo);
-                setSwap(r.ok ? { prompt: r.prompt } : { error: tokenGate(r.error) });
-              }}
-            >
-              {swap.busy ? "Writing..." : swap.prompt ? "Write it again" : "Write swap prompt"}
-            </Button>
-          </div>
-          {swap.error && <p role="alert" className="text-sm text-red-400">{swap.error}</p>}
-          {swap.prompt && (
-            <article className="panel flex animate-fade-up flex-col gap-3 p-5">
-              <AttachStrip items={swap.prompt.attachItems} photo={photo?.preview ?? ""} />
-              <CopyOpen text={swap.prompt.copy} />
-              <div className="max-h-96 overflow-auto text-sm">
-                <TaggedPrompt text={swap.prompt.copy} />
-              </div>
-            </article>
-          )}
-        </section>
-      ) : mode === "direct_swap" ? (
-        <GenerateImage xrefs={false}
-          prompt="Direct swap"
-          characterId={characterId || null}
-          extraPaths={[]}
-          kind="direct_swap"
-          meta={photo?.path && refCount ? { target: photo.path, who: who.trim() || undefined, extra: extra.trim() || undefined, ...(xref ? { xref: true } : {}) } : undefined}
-        />
-      ) : (
+      {(
         <GenerateImage
           prompt={editPrompt}
           characterId={characterId || null}

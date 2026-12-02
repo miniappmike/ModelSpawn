@@ -5,7 +5,7 @@ import { enforceRateLimit } from "@/lib/ratelimit";
 import { withDaily } from "@/lib/daily-limits";
 import { toFailure, type AiFailure } from "@/lib/ai/failure";
 import { runInject, type InjectRunResult } from "@/lib/inject-run";
-import { runInjectStandalone, runSwapStandalone, type StandalonePrompt } from "@/lib/inject-standalone";
+import { runInjectStandalone, type StandalonePrompt } from "@/lib/inject-standalone";
 import { currentPack, ensureSheetPack, selectCharacter, type PackCharacter } from "@/lib/sheet-pack";
 import { PROMPT_LIMIT, refOptions, type JobCharacter } from "@/lib/generation-job";
 import { swapPrompt } from "@/lib/ai/prompts/swap";
@@ -42,16 +42,6 @@ export async function writeInjectStandalone(input: {
   try {
     const { supabase, user } = await requireUser();
     return { ok: true, prompts: await runInjectStandalone(supabase, user.id, input) };
-  } catch (e) {
-    return toFailure(e);
-  }
-}
-
-/** Direct swap, Write only: the swap prompt to paste, with her sheets first and the target last. No AI writing, so free. */
-export async function writeSwapStandalone(input: { characterId: string; who?: string; extra?: string }): Promise<{ ok: true; prompt: StandalonePrompt } | AiFailure> {
-  try {
-    const { supabase, user } = await requireUser();
-    return { ok: true, prompt: await runSwapStandalone(supabase, user.id, input) };
   } catch (e) {
     return toFailure(e);
   }
