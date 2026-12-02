@@ -41,8 +41,16 @@ describe("swapPrompt (A14b)", () => {
 describe("direct swap job", () => {
   it("sends the target first, then her two reference sheets (never crops)", () => {
     const job = swapJob(c, pack, `${U}/t.jpg`, { who: "left" }, 10);
-    expect(job.paths).toEqual([`${U}/t.jpg`, `${U}/face.jpg`, `${U}/body.jpg`]);
-    expect(job.prompt.startsWith("Replace the person left in @image1")).toBe(true);
+    expect(job.paths).toEqual([`${U}/face.jpg`, `${U}/body.jpg`, `${U}/t.jpg`]);
+    expect(job.prompt.startsWith("Replace the person (left) in @image3 (target photo)")).toBe(true);
+    // Outfit and framing are not kept exactly, so the model doesn't trace the original person's body.
+    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, hairstyle, background, light, camera angle, image quality.");
+    expect(job.prompt).toContain("refitted to her own body");
+    expect(job.prompt).toContain("Do not trace the original person's silhouette");
+  });
+  it("puts extra direction in the Change line", () => {
+    const job = swapJob(c, pack, `${U}/t.jpg`, { extra: "golden hour" }, 10);
+    expect(job.prompt).toContain("Change: golden hour.");
   });
   it("uses her sheets, else up to 2 photos", () => {
     expect(swapRefs(c, null, 9).paths).toEqual([`${U}/face.jpg`, `${U}/body.jpg`]);
@@ -85,8 +93,8 @@ describe("buildJob for swap and edit", () => {
     const req = parseGenerationRequest({ kind: "direct_swap", characterId: "3f2b8c1e-4d5a-4e6f-8a7b-9c0d1e2f3a4b", extraPaths: [], prompt: "", resolution: "1k", aspectRatio: "3:4", outputFormat: "jpeg", meta: { target: `${U}/t.jpg` } });
     expect(req.prompt).toBe("Fix");
     const job = await buildJob(client, U, req, { model: "x", max: 10 });
-    expect(job.paths[0]).toBe(`${U}/t.jpg`);
-    expect(job.prompt.startsWith("Replace the person in @image1")).toBe(true);
+    expect(job.paths.at(-1)).toBe(`${U}/t.jpg`);
+    expect(job.prompt.startsWith("Replace the person in @image3")).toBe(true);
   });
 
   it("refuses a target the person doesn't own", async () => {

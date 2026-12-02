@@ -1,2 +1,2 @@
 /** Shown wherever Direct swap is offered (owner's wording). */
-export const DIRECT_SWAP_TIP = "Direct swap works best when the target body matches your character's closely. Otherwise, Write prompts is the way to go.";
+export const DIRECT_SWAP_TIP = "Write prompts (Recreate) gives her real body: the photo only guides the prompt. Direct swap is fastest and keeps the photo's scene and pose, but works best when the target's body is close to hers.";

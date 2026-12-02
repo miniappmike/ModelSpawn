@@ -37,6 +37,11 @@ export interface LeanSwapOptions {
   poseChanges?: boolean;
   outfitChanges?: boolean;
   hairChanges?: boolean;
+  /**
+   * Direct swap: the outfit and framing are not kept exactly (their outline is the old person's body, which the image
+   * model would otherwise trace), the same garments are refitted to her body instead.
+   */
+  refit?: boolean;
   clean?: boolean;
 }
 
@@ -58,7 +63,7 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
       )
     : `the exact face, hair and ${LEAN_BODY} of the woman in ${joinTags(tags)}`;
   const who = one(fence(o.who), 60);
-  const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit", !o.hairChanges && "hairstyle", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
+  const keep = [!o.poseChanges && "pose", !o.outfitChanges && !o.refit && "outfit", !o.hairChanges && "hairstyle", "background", "light", "camera angle", !o.refit && "framing", "image quality"].filter(Boolean).join(", ");
   const scene = one(o.scene, 900);
   const camera = one(o.camera, 320);
   const pose = one(o.pose, 520);
@@ -67,6 +72,8 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
     sentences(
       `Replace the person${who ? ` (${who})` : ""} in ${target} (target photo) with ${take}.`,
       "Her body keeps its real size and shape, never slimmed or averaged, with none of the original person's tattoos or piercings.",
+      o.refit && !o.outfitChanges && "She wears the same garments as the original person, refitted to her own body, never stretched over the original person's shape.",
+      o.refit && "Do not trace the original person's silhouette; the framing may shift as much as her body needs.",
     ),
     `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}.`,
     scene && `${o.poseChanges ? "Scene, with her new pose" : "Scene and pose"}: ${scene}.`,

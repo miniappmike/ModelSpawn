@@ -13,7 +13,7 @@ import { phoneWriterRule } from "@/lib/ai/prompts/phone";
 import { loadPhone } from "@/lib/character-phone";
 import { type FixRefs } from "@/lib/ai/prompts/likeness";
 import { carouselSlidePrompt } from "@/lib/ai/prompts/variants";
-import { leanSwap, swapPrompt, type LeanSwapOptions } from "@/lib/ai/prompts/swap";
+import { leanSwap, type LeanSwapOptions } from "@/lib/ai/prompts/swap";
 import { sheetPrompts } from "@/lib/ai/prompts/sheets";
 import { buildDirectorPrompt, MAX_DIRECTION } from "@/lib/ai/prompts/director";
 import { parseVersions } from "@/lib/ai/prompts/inject";
@@ -166,11 +166,14 @@ export function swapRefs(c: JobCharacter, pack: SheetPack | null, max: number): 
   return { paths: s.paths, R: s.R };
 }
 
-/** Direct swap: the target photo first, her references after it, and the artifact's fixed swap prompt. */
+/**
+ * Direct swap: her references first, the target photo LAST, and the short `leanSwap` recipe with `refit` (outfit and
+ * framing not kept exactly, so the image model doesn't trace the original person's body).
+ */
 export function swapJob(c: JobCharacter, pack: SheetPack | null, target: string, meta: InjectMeta, max: number): BuiltJob {
   const { paths, R } = swapRefs(c, pack, max - 1);
   if (!paths.length) throw new UserFacingError("This character needs a reference sheet or photo first.");
-  return { prompt: swapPrompt(R, { who: meta.who, extra: meta.extra, clean: meta.clean, plen: PROMPT_LIMIT }), paths: [target, ...paths], photoEdit: true };
+  return { prompt: leanSwap(R, { who: meta.who, change: meta.extra, clean: meta.clean, refit: true }).slice(0, PROMPT_LIMIT), paths: [...paths, target], photoEdit: true };
 }
 
 /** A reference Edit mode can send: her sheets and her photos. */

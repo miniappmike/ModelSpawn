@@ -39,8 +39,8 @@ const PROMPT_MAX = 5000;
 const MAX_EDIT_EXTRAS = 2;
 
 /**
- * "Direct swap" swaps her straight into a photo with the artifact's fixed swap prompt (the photo first, her references
- * after it). "Edit" sends your own prompt: the photo as @image1, then the references you pick, then extra images.
+ * "Direct swap" swaps her straight into a photo with the fixed short swap recipe (her references first, the photo
+ * last). "Edit" sends your own prompt: the photo as @image1, then the references you pick, then extra images.
  */
 export function QuickGenerate({ mode, characters }: { mode: "direct_swap" | "edit"; characters: QuickCharacter[] }) {
   const router = useRouter();
