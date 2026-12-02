@@ -403,7 +403,7 @@ export async function withXRefs(supabase: SupabaseClient, c: JobCharacter, job: 
 
 export function xRefLine(first: number, n: number): string {
   const tags = Array.from({ length: n }, (_, i) => `@image${first + i}`).join(", ");
-  return `${tags} ${n > 1 ? "are extra reference photos" : "is an extra reference photo"} of her: match her face and body likeness to ${n > 1 ? "them" : "it"} as well. Ignore their clothing, background and pose.`;
+  return `${tags} ${n > 1 ? "are extra reference photos" : "is an extra reference photo"} of her: match her face and body likeness to ${n > 1 ? "them" : "it"} as well; her outfit, setting and pose come from the rest of this prompt.`;
 }
 
 /** A finished generated image the person owns, as an input path in the generations bucket. */

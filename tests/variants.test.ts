@@ -5,6 +5,9 @@ import {
   dimText,
   finishVariant,
   TEXT_KEEP,
+  SLIDE_QUALITY,
+  SLIDE_SKIN,
+  unusedRefsNote,
   sceneLine,
   parseCarousel,
   slideCopyText,
@@ -139,16 +142,26 @@ describe("carousel (A20, A20b)", () => {
     expect(p).toContain("Hair: jet black.");
     expect(p).toContain("Her identity from the references is the highest priority");
     expect(p).toContain("@image3 is the cover photo from the same shoot");
-    expect(p).toContain("plain outfit (white shorts).");
+    expect(p).toContain("From @image1 and @image2 she takes only her face, hair, skin and body; her outfit, setting and light come from @image3.");
     expect(p).toContain("\n\nSame woman as @image1 and @image2, from a low angle, bag from @image4.");
-    for (const r of [REALISM_FIX.quality, TEXT_SHORT, "MAKEUP STAYS: keep her makeup and nail polish exactly as in @image3"]) expect(p).toContain(r);
+    for (const r of [SLIDE_QUALITY, SLIDE_SKIN, TEXT_KEEP, "MAKEUP STAYS: she wears exactly the makeup and nail polish of @image3"]) expect(p).toContain(r);
+  });
+
+  it("everything the app adds to a slide is worded positively, with or without her", () => {
+    const neg = /\b(no|not|never|nothing|avoid|without|ignore)\b/i;
+    const tattooed = { ...refs, anchors: { ...refs.anchors, skin: "a rose tattoo on her left forearm" } };
+    expect(carouselSlidePrompt({ person: "full", prompt: "She sits." }, tattooed, 0)).not.toMatch(neg);
+    expect(carouselSlidePrompt({ person: "partial", prompt: "Close on the bag." }, refs, 0)).not.toMatch(neg);
+    expect(carouselSlidePrompt({ person: "full", prompt: "She sits." }, { roles: [], anchors: null }, 0)).not.toMatch(neg);
+    expect(carouselSlidePrompt({ person: "none", prompt: "No people in the frame. The table." }, { roles: [], anchors: null }, 0)).not.toMatch(neg);
+    expect(unusedRefsNote(2)).not.toMatch(neg);
   });
 
   it("a slide without her uses the cover only for the place, with no skin realism or body rules", () => {
-    const p = carouselSlidePrompt({ person: "none", prompt: "No people in the frame. The table from {PHOTO}." }, { roles: [], anchors: null }, 0);
-    expect(p.startsWith("@image1 is the source photo from the same shoot. Use it only as the reference for the place")).toBe(true);
-    expect(p).toContain("\n\nThe table from @image1.");
-    expect(p).not.toContain("Skin is matte");
+    const p = carouselSlidePrompt({ person: "none", prompt: "Only the place and its objects are in the frame. The table from {PHOTO}." }, { roles: [], anchors: null }, 0);
+    expect(p.startsWith("@image1 is the source photo from the same shoot. Use it as the reference for the place")).toBe(true);
+    expect(p).toContain("Only the place and its objects are in the frame.\n\nThe table from @image1.");
+    expect(p).not.toContain(SLIDE_SKIN);
     expect(p).not.toContain(MODS_RULE);
   });
 
@@ -302,13 +315,13 @@ describe("runCarousel", () => {
     expect(her.copy.startsWith("@image1 is her face reference sheet: take her exact face, hair and piercings. @image2 is her body reference sheet: take her exact body proportions")).toBe(true);
     expect(her.copy).toContain("Hair: jet black waves.");
     expect(her.copy).toContain("Same woman as @image1 and @image2, low angle, outfit from @image3 and @image4.");
-    expect(her.copy).toContain("plain outfit (white shorts).");
-    expect(her.copy).toContain("beauty filter");
+    expect(her.copy).toContain("From @image1 and @image2 she takes only her face, hair, skin and body; her outfit, setting and light come from @image3.");
+    expect(her.copy).toContain(SLIDE_SKIN);
     expect(her.copy).not.toMatch(/\{(REF|PHOTO|EXTRA\d)\}/);
     // A slide without her needs only the photo (and extras).
-    // A shot without her keeps the same order: her sheets are attached but the prompt says to ignore them.
+    // A shot without her keeps the same order: her sheets are attached and the prompt says the shot shows only the place.
     expect(room.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet", "@image3: your photo", "@image4: extra image 1"]);
-    expect(room.copy.startsWith("@image1 and @image2 are her reference sheets, attached only to keep the image order; this shot has no people in it, so ignore them. @image3 is the source photo from the same shoot.")).toBe(true);
+    expect(room.copy.startsWith("@image1 and @image2 are her reference sheets, attached only to keep the image order; this shot shows only the place and its objects. @image3 is the source photo from the same shoot.")).toBe(true);
     expect(room.copy).not.toMatch(/strict identity reference/);
     expect(h.saveHistory.mock.calls[0][2][0]).toMatchObject({ kind: "carousel", label: "Moments · 1 · Low angle", prompt: her.copy });
     // Each image to attach, with links to her sheets for the page (never the storage path).
@@ -371,7 +384,7 @@ describe("runCarousel", () => {
     expect(spicy).toContain("Always an adult woman.");
     // The planner writes positive prompts only (the no-people opener is the one exception).
     expect(spicy).toContain('POSITIVE WORDING ONLY in the prompts you write');
-    expect(spicy).toContain('apart from the "No people in the frame." opener');
+    expect(spicy).toContain('start with "Only the place and its objects are in the frame."');
     expect(await plan()).not.toContain("SPICE ");
     expect(await plan(9)).not.toContain("SPICE ");
   });

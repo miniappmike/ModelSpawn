@@ -3,8 +3,8 @@
  * where they are: her sheets can be two images (face and body), the person may add up to 2 extra images for the vibe or
  * outfit, and the carousel's nudity sentence is left out (no app-level screening).
  */
-import { ANATOMY_WRITER, asksMakeup, fence, joinTags, makeupRule, REALISM_FIX, TEXT_SHORT } from "./rules";
-import { identityBlock, isSheetKind, paragraphs, personOnly, priority, refRoles, sentences, tattooLine } from "./lean";
+import { ANATOMY_WRITER, asksMakeup, fence, joinTags } from "./rules";
+import { identityBlock, paragraphs, refRoles, sentences } from "./lean";
 import { harness } from "./harness";
 import type { Anchors } from "./identity";
 import type { CarouselTypeId, SlidePerson, SpiceLevel, VariantDimId } from "@/lib/variants-meta";
@@ -134,12 +134,26 @@ export function finishVariant(prompt: string, vt: VariantTags | null, so: string
   // Every line the app adds here is worded positively (owner: her sheets and the photo are already attached, so the
   // image model gets no negative prompts from a variant).
   if (vt) t = t.replace(/\s*$/, " ") + `Her outfit comes from ${vt.photo}, or from the new outfit this edit describes; from ${vt.ref} she takes only her face, hair, skin and body.`;
-  if (!asksMakeup(extra) && !/MAKEUP STAYS/.test(t)) t = t.replace(/\s*$/, " ") + `MAKEUP STAYS: she wears exactly the makeup and nail polish of ${vt ? vt.photo : "the photo being edited"} (eyes, brows, blush, contour, lips).`;
+  if (!asksMakeup(extra) && !/MAKEUP STAYS/.test(t)) t = t.replace(/\s*$/, " ") + makeupKeep(vt ? vt.photo : "the photo being edited");
   // ModelSpawn's standing rule: every prompt carries the realism line (the artifact relied on "keep the realism").
   // An edit keeps the photo's own look, so it gets the keep line, not the new-photo camera line.
   if (!/IMAGE LOOK:/.test(t)) t = t.replace(/\s*$/, " ") + variantKeep(vt ? vt.photo : "the photo");
   return t;
 }
+
+/** The makeup line of a variant or slide, positively worded. */
+export const makeupKeep = (img: string) => `MAKEUP STAYS: she wears exactly the makeup and nail polish of ${img} (eyes, brows, blush, contour, lips).`;
+
+/**
+ * Moments' image-quality line, positively worded (REALISM_FIX.quality ends on "No smoothing, no glossy..."). Slides
+ * without her stop before the skin sentence.
+ */
+export const SLIDE_QUALITY =
+  "IMAGE QUALITY: a real, unedited photo from an early-to-mid 2000s digital camera: CCD colour, slight softness, sensor grain in the shadows, mild JPEG compression, imperfect white balance and natural depth. LIGHT AND SHADOW: shadows follow the scene's light sources in one direction, with soft contact shadows under feet, hands and props.";
+export const SLIDE_SKIN = "Skin has real, natural texture, with visible pores, fine peach fuzz and small imperfections, like an untouched photo.";
+/** How the writer opens a slide without her; the app takes it off and says it in the head instead. */
+export const EMPTY_SCENE = "Only the place and its objects are in the frame.";
+const EMPTY_OPENER = /^\s*(?:No people in the frame|Only the place and its objects are in the frame)\.\s*/i;
 
 /** The lettering line of a variant, positively worded. */
 export const TEXT_KEEP = "Any lettering and brand logos are clean, accurate, legible and correctly spelled (clear print or neat cursive).";
@@ -257,11 +271,11 @@ ${guide}
 RULES
 - Write each slide as an image-generation prompt of 3 to 6 sentences of plain prose for an edit model. The model receives {PHOTO}, the source photo, and ${c ? "{REF}, her identity reference" : "no other image"}. Use the placeholders exactly as written.
 - Slides with her (pose, model_alt, detail): say she is the same woman as in ${c ? "{REF}" : "{PHOTO}"}, keep her outfit, hair and accessories from {PHOTO}, describe the new pose limb by limb with left and right, and name the new camera position and framing (for example low angle from hip height, high angle from above, side profile from the left, tight close-up, wide full-body from across the room). A detail slide keeps her face out of frame or cropped (person "partial").
-- Slides without her (flatlay, object, environment, food, ambient): start with "No people in the frame." and use {PHOTO} only as the reference for the place, objects, colour grade, light and camera look (person "none").
+- Slides without her (flatlay, object, environment, food, ambient): start with "${EMPTY_SCENE}" and use {PHOTO} only as the reference for the place, objects, colour grade, light and camera look (person "none").
 - Name the camera and framing for each slide (phone main camera, 0.5x wide, close-up, top-down, mirror, flash at night) and the light with its source and direction, plus which way the shadows fall and, if something glows, that it tints the nearby skin and surfaces. Describe only light the scene would really have. Real, unretouched social-media phone-photo quality, never glossy or CGI.
 - Real brands and logos seen in the image stay accurate and named (for example a black quilted Chanel flap bag with the gold CC turn-lock). Quote any readable text exactly; never invent gibberish lettering.
 - ${posesLine(o.spice, "Poses are confident", "natural or candid")}. Always an adult woman.
-- ${positiveOnly(', apart from the "No people in the frame." opener')}
+- ${positiveOnly()}
 - ${ANATOMY_WRITER}
 - VARIETY: every slide with her uses a clearly different body position from the cover and from each other (mix standing, sitting, lying down, kneeling, leaning, walking, crouching, from behind), with a different camera height and distance each time. Avoid the default poses every set falls back on (hand on hip facing the camera, one hand in the hair, the plain mirror selfie) unless the creative direction asks for them.
 ${o.recent?.length ? `- Avoid these recently used poses: ${o.recent.join("; ")}.\n` : ""}${o.inspo?.length ? `- For pose inspiration only, never copy: ${o.inspo.join("; ")}.\n` : ""}${extraNames.length ? `- The next attached image${extraNames.length > 1 ? "s are" : " is"} extra from the user, showing the vibe, an outfit or styling they want; the edit model receives ${extraNames.length > 1 ? "them" : "it"} as ${joinTags(extraNames)}. Use ${extraNames.length > 1 ? "them" : "it"} where it fits the creative direction, by placeholder.\n` : ""}${c ? `- Her recognisable traits, only where visible: ${fence(o.traits)}\n` : ""}${extra && !o.directionFirst ? `- Creative direction from the user, only as it applies to the image: <<<${fence(extra)}>>>\n` : ""}${extra && o.directionFirst ? "- Before you reply, check every slide against the user's creative direction above and rewrite any slide that does not clearly carry it out.\n" : ""}
@@ -324,7 +338,7 @@ export function slideCopyText(s: Pick<Slide, "prompt" | "person">, refCount: num
 export function unusedRefsNote(refCount: number): string {
   if (!refCount) return "";
   const refs = joinTags(Array.from({ length: refCount }, (_, i) => "@image" + (i + 1)));
-  return `${refs} ${refCount > 1 ? "are her reference sheets" : "is her reference"}, attached only to keep the image order; this shot has no people in it, so ignore ${refCount > 1 ? "them" : "it"}. `;
+  return `${refs} ${refCount > 1 ? "are her reference sheets" : "is her reference"}, attached only to keep the image order; this shot shows only the place and its objects. `;
 }
 
 /** Artifact carJob: the head for who is in the slide, the slide, then quality and the rules. */
@@ -345,13 +359,19 @@ export function carouselSlidePrompt(
   if (withHer && rt.length) {
     const kinds = refs.roles.map((r) => (/face/i.test(r) ? "faces" : /body|sheet/i.test(r) ? "body" : "photo"));
     const block = identityBlock(refs.anchors, slide.person === "partial" ? "shoulders, arms, waist, hips, glutes, thighs, legs" : "");
-    const only = personOnly(rt, kinds.some(isSheetKind), refs.anchors?.sheetOutfit);
+    // Positive wording (personOnly says what to leave out of the sheet): her person from the references, the rest from the cover.
+    const only = `From ${joinTags(rt)} she takes only her face, hair, skin and body; her outfit, setting and light come from ${pt}.`;
     head =
       slide.person === "full"
         ? paragraphs(
             sentences(refRoles({ roles: refs.roles, kinds }, rt), `${pt} is the cover photo from the same shoot: match its outfit, accessories, colour grade, light and camera look, but this is a different photo, with the new pose, camera angle and framing described below.`),
             block,
-            sentences(priority("the cover photo"), tattooLine(block), `Her outfit and accessories come only from ${pt}.`, only),
+            sentences(
+              "Her identity from the references is the highest priority: the same face and the same body at its real scale and proportions. The cover photo sets everything around her.",
+              /tattoo/i.test(block) ? "Her tattoos show on her bare skin, exactly where her references place them." : "",
+              `Her outfit and accessories come only from ${pt}.`,
+              only,
+            ),
           )
         : paragraphs(
             sentences(`${pt} is the source photo from the same shoot. The partly visible woman is the same woman as in ${R}: match her skin tone, marks, nails and body proportions, and her outfit and accessories from ${pt}.`),
@@ -359,9 +379,10 @@ export function carouselSlidePrompt(
             only,
           );
   } else if (withHer)
-    head = `${pt} is the cover photo from the same shoot. She is the same woman as in ${pt}, with the same face, hair, skin and body, but this is a different photo: use the new pose, camera angle and framing described below and never copy the cover's pose or composition.`;
-  else head = `${pt} is the source photo from the same shoot. Use it only as the reference for the place, objects, colour grade, light and camera look. No people in the frame.`;
-  const t2 = withHer ? t : t.replace(/^\s*No people in the frame\.\s*/i, "");
-  const quality = withHer ? REALISM_FIX.quality : REALISM_FIX.quality.split(" Skin is")[0];
-  return head + "\n\n" + t2 + " " + quality + " " + TEXT_SHORT + (withHer && !asksMakeup(t2) ? " " + makeupRule(pt) : "");
+    head = `${pt} is the cover photo from the same shoot. She is the same woman as in ${pt}, with the same face, hair, skin and body, but this is a different photo, with the fresh pose, camera angle, framing and composition described below.`;
+  else head = `${pt} is the source photo from the same shoot. Use it as the reference for the place, objects, colour grade, light and camera look. ${EMPTY_SCENE}`;
+  const t2 = withHer ? t : t.replace(EMPTY_OPENER, "");
+  // Every line the app adds is worded positively (owner: her sheets and the cover are already attached).
+  const quality = withHer ? `${SLIDE_QUALITY} ${SLIDE_SKIN}` : SLIDE_QUALITY;
+  return head + "\n\n" + t2 + " " + quality + " " + TEXT_KEEP + (withHer && !asksMakeup(t2) ? " " + makeupKeep(pt) : "");
 }
