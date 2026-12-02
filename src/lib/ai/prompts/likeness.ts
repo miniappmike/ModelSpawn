@@ -75,6 +75,17 @@ Reply with only a JSON object:
 {"overall": number, "verdict": "one sentence", "traits": [{"trait": "Eyes", "score": number, "reference": "short description", "generated": "short description", "fix": "phrase or empty"}], "edit_prompt": "...", "revised_prompt": "..."}`;
 }
 
+/**
+ * A report trait's fix as an instruction for the likeness fix: the fixes are descriptions of her ("slim athletic build
+ * with a petite-to-average frame"), which an edit model reads as a caption and changes little. "Change her build to
+ * slim athletic build ..." says what to change.
+ */
+export function fixInstruction(name: string, fix: string): string {
+  const what = name.replace(/\s*\([^)]*\)/g, "").trim().toLowerCase();
+  const to = fix.trim().replace(/[.;]+$/, "");
+  return what ? `Change her ${what} to ${to.charAt(0).toLowerCase()}${to.slice(1)}` : to;
+}
+
 export interface LikenessReport {
   overall: number;
   verdict: string;

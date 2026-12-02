@@ -9,6 +9,8 @@ import { GenerateImage } from "@/components/generate-image";
 import { quickLikeness } from "@/app/(app)/likeness/actions";
 import type { QuickLikeness } from "@/lib/ai/prompts/likeness";
 import { tokenGate } from "@/components/out-of-tokens";
+import { closestAspectRatio } from "@/lib/aspect";
+import type { ImageAspectRatio } from "@/lib/ai/providers/types";
 
 /** An image to check or fix: a generated image, or an uploaded one. */
 export interface ImageRef {
@@ -31,6 +33,7 @@ export function FixRun({
   frame,
   matchHair,
   note,
+  sourceUrl,
 }: {
   kind: "likeness_fix" | "face_fix";
   characterId: string;
@@ -40,9 +43,20 @@ export function FixRun({
   frame?: string;
   matchHair?: boolean;
   note?: string;
+  /** The image being fixed, to read its shape: a fix keeps the image's own shape (no shape picker). */
+  sourceUrl?: string;
 }) {
+  const [ratio, setRatio] = useState<ImageAspectRatio | undefined>();
+  useEffect(() => {
+    if (!sourceUrl) return;
+    const img = new Image();
+    img.onload = () => setRatio(closestAspectRatio(img.naturalWidth, img.naturalHeight));
+    img.src = sourceUrl;
+  }, [sourceUrl]);
   return (
     <GenerateImage
+      autoAspectRatio={ratio}
+      matchTarget
       prompt={kind === "face_fix" ? "Face fix" : "Likeness fix"}
       characterId={characterId}
       extraPaths={source.path ? [source.path] : []}
@@ -58,7 +72,7 @@ export function FixRun({
  * The quick likeness score under a generated image of her (artifact quickLike): a match score out of 100, per-part
  * scores, what was hidden, and buttons to fix it. With `original`, this image is a fix and gets a verdict.
  */
-export function LikenessPanel({ characterId, image, original, frame }: { characterId: string; image: ImageRef; original?: ImageRef; frame?: string }) {
+export function LikenessPanel({ characterId, image, original, frame, sourceUrl }: { characterId: string; image: ImageRef; original?: ImageRef; frame?: string; sourceUrl?: string }) {
   // Nothing runs until they ask: a check costs a vision call.
   const [started, setStarted] = useState(false);
   const [state, setState] = useState<{ busy: boolean; result?: QuickLikeness; error?: string }>({ busy: true });
@@ -155,8 +169,8 @@ export function LikenessPanel({ characterId, image, original, frame }: { charact
           </div>
         </div>
       )}
-      {faceRun && <FixRun kind="face_fix" characterId={characterId} source={image} frame={frame} matchHair={faceRun.hair} note={faceRun.note || undefined} />}
-      {fix === "likeness_fix" && <FixRun kind="likeness_fix" characterId={characterId} source={image} fixes={r.fixes} outfit={r.outfit || undefined} frame={frame} />}
+      {faceRun && <FixRun kind="face_fix" characterId={characterId} source={image} sourceUrl={sourceUrl} frame={frame} matchHair={faceRun.hair} note={faceRun.note || undefined} />}
+      {fix === "likeness_fix" && <FixRun kind="likeness_fix" characterId={characterId} source={image} sourceUrl={sourceUrl} fixes={r.fixes} outfit={r.outfit || undefined} frame={frame} />}
     </div>
   );
 }

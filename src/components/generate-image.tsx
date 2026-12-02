@@ -387,7 +387,7 @@ function GenerateImageInner({
           {characterId && kind !== "reference_sheet" && <PinToReferences generationId={result.generationId} characterId={characterId} />}
           {/* A "Check likeness" button under every generated image of a character; it runs only when pressed (it spends their key). */}
           {!free && checkLikeness && characterId && kind !== "reference_sheet" && (
-            <LikenessPanel characterId={characterId} image={{ generationId: result.generationId }} original={compareTo} frame={meta?.frame} />
+            <LikenessPanel characterId={characterId} image={{ generationId: result.generationId }} original={compareTo} frame={meta?.frame} sourceUrl={result.url} />
           )}
         </div>
       ); })}

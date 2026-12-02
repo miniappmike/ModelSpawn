@@ -203,7 +203,7 @@ describe("fix jobs", () => {
   it("likeness fix: only the image, with the fixes in plain words", () => {
     const job = fixJob("likeness_fix", c, pack, "gen:u1/g.png", { fixes: ["make her body slimmer"] }, "bytedance/seedream-5.0-pro/edit", 4);
     expect(job.paths).toEqual(["gen:u1/g.png"]);
-    expect(job.prompt).toBe("Make her body slimmer. Keep everything else in @image1 exactly the same.");
+    expect(job.prompt).toBe("Make her body slimmer. Keep her pose, the background, the light and the framing the same; her clothes refit her new body.");
   });
 
   it("a likeness fix uses her sheets, or 2 photos without one", () => {
@@ -306,5 +306,13 @@ describe("runQuickLikeness and runLikenessReport", () => {
     expect(h.run).toHaveBeenCalledTimes(1);
     expect(h.run.mock.calls.at(-1)![0].prompt).toContain("(a character reference sheet)");
     expect(h.saveHistory.mock.calls[0][2][0]).toMatchObject({ kind: "likeness", label: "Likeness · Juno · 72/100", imagePath: `${U}/targets/g.jpg` });
+  });
+});
+
+describe("fixInstruction", () => {
+  it("turns a report trait's description into an instruction naming the trait", async () => {
+    const { fixInstruction } = await import("@/lib/ai/prompts/likeness");
+    expect(fixInstruction("Build", "Slim athletic build with a petite-to-average frame.")).toBe("Change her build to slim athletic build with a petite-to-average frame");
+    expect(fixInstruction("Eyes (colour and shape)", "light blue-grey almond-shaped eyes")).toBe("Change her eyes to light blue-grey almond-shaped eyes");
   });
 });

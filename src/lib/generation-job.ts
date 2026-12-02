@@ -125,6 +125,9 @@ export function faceRefs(c: JobCharacter, pack: SheetPack | null): { paths: stri
   return { paths: refs, roles: refs.map(() => "a reference photo of her face"), anchors: null };
 }
 
+/** Words that make a likeness fix a body fix. */
+const BODY_FIX = /\b(body|build|figure|frame|bust|chest|waist|hips?|glutes|thighs?|legs|slimmer|curv)/i;
+
 /**
  * A likeness fix or face fix, in plain words (owner's rule). Likeness fix: only the image to fix is sent (@image1) and
  * the prompt is the fixes as short instructions, e.g. "Make her body slimmer." Face fix: the image (@image1) plus one
@@ -141,7 +144,13 @@ export function fixJob(kind: "likeness_fix" | "face_fix", c: JobCharacter, pack:
   const fixes = (meta.fixes ?? []).map((f) => f.replace(/\s+/g, " ").trim().replace(/[.;]+$/, "")).filter(Boolean);
   if (!fixes.length) throw new UserFacingError("There's nothing to fix in that report.");
   const lines = fixes.map((f) => `${f.charAt(0).toUpperCase()}${f.slice(1)}.`).join(" ");
-  return { prompt: `${lines} Keep everything else in @image1 exactly the same.`, paths: [source], photoEdit: true };
+  // A body fix has to change the figure, so "keep everything else exactly" would hold the old body (and the clothes that
+  // trace it) in place: keep the pose and scene instead, and let the clothes refit.
+  const body = fixes.some((f) => BODY_FIX.test(f));
+  const keep = body
+    ? "Keep her pose, the background, the light and the framing the same; her clothes refit her new body."
+    : "Keep everything else in @image1 exactly the same.";
+  return { prompt: `${lines} ${keep}`, paths: [source], photoEdit: true };
 }
 
 /**
