@@ -53,14 +53,15 @@ const busy = new Map<string, Promise<SheetPack | null>>();
  */
 let noPackColumn = false;
 
-export async function ensureSheetPack(supabase: SupabaseClient, userId: string, c: PackCharacter): Promise<SheetPack | null> {
+/** `force`: read her sheets again even if a reading is saved (Build profile from images does, so it refreshes both). */
+export async function ensureSheetPack(supabase: SupabaseClient, userId: string, c: PackCharacter, opts: { force?: boolean } = {}): Promise<SheetPack | null> {
   if (!c.face_sheet_path && !c.body_sheet_path) return null;
   if (noPackColumn) return null;
-  const have = currentPack(c);
+  const have = opts.force ? null : currentPack(c);
   if (have) return have;
   const stored = c.sheet_pack as Stored | null | undefined;
   const sig = packSig(c);
-  if (stored && "failed" in stored && stored.v === PACK_V && stored.sig === sig && Date.now() - Date.parse(stored.at) < RETRY_AFTER_MS) return null;
+  if (!opts.force && stored && "failed" in stored && stored.v === PACK_V && stored.sig === sig && Date.now() - Date.parse(stored.at) < RETRY_AFTER_MS) return null;
 
   const key = `${c.id}:${sig}`;
   let job = busy.get(key);

@@ -67,9 +67,12 @@ export const OVERLAY_RULE =
  */
 export const PROPORTIONS_RULE =
   "EXAGGERATED PROPORTIONS STAY: if her figure in the references is extreme (a very large bust, a very small waist, very wide hips, very large glutes or very thick thighs), reproduce it at the same scale; never shrink or normalise it toward a typical body.";
-/** For the text models that write prompts and profiles: name extreme proportions plainly, at full strength. */
+/**
+ * For the text models that write prompts and profiles: her proportions at their true size, either way. The old
+ * one-sided wording (only curvy examples) made slim characters read as curvy.
+ */
 export const PROPORTIONS_WORDS =
-  "If her proportions are extreme or exaggerated, say so plainly and at full strength (for example extremely large bust, very small waist, very wide hips, very large round glutes); never soften, downplay or scale them toward an average figure.";
+  "Describe her proportions at their true size compared with an average adult woman, in whichever direction they go: extreme ones plainly and at full strength (for example very large bust, very small waist, very wide hips), slim or moderate ones as slim or moderate (for example small bust, narrow hips, slim thighs). Never push them toward curvy, toward slim or toward average.";
 
 export const BODY_LOCK =
   "BODY LOCK: her body matches the reference exactly, at its real scale: the same bust, waist, hips, glutes, thighs, shoulders and height impression. Never slim, enlarge, idealise or average it, and never adapt it to the pose, outfit or the original person's body.";
