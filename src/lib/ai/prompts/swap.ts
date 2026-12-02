@@ -70,7 +70,7 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
     sentences(
       build && `HER BODY (from ${bodyTag}): ${build}.`,
       prop && `Proportions: ${prop}.`,
-      `Reshape the figure in ${target} to ${bodyTag}'s size and curves wherever they differ (bust, waist, hips, glutes, thighs); the outfit refits her.`,
+      `Reshape the figure in ${target} to ${bodyTag}'s size and curves wherever they differ (bust, waist, hips, glutes, thighs).`,
     );
   const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit (refitted to her figure)", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
   const scene = one(o.scene, 900);
@@ -83,7 +83,7 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
       "Her body keeps her own real size and shape, bigger or smaller than the original person's, with none of the original person's tattoos or piercings.",
     ),
     reshape,
-    `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}.`,
+    `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}. She appears once.`,
     scene && `${o.poseChanges ? "Scene, with her new pose" : "Scene and pose"}: ${scene}.`,
     camera && `Camera: ${camera}.`,
     pose && `${o.poseChanges ? "New pose" : "Pose"}: ${pose}.`,
