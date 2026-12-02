@@ -67,7 +67,8 @@ export function parseProfileResponse(text: string): CharacterProfile {
   const profile: CharacterProfile = {};
   for (const [from, to] of Object.entries(KEY_MAP)) {
     const v = typeof r[from] === "string" ? r[from] : r[to];
-    if (typeof v === "string" && v.trim()) profile[to] = v.trim().slice(0, 2000);
+    // "none" / "n/a" means empty (it would otherwise go into every prompt as "Signature accessories: none").
+    if (typeof v === "string" && v.trim() && !/^(?:none|n\/?a|nothing|not visible|no(?:ne)? (?:visible|noted))\.?$/i.test(v.trim())) profile[to] = v.trim().slice(0, 2000);
   }
   if (!Object.keys(profile).length) throw new Error("The model returned an unexpected profile format. Try again.");
   return profile;
