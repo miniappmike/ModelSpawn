@@ -306,7 +306,9 @@ export function ImageViewer() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const c = fromCentre(e.clientX, e.clientY);
-      zoomAt(Math.exp(-e.deltaY * 0.0015), c.x, c.y);
+      // A touchpad pinch arrives as a wheel event with ctrlKey and small steps, so it gets a stronger factor. Pinching
+      // works the same whatever the touchpad's (reverse) scroll setting; a two-finger scroll follows that setting.
+      zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), c.x, c.y);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -524,7 +526,7 @@ export function ImageViewer() {
           <Button type="button" size="sm" variant="ghost" onClick={() => zoomAt(1.25, 0, 0, true)} aria-label="Zoom in">+</Button>
           {/* Desktop only: how to zoom with a touchpad or mouse (touch screens pinch, and the bar is hidden on phones). */}
           <span className="mx-1 inline-flex [@media(pointer:coarse)]:hidden">
-            <InfoTip label="How to zoom">Scroll up with two fingers on the touchpad (or the mouse wheel) to zoom in, and down to zoom out. Drag to move around; double-click to switch between fit and actual size.</InfoTip>
+            <InfoTip label="How to zoom">Pinch on the touchpad to zoom in and out. Scrolling with two fingers or the mouse wheel zooms too; which way depends on your scroll setting. Drag to move around; double-click to switch between fit and actual size.</InfoTip>
           </span>
         </div>
         {gallery && (
