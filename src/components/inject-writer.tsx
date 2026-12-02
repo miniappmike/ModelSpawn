@@ -1032,6 +1032,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
                         kind={v.meta.group ? "group_photo" : "inject"}
                         meta={v.meta.group ? { group: v.meta.group, real: true } : { ...metaForRun(v.meta, t.writtenPath ?? t.path ?? null, editTarget), ...(xref ? { xref: true } : {}), ...(edited ? { edited: true } : {}) }}
                         autoAspectRatio={t.ratio}
+                        matchTarget={!!editTarget && !v.meta.group}
                         historyId={v.historyId}
                         runSignal={runAll}
                         runDelayMs={staggerDelay(startAt)}
