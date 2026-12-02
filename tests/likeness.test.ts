@@ -300,17 +300,10 @@ describe("runQuickLikeness and runLikenessReport", () => {
     const { client, downloads } = runClient();
     const r = await runLikenessReport(client, U, { characterId: "c1", image: { path: `${U}/targets/g.jpg` }, promptUsed: "photo of her" });
     expect(r.overall).toBe(72);
-    // Her sheet and the image for the report, then the quick check's scoring pass (her crops and the image again),
-    // which the report reuses so the badge and the report show the same score.
-    expect(downloads).toEqual([
-      `character-media:${U}/body.jpg`,
-      `character-media:${U}/targets/g.jpg`,
-      `character-media:${U}/pack/front.jpg`,
-      `character-media:${U}/pack/side.jpg`,
-      `character-media:${U}/pack/body.jpg`,
-      `character-media:${U}/pack/faces.jpg`,
-      `character-media:${U}/targets/g.jpg`,
-    ]);
+    // An uploaded image has no score badge to agree with, so there is no quick scoring pass: one vision call, her sheet
+    // and the image.
+    expect(downloads).toEqual([`character-media:${U}/body.jpg`, `character-media:${U}/targets/g.jpg`]);
+    expect(h.run).toHaveBeenCalledTimes(1);
     expect(h.run.mock.calls.at(-1)![0].prompt).toContain("(a character reference sheet)");
     expect(h.saveHistory.mock.calls[0][2][0]).toMatchObject({ kind: "likeness", label: "Likeness · Juno · 72/100", imagePath: `${U}/targets/g.jpg` });
   });

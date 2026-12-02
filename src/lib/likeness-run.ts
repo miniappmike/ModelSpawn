@@ -147,10 +147,12 @@ export async function runLikenessReport(
     loadSource(supabase, userId, input.image, Math.min(1280, imageMaxEdge ?? 1280)),
   ]);
   const used = String(input.promptUsed ?? "").trim();
-  // The one scoring pass: reuse the quick score already made for this image, or make it now.
-  const anchor =
-    (input.image.generationId ? await cachedQuick(supabase, userId, input.image.generationId, c.id) : null) ??
-    (await runQuickLikeness(supabase, userId, { characterId: c.id, image: input.image }).catch(() => null));
+  // The one scoring pass, so the report agrees with the badge under a generated image: reuse the badge's score, or make
+  // it now. An uploaded image has no badge, so it skips that extra vision call and the report scores it itself.
+  const anchor = input.image.generationId
+    ? ((await cachedQuick(supabase, userId, input.image.generationId, c.id)) ??
+      (await runQuickLikeness(supabase, userId, { characterId: c.id, image: input.image }).catch(() => null)))
+    : null;
   const prompt = likenessReportPrompt({ profile: profileBlock({ ...c, profile: c.profile ?? {} }), refCount: refUris.length, isSheet: !!sheet, used, anchor: anchor ?? undefined });
   const report = parseLikenessReport(await askJson(client, { prompt, images: [...refUris, gen] }));
   if (anchor?.score != null) report.overall = anchor.score;
