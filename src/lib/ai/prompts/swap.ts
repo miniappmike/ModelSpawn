@@ -36,6 +36,7 @@ export interface LeanSwapOptions {
   change?: string;
   poseChanges?: boolean;
   outfitChanges?: boolean;
+  /** Kept for callers; her hair always comes from her face sheet, so the target's hairstyle is never kept. */
   hairChanges?: boolean;
   clean?: boolean;
 }
@@ -71,7 +72,7 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
       prop && `Proportions: ${prop}.`,
       `Reshape the figure in ${target} to ${bodyTag}'s size and curves wherever they differ (bust, waist, hips, glutes, thighs); the outfit refits her.`,
     );
-  const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit (refitted to her figure)", !o.hairChanges && "hairstyle", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
+  const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit (refitted to her figure)", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
   const scene = one(o.scene, 900);
   const camera = one(o.camera, 320);
   const pose = one(o.pose, 520);
