@@ -44,7 +44,7 @@ describe("direct swap job", () => {
     expect(job.paths).toEqual([`${U}/face.jpg`, `${U}/body.jpg`, `${U}/t.jpg`]);
     expect(job.prompt.startsWith("Replace the person (left) in @image3 (target photo)")).toBe(true);
     // Outfit and framing are not kept exactly, so the model doesn't trace the original person's body.
-    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, hairstyle, background, light, camera angle, image quality.");
+    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, background, light, camera angle, image quality.");
     expect(job.prompt).toContain("refitted to her own body");
     expect(job.prompt).toContain("Do not trace the original person's silhouette");
   });

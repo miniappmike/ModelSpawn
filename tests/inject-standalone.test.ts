@@ -47,7 +47,7 @@ describe("Inject Write only", () => {
     const p = swapStandalone(refs, anchors, { who: "on the left" });
     expect(p.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet", "@image3: your target photo"]);
     expect(p.copy.startsWith("Replace the person (on the left) in @image3 (target photo) with the exact face and hair of @image1")).toBe(true);
-    expect(p.copy).toContain("Keep everything else in @image3 exactly: pose, hairstyle,");
+    expect(p.copy).toContain("Keep everything else in @image3 exactly: pose, background,");
     expect(p.copy).toContain("refitted to her own body");
     expect(p.copy).not.toMatch(/@image[4-9]/);
     expect(() => swapStandalone([], null, {})).toThrow(/needs a reference/);
