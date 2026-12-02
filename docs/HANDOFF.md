@@ -13,6 +13,8 @@ This is the one file every session reads first and updates last. It is the proje
 Live at injektai.vercel.app. Everything below this section is the older build history; where the two disagree, this
 section is right.
 
+**Inject: target images open full size (December 2; checked on the stand-in backend in desktop Chromium)**: the target thumbnails (in "1. Target images" and on each prompt card) are buttons that open the site's image viewer (`viewTarget` in `inject-writer.tsx`, via `viewImage`), with every target as the gallery so the arrows step through them.
+
 **Variants: spice slider replaces "Posting to"; positive-only variant prompts (December 2; all 710 tests pass; slider checked on the stand-in backend on desktop and an emulated iPhone 14; NOT run on a real generation)**
 - `SpiceSlider` (`src/components/spice-slider.tsx`): 1 Normal, 2 Mild, 3 Teasing, 4 Spicy, a red pepper as the handle and the track filled in the brand pink. A native range input sits invisibly on top, so touch, keyboard and screen readers work. Saved as the draft `variants.spice` (default 1). `SPICE_LEVELS`, `isSpice`, `XREF_SPICE` in `variants-meta.ts`; the platform list (`PLATFORMS`, `PLATFORM_TONES`, "Somewhere else") is gone and the actions take `spice` instead of `platform`.
 - Prompts (`spiceBrief` in `prompts/variants.ts`, both Photoshoot and Moments/Write only): 1 everyday and candid; 2 the same but still flattering; 3 builds every shot around teaser angles and poses in teasing language; 4 tells the image reader to write in provocative, seductive adult language like a creator's teasers. "Always an adult woman" stays; no app-level content limits were added.
