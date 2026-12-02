@@ -34,10 +34,9 @@ import {
   MAX_VARIANT_COUNT,
   MAX_WRITE_ONLY,
   VARIANT_DIMS,
-  PLATFORMS,
-  PLATFORM_OTHER_MAX,
+  isSpice,
   type CarouselTypeId,
-  type PlatformId,
+  type SpiceLevel,
   type VariantDimId,
 } from "@/lib/variants-meta";
 import type { CharacterProfile } from "@/lib/characters";
@@ -85,7 +84,7 @@ export interface VariantResult {
 export async function runVariants(
   supabase: SupabaseClient,
   userId: string,
-  input: { imagePath: string; characterId?: string | null; dims: VariantDimId[]; count?: number; note?: string; extraPaths?: string[]; platform?: PlatformId | null; platformOther?: string },
+  input: { imagePath: string; characterId?: string | null; dims: VariantDimId[]; count?: number; note?: string; extraPaths?: string[]; spice?: SpiceLevel | null },
   random: () => number = Math.random,
 ): Promise<VariantResult> {
   if (!isOwnPath(userId, input.imagePath)) throw new UserFacingError("Add the image you want to vary.");
@@ -108,7 +107,7 @@ export async function runVariants(
   const { client, imageMaxEdge, model } = await getUserTextClient(supabase, userId, "vision", "variants");
   const recent = (await recentPoses(supabase, userId)).poses.slice(-RECENT_SEND);
   // One outfit for the whole set; with "Outfit colours" on, its palette is picked here, once, before anything is written.
-  const platform = PLATFORMS.some((x) => x.id === input.platform) ? (input.platform as PlatformId) : undefined;
+  const spice = isSpice(input.spice) ? input.spice : undefined;
   const lockOutfit = locksOutfit(dims);
   const palette = lockOutfit && dims.includes("colours") ? shuffleArr(PALETTES, random)[0] : "";
   const prompt = variantPrompt({
@@ -126,7 +125,7 @@ export async function runVariants(
     extraTags: extraPaths.map((_, i) => "@image" + (i + 2)),
     lockOutfit,
     palette,
-    ...(platform ? { platform, platformOther: platform === "other" ? String(input.platformOther ?? "").slice(0, PLATFORM_OTHER_MAX) : "" } : {}),
+    ...(spice ? { spice } : {}),
   });
   const images = await loadForVision(
     supabase,
@@ -195,8 +194,7 @@ export async function runCarousel(
     note?: string;
     extraPaths?: string[];
     writeOnly?: boolean;
-    platform?: PlatformId | null;
-    platformOther?: string;
+    spice?: SpiceLevel | null;
   },
   random: () => number = Math.random,
 ): Promise<CarouselResult> {
@@ -209,15 +207,14 @@ export async function runCarousel(
   const c = await character(supabase, input.characterId);
 
   const { client, imageMaxEdge, model } = await getUserTextClient(supabase, userId, "vision", "carousel");
-  const platform = PLATFORMS.some((x) => x.id === input.platform) ? (input.platform as PlatformId) : undefined;
+  const spice = isSpice(input.spice) ? input.spice : undefined;
   // Poses used lately and a fresh handful of ideas, so sets don't keep landing on the same poses.
   const recent = (await recentPoses(supabase, userId)).poses.slice(-RECENT_SEND);
   const prompt = carouselPrompt({
     n,
     recent,
     inspo: shuffleArr([...POSE_HINTS, ...SOCIAL_POSES], random).slice(0, 6),
-    platform,
-    platformOther: platform === "other" ? String(input.platformOther ?? "").slice(0, PLATFORM_OTHER_MAX) : "",
+    spice,
     types,
     hasCharacter: !!c,
     traits: traitsOf(c),

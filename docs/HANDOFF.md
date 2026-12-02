@@ -8,10 +8,16 @@ This is the one file every session reads first and updates last. It is the proje
 - Deeper detail lives in `docs/ARCHITECTURE.md` (how the pieces fit), `docs/PRICING.md` (plans, tokens, payments) and
   `PROGRESS.md` (the build log). Update those too when what they describe changes.
 
-## Current state (November 2026)
+## Current state (December 2026)
 
 Live at injektai.vercel.app. Everything below this section is the older build history; where the two disagree, this
 section is right.
+
+**Variants: spice slider replaces "Posting to"; positive-only variant prompts (December 2; all 709 tests pass; slider checked on the stand-in backend on desktop and an emulated iPhone 14; NOT run on a real generation)**
+- `SpiceSlider` (`src/components/spice-slider.tsx`): 1 Normal, 2 Mild, 3 Teasing, 4 Spicy, a red pepper as the handle and the track filled in the brand pink. A native range input sits invisibly on top, so touch, keyboard and screen readers work. Saved as the draft `variants.spice` (default 1). `SPICE_LEVELS`, `isSpice`, `XREF_SPICE` in `variants-meta.ts`; the platform list (`PLATFORMS`, `PLATFORM_TONES`, "Somewhere else") is gone and the actions take `spice` instead of `platform`.
+- Prompts (`spiceBrief` in `prompts/variants.ts`, both Photoshoot and Moments/Write only): 1 everyday and candid; 2 the same but still flattering; 3 builds every shot around teaser angles and poses in teasing language; 4 tells the image reader to write in provocative, seductive adult language like a creator's teasers. "Always an adult woman" stays; no app-level content limits were added.
+- X references: the per-card "X references" box now shows on Variants cards only when the set was written at spice 3 or 4 (`xrefs={result.spice >= XREF_SPICE}`; Moments slides without her never). Write only prompts don't tag them.
+- No negative wording in variant prompts (owner: her face sheet, body sheet and the photo are already sent). Both writers get `positiveOnly()` (Moments keeps its "No people in the frame." opener). `finishVariant` now adds only positive lines: outfit source (replaces `refOutfitGuard`), `MAKEUP STAYS: she wears exactly...`, `TEXT_KEEP` (replaces `TEXT_SHORT`), `variantKeep` "IMAGE LOOK" (replaces `realKeep`), and the follow-the-change, hair and outfit lines lost their "do not / never / nothing" parts. The tattoo-on-clothing line (`SKIN_ART_SHORT`) is no longer added to variants. Moments' Generate framing (`carouselSlidePrompt`: shared identity head, `REALISM_FIX.quality`, `TEXT_SHORT`) still has negatives; not changed.
 
 **X references on every generate card (November 22; types clean; NOT checked in a browser or on a real generation)**: `GenerateImage` shows an "X references" checkbox (unticked by default, per card) whenever a character is picked, except reference sheets and group photos (`xrefs` prop turns it off; Inject and Direct swap pass `xrefs={false}` because they keep their own). It sends `meta.xref`. `buildJob` (`generation-job.ts`) now wraps `buildJobBase` and applies `withXRefs` to every other kind (Director, Variants, UGC, Art to Real, Edit, fixes, carousel): her X Reference photos go after all other images, plus one line naming them; errors if she has none or there's no room (max images). Inject and Direct swap still apply them themselves, before shortening. Not done: a page-wide toggle beside Generate all (each card has its own box).
 
