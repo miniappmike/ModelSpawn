@@ -46,7 +46,7 @@ describe("injectJob", () => {
     expect(job.prompt).toMatch(
       /^Replace the person in @image3 \(target photo\) with the exact face and hair of @image1 \(face reference\) and the entire body likeness \(chest, shoulders, waist, hips, glutes and legs\) of @image2 \(body reference\)\./,
     );
-    expect(job.prompt).toContain("Keep everything else in @image3 exactly: outfit, hairstyle, background, light, camera angle, framing, image quality.");
+    expect(job.prompt).toContain("Keep everything else in @image3 exactly: outfit, background, light, camera angle, framing, image quality.");
     expect(job.prompt).toContain("Change: New pose: sitting.");
     expect(job.prompt).toContain("small blemishes and fine body hair");
     expect(job.prompt).not.toContain("HER LOOK");
@@ -68,7 +68,7 @@ describe("injectJob", () => {
   it("a swap brief adds the camera and the pose in the writer's words, and can't be recreated without the target", () => {
     const meta = { brief: true, camera: "Phone at chest height, straight on, tilted slightly up; main lens; frame cuts at mid-thigh", pose: "Standing, chest to the camera, weight on the leg on the left of the frame." };
     const job = injectJob(c, pack, "ignored", { ...meta, target: TARGET }, SEEDREAM, 4);
-    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, outfit, hairstyle,");
+    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, outfit, background,");
     expect(job.prompt).toContain("\n\nCamera: Phone at chest height, straight on, tilted slightly up; main lens; frame cuts at mid-thigh.\n\nPose: Standing, chest to the camera, weight on the leg on the left of the frame.\n\n");
     expect(job.prompt.length).toBeLessThan(900);
     expect(() => injectJob(c, pack, "ignored", meta, SEEDREAM, 4)).toThrow(/Swap into photo/);

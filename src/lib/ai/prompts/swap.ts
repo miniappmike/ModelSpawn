@@ -36,11 +36,11 @@ export interface LeanSwapOptions {
   change?: string;
   poseChanges?: boolean;
   outfitChanges?: boolean;
+  /** Kept for callers; her hair always comes from her face sheet, so the target's hairstyle is never kept. */
   hairChanges?: boolean;
   /**
    * Direct swap: the outfit and framing are not kept exactly (their outline is the old person's body, which the image
-   * model would otherwise trace), the same garments are refitted to her body instead. Her hair comes from her sheets,
-   * so the target's hairstyle is not kept either.
+   * model would otherwise trace), the same garments are refitted to her body instead.
    */
   refit?: boolean;
   clean?: boolean;
@@ -64,7 +64,7 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
       )
     : `the exact face, hair and ${LEAN_BODY} of the woman in ${joinTags(tags)}`;
   const who = one(fence(o.who), 60);
-  const keep = [!o.poseChanges && "pose", !o.outfitChanges && !o.refit && "outfit", !o.hairChanges && !o.refit && "hairstyle", "background", "light", "camera angle", !o.refit && "framing", "image quality"].filter(Boolean).join(", ");
+  const keep = [!o.poseChanges && "pose", !o.outfitChanges && !o.refit && "outfit", "background", "light", "camera angle", !o.refit && "framing", "image quality"].filter(Boolean).join(", ");
   const scene = one(o.scene, 900);
   const camera = one(o.camera, 320);
   const pose = one(o.pose, 520);
