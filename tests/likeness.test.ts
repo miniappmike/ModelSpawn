@@ -203,7 +203,23 @@ describe("fix jobs", () => {
   it("likeness fix: only the image, with the fixes in plain words", () => {
     const job = fixJob("likeness_fix", c, pack, "gen:u1/g.png", { fixes: ["make her body slimmer"] }, "bytedance/seedream-5.0-pro/edit", 4);
     expect(job.paths).toEqual(["gen:u1/g.png"]);
-    expect(job.prompt).toBe("Make her body slimmer. Keep her pose, the background, the light and the framing the same; her clothes refit her new body.");
+    expect(job.prompt).toBe(
+      "Make her body slimmer. Her clothes stay the same garments, refitted to her new body. She has no tattoos or piercings: remove them all. Keep her pose, expression, the background, the light and the framing the same.",
+    );
+  });
+
+  it("likeness fix: body fixes go first; a face-only fix keeps everything else exactly; no marks line without a sheet reading", () => {
+    const job = fixJob("likeness_fix", c, pack, "g", { fixes: ["Change her eyes to blue eyes", "Change her build from very curvy to slim athletic"] }, "m", 4);
+    expect(job.prompt.startsWith("Change her build from very curvy to slim athletic. Change her eyes to blue eyes. Her clothes stay")).toBe(true);
+    const face = fixJob("likeness_fix", c, null, "g", { fixes: ["Change her eyes to blue eyes"] }, "m", 4);
+    expect(face.prompt).toBe("Change her eyes to blue eyes. Keep everything else in @image1 exactly the same.");
+  });
+
+  it("the marks line follows her sheet's words", async () => {
+    const { marksLine } = await import("@/lib/ai/prompts/lean");
+    expect(marksLine(null)).toBe("");
+    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist" })).toBe("She has no piercings: remove every one, and any tattoo that isn't hers.");
+    expect(marksLine({ face: "a septum piercing", skin: "a tattoo on her ribs" })).toBe("Remove any tattoo or piercing that isn't hers.");
   });
 
   it("a likeness fix uses her sheets, or 2 photos without one", () => {
@@ -314,5 +330,7 @@ describe("fixInstruction", () => {
     const { fixInstruction } = await import("@/lib/ai/prompts/likeness");
     expect(fixInstruction("Build", "Slim athletic build with a petite-to-average frame.")).toBe("Change her build to slim athletic build with a petite-to-average frame");
     expect(fixInstruction("Eyes (colour and shape)", "light blue-grey almond-shaped eyes")).toBe("Change her eyes to light blue-grey almond-shaped eyes");
+    // With what the image shows now, the change is relative.
+    expect(fixInstruction("Build", "slim athletic build", "Extremely curvy with a very large bust.")).toBe("Change her build from extremely curvy with a very large bust to slim athletic build");
   });
 });

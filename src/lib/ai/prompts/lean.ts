@@ -72,6 +72,22 @@ export function identityBlock(a: Anchors | null | undefined, frame?: string): st
 export const priority = (rest = "the scene") =>
   `Her identity from the references is the highest priority: the same face and the same body at its real scale, never slimmed, enlarged, idealised or averaged. ${rest[0].toUpperCase() + rest.slice(1)} is secondary and never changes her.`;
 
+/**
+ * Tattoos and piercings that aren't hers come off (a swap or fix otherwise keeps the original person's). Read from her
+ * sheet's words: with none there, she has none, so every one is removed. Empty without a sheet reading (the model
+ * couldn't tell which are hers).
+ */
+export function marksLine(a: Anchors | null | undefined): string {
+  if (!a) return "";
+  const text = [a.face, a.skin, a.upper, a.mid, a.legs].filter(Boolean).join(" ");
+  const tattoo = /tattoo/i.test(text);
+  const pierced = /piercing|pierced|septum|nose ring|nose stud|navel ring|belly ring|lip ring/i.test(text);
+  if (!tattoo && !pierced) return "She has no tattoos or piercings: remove them all.";
+  if (!tattoo) return "She has no tattoos: remove every one from her skin, and any piercing that isn't hers.";
+  if (!pierced) return "She has no piercings: remove every one, and any tattoo that isn't hers.";
+  return "Remove any tattoo or piercing that isn't hers.";
+}
+
 /** Tattoos stay on skin: added only when her block mentions one. */
 export const tattooLine = (block: string) => (/tattoo/i.test(block) ? "Her tattoos show only on bare skin, never on clothing." : "");
 

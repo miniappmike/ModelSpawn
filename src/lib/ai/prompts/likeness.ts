@@ -77,13 +77,21 @@ Reply with only a JSON object:
 
 /**
  * A report trait's fix as an instruction for the likeness fix: the fixes are descriptions of her ("slim athletic build
- * with a petite-to-average frame"), which an edit model reads as a caption and changes little. "Change her build to
- * slim athletic build ..." says what to change.
+ * with a petite-to-average frame"), which an edit model reads as a caption and changes little. "Change her build from
+ * extremely curvy ... to slim athletic build ..." says what to change, and from what.
  */
-export function fixInstruction(name: string, fix: string): string {
+export function fixInstruction(name: string, fix: string, now?: string): string {
   const what = name.replace(/\s*\([^)]*\)/g, "").trim().toLowerCase();
-  const to = fix.trim().replace(/[.;]+$/, "");
-  return what ? `Change her ${what} to ${to.charAt(0).toLowerCase()}${to.slice(1)}` : to;
+  const low = (t: string) => {
+    const x = t.trim().replace(/[.;]+$/, "");
+    return x.charAt(0).toLowerCase() + x.slice(1);
+  };
+  const to = low(fix);
+  if (!what) return to;
+  // What the image shows now, so the change is relative ("from extremely curvy ... to slim athletic ..."): that is what
+  // made an edit model actually reshape her body.
+  const from = now?.trim() ? low(now).slice(0, 160) : "";
+  return from ? `Change her ${what} from ${from} to ${to}` : `Change her ${what} to ${to}`;
 }
 
 export interface LikenessReport {

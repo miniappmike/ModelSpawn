@@ -8,6 +8,7 @@ import { currentPack, ensureSheetPack, selectCharacter } from "@/lib/sheet-pack"
 import { getUserTextClient, withDeclineFallback } from "@/lib/ai/text-client";
 import { clampTags, fitCrops, condenseTask, framePrompt, sceneCondenseTask, sheetLines, lockRefs, modelFamily, outfitLock, type RefSet, type SheetPack } from "@/lib/ai/prompts/identity";
 import { fence, OVERLAY_RULE } from "@/lib/ai/prompts/rules";
+import { marksLine } from "@/lib/ai/prompts/lean";
 import { directorEditPrompt } from "@/lib/ai/prompts/director-edit";
 import { phoneWriterRule } from "@/lib/ai/prompts/phone";
 import { loadPhone } from "@/lib/character-phone";
@@ -143,14 +144,17 @@ export function fixJob(kind: "likeness_fix" | "face_fix", c: JobCharacter, pack:
   }
   const fixes = (meta.fixes ?? []).map((f) => f.replace(/\s+/g, " ").trim().replace(/[.;]+$/, "")).filter(Boolean);
   if (!fixes.length) throw new UserFacingError("There's nothing to fix in that report.");
-  const lines = fixes.map((f) => `${f.charAt(0).toUpperCase()}${f.slice(1)}.`).join(" ");
-  // A body fix has to change the figure, so "keep everything else exactly" would hold the old body (and the clothes that
-  // trace it) in place: keep the pose and scene instead, and let the clothes refit.
-  const body = fixes.some((f) => BODY_FIX.test(f));
-  const keep = body
-    ? "Keep her pose, the background, the light and the framing the same; her clothes refit her new body."
-    : "Keep everything else in @image1 exactly the same.";
-  return { prompt: `${lines} ${keep}`, paths: [source], photoEdit: true };
+  // Owner's tested recipe for a body fix: the body change first (relative to now), the same clothes refitted to her new
+  // body, and the keep list last WITHOUT the outfit. "Keep the outfit exactly" holds the old figure in place, since the
+  // clothes trace it.
+  const isBody = (f: string) => BODY_FIX.test(f);
+  const ordered = [...fixes.filter(isBody), ...fixes.filter((f) => !isBody(f))];
+  const body = ordered.some(isBody);
+  const lines = ordered.map((f) => `${f.charAt(0).toUpperCase()}${f.slice(1)}.`).join(" ");
+  const parts = body
+    ? [lines, "Her clothes stay the same garments, refitted to her new body.", marksLine(pack?.anchors), "Keep her pose, expression, the background, the light and the framing the same."]
+    : [lines, marksLine(pack?.anchors), "Keep everything else in @image1 exactly the same."];
+  return { prompt: parts.filter(Boolean).join(" "), paths: [source], photoEdit: true };
 }
 
 /**

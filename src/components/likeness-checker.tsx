@@ -303,7 +303,7 @@ export function LikenessChecker({
                   characterId={latest.characterId}
                   source={latest.image}
                   sourceUrl={latest.preview}
-                  fixes={fixes.slice(0, 6).map((t) => fixInstruction(t.name, t.fix))}
+                  fixes={fixes.slice(0, 6).map((t) => fixInstruction(t.name, t.fix, t.generated))}
                 />
               )}
             </CardContent>

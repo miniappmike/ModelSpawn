@@ -1,7 +1,7 @@
 /** Direct swap: the fixed prompt that puts her into a photo, with no prompt-writing call before it. */
 import { fence, joinTags, OVERLAY_RULE } from "./rules";
 import { swapCore, type RefSet } from "./identity";
-import { paragraphs, sentences } from "./lean";
+import { marksLine, paragraphs, sentences } from "./lean";
 
 /** @image1 is the target photo; her references follow as @image2 onwards. `extra` is added only if it fits in `plen`. */
 export function swapPrompt(R: RefSet, o: { who?: string; extra?: string; frame?: string; clean?: boolean; plen: number }): string {
@@ -72,7 +72,9 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
       prop && `Proportions: ${prop}.`,
       `Reshape the figure in ${target} to ${bodyTag}'s size and curves wherever they differ (bust, waist, hips, glutes, thighs).`,
     );
-  const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit (refitted to her figure)", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
+  // No outfit in the keep list: "keep the outfit exactly" held the original person's figure (the clothes trace it), as
+  // the owner's tests showed. The same clothes are refitted instead.
+  const keep = [!o.poseChanges && "pose", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
   const scene = one(o.scene, 900);
   const camera = one(o.camera, 320);
   const pose = one(o.pose, 520);
@@ -80,9 +82,10 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
   return paragraphs(
     sentences(
       `Replace the person${who ? ` (${who})` : ""} in ${target} (target photo) with ${take}.`,
-      "Her body keeps her own real size and shape, bigger or smaller than the original person's, with none of the original person's tattoos or piercings.",
+      "Her body keeps her own real size and shape, bigger or smaller than the original person's.",
+      marksLine(R.anchors) || "Remove the original person's tattoos and piercings.",
     ),
-    reshape,
+    sentences(reshape, !o.outfitChanges && "She wears the same clothes, refitted to her new body."),
     `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}. She appears once.`,
     scene && `${o.poseChanges ? "Scene, with her new pose" : "Scene and pose"}: ${scene}.`,
     camera && `Camera: ${camera}.`,
