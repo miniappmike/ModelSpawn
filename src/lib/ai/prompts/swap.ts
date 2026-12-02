@@ -1,7 +1,7 @@
 /** Direct swap: the fixed prompt that puts her into a photo, with no prompt-writing call before it. */
 import { fence, joinTags, OVERLAY_RULE } from "./rules";
 import { swapCore, type RefSet } from "./identity";
-import { marksLine, paragraphs, sentences } from "./lean";
+import { cutAt, marksLine, paragraphs, sentences } from "./lean";
 
 /** @image1 is the target photo; her references follow as @image2 onwards. `extra` is added only if it fits in `plen`. */
 export function swapPrompt(R: RefSet, o: { who?: string; extra?: string; frame?: string; clean?: boolean; plen: number }): string {
@@ -15,12 +15,13 @@ export function swapPrompt(R: RefSet, o: { who?: string; extra?: string; frame?:
 }
 
 const one = (s: string | undefined, n: number) =>
-  String(s || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^none\.?$/i, "")
-    .slice(0, n)
-    .replace(/[.;,\s]+$/, "");
+  cutAt(
+    String(s || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^none\.?$/i, ""),
+    n,
+  ).replace(/[.;,\s]+$/, "");
 
 const LEAN_BODY = "entire body likeness (chest, shoulders, waist, hips, glutes and legs)";
 

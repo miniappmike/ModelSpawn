@@ -40,12 +40,29 @@ export function refRoles(R: { roles: string[]; kinds: string[] }, tags: string[]
     .join(" ");
 }
 
+/**
+ * Cuts text to at most `n` characters at a clause or word break, never mid-word (a cut like "wider than her shoulde."
+ * or "; avera." reads as noise to the image model): the last ", " or "; " when it keeps most of the text, else the last
+ * space.
+ */
+export function cutAt(text: string, n: number): string {
+  const t = text.trim();
+  if (t.length <= n) return t;
+  const head = t.slice(0, n + 1);
+  const clause = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "));
+  const space = head.lastIndexOf(" ");
+  const at = clause >= n * 0.6 ? clause : space > 0 ? space : n;
+  return t.slice(0, at).replace(/[.;,:\s]+$/, "");
+}
+
 const clip = (s: string | undefined, n: number) =>
-  String(s || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[.;,\s]+$/, "")
-    .slice(0, n);
+  cutAt(
+    String(s || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[.;,\s]+$/, ""),
+    n,
+  );
 
 /** Which parts of her are in frame, from an IN FRAME line. An empty frame means all of her. */
 function inFrame(frame?: string) {

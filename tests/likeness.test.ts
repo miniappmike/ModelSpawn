@@ -334,3 +334,12 @@ describe("fixInstruction", () => {
     expect(fixInstruction("Build", "slim athletic build", "Extremely curvy with a very large bust.")).toBe("Change her build from extremely curvy with a very large bust to slim athletic build");
   });
 });
+
+describe("cutAt", () => {
+  it("never cuts mid-word", async () => {
+    const { cutAt } = await import("@/lib/ai/prompts/lean");
+    expect(cutAt("thick upper thighs tapering to slim calves and ankles; average height", 60)).toBe("thick upper thighs tapering to slim calves and ankles");
+    expect(cutAt("hips about 1.1x her shoulder width, clearly wider than her shoulders", 50)).toBe("hips about 1.1x her shoulder width");
+    expect(cutAt("short", 60)).toBe("short");
+  });
+});
