@@ -58,7 +58,20 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
       )
     : `the exact face, hair and ${LEAN_BODY} of the woman in ${joinTags(tags)}`;
   const who = one(fence(o.who), 60);
-  const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit", !o.hairChanges && "hairstyle", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
+  // Her body is the part edit models drop: they swap the face and keep the target's silhouette. So say her build in
+  // words (from her body sheet's reading) and say plainly that the figure is redrawn to it, bigger or smaller.
+  const bodyTag = tags.find((_, i) => isBody(R.kinds[i])) ?? (R.kinds.length ? "" : joinTags(tags));
+  const a = R.anchors;
+  const build = a ? [one(a.upper, 80), one(a.mid, 80), one(a.legs, 60)].filter(Boolean).join("; ") : "";
+  const prop = a ? one(a.prop, 100) : "";
+  const reshape =
+    bodyTag &&
+    sentences(
+      build && `HER BODY (from ${bodyTag}): ${build}.`,
+      prop && `Proportions: ${prop}.`,
+      `Reshape the figure in ${target} to ${bodyTag}'s size and curves wherever they differ (bust, waist, hips, glutes, thighs); the outfit refits her.`,
+    );
+  const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit (refitted to her figure)", !o.hairChanges && "hairstyle", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
   const scene = one(o.scene, 900);
   const camera = one(o.camera, 320);
   const pose = one(o.pose, 520);
@@ -66,8 +79,9 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
   return paragraphs(
     sentences(
       `Replace the person${who ? ` (${who})` : ""} in ${target} (target photo) with ${take}.`,
-      "Her body keeps its real size and shape, never slimmed or averaged, with none of the original person's tattoos or piercings.",
+      "Her body keeps her own real size and shape, bigger or smaller than the original person's, with none of the original person's tattoos or piercings.",
     ),
+    reshape,
     `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}.`,
     scene && `${o.poseChanges ? "Scene, with her new pose" : "Scene and pose"}: ${scene}.`,
     camera && `Camera: ${camera}.`,
