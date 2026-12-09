@@ -10,7 +10,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <main className="flex min-h-dvh flex-col">
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-6 pt-8 sm:px-8 lg:max-w-6xl lg:px-12 lg:pb-8 lg:pt-10 [@media(max-height:960px)]:lg:pb-5 [@media(max-height:960px)]:lg:pt-6">
           <div className="flex animate-fade-up items-center justify-between">
-            <Logo />
+            <Link href="/" transitionTypes={TO_LANDING} aria-label="ModelSpawn home" className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+              <Logo />
+            </Link>
             <Link
               href="/"
               transitionTypes={TO_LANDING}
