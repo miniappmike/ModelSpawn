@@ -527,7 +527,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     );
   };
   const controls = (
-    <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+    <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
       {generation && choice("Make the image", writeOnly, [[false, "Here"], [true, "Elsewhere (copy prompts)"]], saveWriteOnly)}
       {groupOn ? (
         <p className="max-w-xs text-xs text-neutral-400">Group photo: the target is recreated from every woman&apos;s reference sheets (the photo itself isn&apos;t sent).</p>
@@ -852,10 +852,10 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
         {phone && <div className="border-t border-neutral-800 pt-4">{controls}</div>}
       </MobileSheet>
 
-      <div className="panel flex flex-wrap items-end justify-between gap-4 p-4 max-sm:flex-nowrap max-sm:rounded-3xl max-sm:p-2">
+      <div className="panel flex flex-wrap items-start justify-between gap-4 p-4 max-sm:flex-nowrap max-sm:rounded-3xl max-sm:p-2">
         {!phone && controls}
 
-        <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-nowrap max-sm:gap-2">
+        <div className="flex flex-wrap items-center gap-3 sm:mt-[1.375rem] max-sm:w-full max-sm:flex-nowrap max-sm:gap-2">
           <button type="button" onClick={() => setSheet(true)} className="flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-neutral-700 bg-neutral-800/60 px-4 text-sm font-semibold text-neutral-100 transition-transform active:scale-95 sm:hidden">
             <SlidersIcon className="h-[18px] w-[18px]" /> Options
           </button>
