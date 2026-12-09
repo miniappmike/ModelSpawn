@@ -220,6 +220,9 @@ describe("profile builder", () => {
     const reply = 'Sure!\n```json\n{"identity_line":" Tall brunette ","face":"oval","hair":"","evil":"x"}\n```';
     expect(parseProfileResponse(reply)).toEqual({ identity_line: "Tall brunette", face: "oval" });
   });
+  it('treats "none" as empty', () => {
+    expect(parseProfileResponse('{"face":"oval","signature_accessories":"none","skin":"N/A."}')).toEqual({ face: "oval" });
+  });
   it("throws a friendly error on bad output", () => {
     expect(() => parseProfileResponse("no json here")).toThrow(/did not return/);
     expect(() => parseProfileResponse("{not json}")).toThrow(/could not be read/);

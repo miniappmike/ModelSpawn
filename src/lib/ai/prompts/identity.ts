@@ -7,7 +7,8 @@ import { ANATOMY_SHORT, hasQualityLine, fence, joinTags, OVERLAY_RULE, REALISM_F
 import { identityBlock, isSheetKind, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
 
 /** Bump to make every saved sheet pack rebuild. */
-export const PACK_V = 3;
+// 4: the sheet reading is calibrated both ways (v3's examples were all curvy and read slim sheets as curvy).
+export const PACK_V = 4;
 
 export type Box = [number, number, number, number];
 export type CropKind = "front" | "faces" | "side" | "body";
@@ -65,14 +66,14 @@ export function okBox(v: number[]): Box | null {
   return x1 - x0 > 0.06 && y1 - y0 > 0.06 ? [x0, y0, x1, y1] : null;
 }
 
-/** Artifact A16 analyzeSheet prompt, word for word. */
+/** Artifact A16 analyzeSheet prompt; the body wording was made two-way in PACK_V 4 (it read slim sheets as curvy). */
 export const ANALYZE_SHEET_PROMPT = `The attached image is a character reference sheet for one adult woman. It may show full-body views, a grid of face portraits, or both. Do two things.
 
 1. LAYOUT. Give positions as fractions of the image width and height (0 is the left or top edge, 1 is the right or bottom edge), as [x0, y0, x1, y1].
 - "body": one box around all the full-body views together, head to feet, or null if there are none.
 - "side": one box around the single full-body side-profile view (head to feet), or null if there is none.
 - "faces": the grid of face or head-and-shoulders portraits: "box" around the whole grid, its "rows" and "cols", and "front" as [row, col] counted from 0 for the panel that shows her face most directly from the front with a neutral or soft expression. null if there are no face portraits.
-2. HER LOOK IN WORDS, from what the sheet shows. One definitive value per attribute, no ranges, no hedging, plain, concrete wording for the body, always an adult woman. If her figure is extreme or exaggerated, say so plainly at full strength ("extremely large bust", "very wide hips", "tiny waist", "very large round glutes"); never soften it toward an average body:
+2. HER LOOK IN WORDS, from what the sheet shows. One definitive value per attribute, no ranges, no hedging, plain, concrete wording for the body, always an adult woman. Describe her body at its true size compared with an average adult woman, in whichever direction it goes: a slim figure is slim ("small bust", "narrow hips", "slim thighs"), an average one is moderate ("medium bust", "moderately full hips"), and only a figure that really is extreme gets extreme words ("very large bust", "very wide hips"). Never push it toward curvy or toward slim:
 - "hair": one named shade plus length, cut, texture and parting
 - "face": face shape, eye shape and one named eye colour, brows, nose, lips, any distinctive feature
 - "skin": tone with undertone, freckles, moles and marks with where they are
@@ -84,7 +85,7 @@ export const ANALYZE_SHEET_PROMPT = `The attached image is a character reference
 - "hip_to_shoulder": front view, widest hip width divided by shoulder width, a number like 1.35
 - "profile": one plain sentence describing her side silhouette relative to her own body, for example "in profile her glutes project well past the line of her upper back and her lower back curves in sharply"
 - "thighs": one plain sentence comparing thigh width to her waist or knees
-- "avoid": 3 to 6 short phrases starting with "not" for the most likely wrong versions an image model drifts to (for example "not bright cherry red hair", "not a slim, narrow-hipped figure")
+- "avoid": 3 to 6 short phrases starting with "not" for the most likely wrong versions an image model drifts to (for example "not bright cherry red hair", "not a curvier figure than hers", "not a slimmer figure than hers")
 4. "sheet_outfit": the clothing she wears in the full-body views, in at most 15 words with colours (for example "a white ribbed bandeau top and white fitted shorts"), or "" if she wears none or there are no full-body views.
 
 Reply with only JSON: {"body": [x0,y0,x1,y1] or null, "faces": {"box": [x0,y0,x1,y1], "rows": 1, "cols": 1, "front": [0,0]} or null, "hair": "", "face": "", "skin": "", "upper": "", "mid": "", "legs": "", "side": [x0,y0,x1,y1] or null, "waist_to_hip": 0.0, "hip_to_shoulder": 0.0, "profile": "", "thighs": "", "avoid": [""], "sheet_outfit": ""}`;

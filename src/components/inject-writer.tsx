@@ -1,6 +1,6 @@
 "use client";
 
-import { usageChanged } from "@/lib/panel-events";
+import { usageChanged, viewImage } from "@/lib/panel-events";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -145,6 +145,12 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     decode: (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && characters.some((c) => c.id === x)) : null),
   });
   const [targets, setTargets] = useState<Target[]>([]);
+  // Opens a target full size in the site's viewer; the arrow keys (or a swipe) step through all the targets.
+  const viewTarget = (url: string) => {
+    const shot = (t: Target, i: number) => ({ url: t.preview, title: targets.length > 1 ? `Target ${i + 1} of ${targets.length}` : "Target" });
+    const i = Math.max(0, targets.findIndex((t) => t.preview === url));
+    viewImage({ ...(targets[i] ? shot(targets[i], i) : { url, title: "Target" }), gallery: targets.map(shot) });
+  };
   const [o, setO] = useState<Options>({ ...INJECT_DEFAULTS });
   const [editTarget, setEditTarget] = useState(false);
   // Prompts edited by hand, by card. `base` is the written text it was edited from, so a new write drops the edit.
@@ -519,7 +525,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
         [[false, "Recreate it"], [true, "Swap into photo"]],
         chooseEdit,
         <InfoTip label="Recreate or edit">
-          Recreate it (the default): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. For a quick fixed swap with no prompt writing, use Direct swap. Only for photos you have the rights to. You can switch after writing.
+          Recreate it (the default): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. Only for photos you have the rights to. You can switch after writing.
         </InfoTip>,
       )}
     </div>
@@ -642,8 +648,16 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
           <div className={`flex flex-wrap gap-2.5 ${targets.length ? "" : "max-sm:hidden"}`}>
             {targets.map((t) => (
               <div key={t.id} className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={t.preview} alt="" className="thumb h-20 w-20 animate-pop-in object-cover ring-1 ring-white/10" />
+                {/* Click to see the target full size; the arrows step through every target. */}
+                <button
+                  type="button"
+                  aria-label="View this target image full size"
+                  onClick={() => viewTarget(t.preview)}
+                  className="block cursor-zoom-in rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={t.preview} alt="" className="thumb h-20 w-20 animate-pop-in object-cover ring-1 ring-white/10 transition-opacity hover:opacity-85" />
+                </button>
                 {o.clean && t.clean && t.clean.removed.length > 0 && (
                   <span className="absolute bottom-1 left-1 rounded bg-emerald-950/90 px-1.5 py-0.5 text-[10px] text-emerald-300" title={`Removed: ${t.clean.removed.join(", ")}`}>
                     Cleaned
@@ -911,8 +925,15 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
               return (
                 <article key={`${t.id}-${k}`} className="panel flex animate-fade-up flex-col gap-3 p-5 max-sm:rounded-3xl max-sm:p-4">
                   <div className="flex items-start gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={t.preview} alt={`Target ${ti + 1}`} className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-white/10" />
+                    <button
+                      type="button"
+                      aria-label={`View target ${ti + 1} full size`}
+                      onClick={() => viewTarget(t.preview)}
+                      className="shrink-0 cursor-zoom-in rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={t.preview} alt={`Target ${ti + 1}`} className="h-14 w-14 rounded-lg object-cover ring-1 ring-white/10 transition-opacity hover:opacity-85" />
+                    </button>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <b className="text-sm">{label}</b>
                       <span role="status" className={`text-xs ${t.state === "error" ? "text-red-400" : "text-neutral-400"}`}>
@@ -1011,6 +1032,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
                         kind={v.meta.group ? "group_photo" : "inject"}
                         meta={v.meta.group ? { group: v.meta.group, real: true } : { ...metaForRun(v.meta, t.writtenPath ?? t.path ?? null, editTarget), ...(xref ? { xref: true } : {}), ...(edited ? { edited: true } : {}) }}
                         autoAspectRatio={t.ratio}
+                        matchTarget={!!editTarget && !v.meta.group}
                         historyId={v.historyId}
                         runSignal={runAll}
                         runDelayMs={staggerDelay(startAt)}

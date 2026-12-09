@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/info-tip";
 import { EyeIcon } from "@/components/icons";
 import { useToast } from "@/components/toast";
 import { PinToReferences } from "@/components/pin-to-references";
@@ -305,7 +306,9 @@ export function ImageViewer() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const c = fromCentre(e.clientX, e.clientY);
-      zoomAt(Math.exp(-e.deltaY * 0.0015), c.x, c.y);
+      // A touchpad pinch arrives as a wheel event with ctrlKey and small steps, so it gets a stronger factor. Pinching
+      // works the same whatever the touchpad's (reverse) scroll setting; a two-finger scroll follows that setting.
+      zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), c.x, c.y);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -521,6 +524,10 @@ export function ImageViewer() {
           <Button type="button" size="sm" variant="ghost" onClick={() => zoomAt(0.8, 0, 0, true)} aria-label="Zoom out">−</Button>
           <span className="w-12 text-center text-sm tabular-nums" aria-live="polite">{natural ? `${Math.round(scale * 100)}%` : ""}</span>
           <Button type="button" size="sm" variant="ghost" onClick={() => zoomAt(1.25, 0, 0, true)} aria-label="Zoom in">+</Button>
+          {/* Desktop only: how to zoom with a touchpad or mouse (touch screens pinch, and the bar is hidden on phones). */}
+          <span className="mx-1 inline-flex [@media(pointer:coarse)]:hidden">
+            <InfoTip label="How to zoom">Pinch on the touchpad to zoom in and out. Scrolling with two fingers or the mouse wheel zooms too; which way depends on your scroll setting. Drag to move around; double-click to switch between fit and actual size.</InfoTip>
+          </span>
         </div>
         {gallery && (
           <div data-viewer-bar className="flex items-center justify-center gap-1 max-sm:basis-full">

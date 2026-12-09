@@ -4,6 +4,10 @@ import {
   carouselSlidePrompt,
   dimText,
   finishVariant,
+  TEXT_KEEP,
+  SLIDE_QUALITY,
+  SLIDE_SKIN,
+  unusedRefsNote,
   sceneLine,
   parseCarousel,
   slideCopyText,
@@ -64,25 +68,25 @@ describe("variantPrompt (A11)", () => {
 
 describe("finishVariant", () => {
   const vt = variantTags(1, true, 0);
-  it("adds the opener if missing, the outfit guard, tattoo rule, makeup rule and realism line", () => {
-    const t = finishVariant("Change the pose: she sits.", vt, "white shorts", "");
+  it("adds the opener if missing, the outfit source, makeup and realism lines, all worded positively", () => {
+    const t = finishVariant("Change the pose: she sits.", vt, "white shorts", "", "a red dress", false, ["pose"], "Light: window left.", "long dark hair");
     expect(t.startsWith("Edit @image2. Keep the person exactly as she looks in @image1: same face, features, skin, hair, body shape and proportions. Change the pose: she sits.")).toBe(true);
-    expect(t).toContain(TEXT_SHORT);
-    expect(t).toContain("Ignore the clothing in @image1, a placeholder (white shorts): she wears only the outfit of @image2, or the new outfit this edit describes.");
-    expect(t).toContain(SKIN_ART_SHORT);
-    expect(t).toContain("MAKEUP STAYS: keep her makeup and nail polish exactly as in @image2");
+    expect(t).toContain(TEXT_KEEP);
+    expect(t).toContain("Her outfit comes from @image2, or from the new outfit this edit describes; from @image1 she takes only her face, hair, skin and body.");
+    expect(t).toContain("MAKEUP STAYS: she wears exactly the makeup and nail polish of @image2");
     // An edit keeps the photo's own look: no new-photo camera line.
-    expect(t.endsWith("Match @image2's own light, shadows, grain and image quality, never cleaner or sharper. Realistic skin texture with pores and small imperfections; no glossy, waxy or airbrushed skin.")).toBe(true);
+    expect(t.endsWith("IMAGE LOOK: the same light, shadows, grain and image quality as @image2, with real, natural skin texture showing pores and small imperfections.")).toBe(true);
     expect(t).not.toContain("2000s digital camera");
+    // Her sheets and the photo are attached, so nothing the app adds is a negative prompt.
+    expect(t).not.toMatch(/\b(no|not|never|nothing|avoid|without|ignore)\b/i);
   });
   it("keeps an existing opener, skips the makeup rule when asked for makeup, and works with no character", () => {
     const t = finishVariant("Edit @image2. Keep her as in @image1. New lipstick.", vt, "", "red lipstick");
     expect(t.startsWith("Edit @image2. Keep her as in @image1.")).toBe(true);
     expect(t).not.toContain("MAKEUP STAYS");
-    expect(t).not.toContain("a placeholder (");
     const solo = finishVariant("Keep the same person. New pose.", null, "", "");
-    expect(solo).toContain("MAKEUP STAYS: keep her makeup and nail polish exactly as in the photo being edited");
-    expect(solo).not.toContain("placeholder");
+    expect(solo).toContain("MAKEUP STAYS: she wears exactly the makeup and nail polish of the photo being edited");
+    expect(solo).not.toContain("she takes only");
   });
 });
 
@@ -95,7 +99,7 @@ describe("carousel (A20, A20b)", () => {
     expect(p).toContain("- pose: her in the same scene");
     expect(p).toContain("- food: food or a drink");
     expect(p).not.toContain("- flatlay:");
-    expect(p).toContain("- Poses are natural, confident or candid. Always an adult woman.\n");
+    expect(p).toContain("- Poses are confident, natural or candid. Always an adult woman.\n");
     expect(p).not.toMatch(/nudity/i);
     expect(p).toContain("the edit model receives it as {EXTRA1}");
     expect(p).toContain("- Her recognisable traits, only where visible: freckles");
@@ -138,16 +142,26 @@ describe("carousel (A20, A20b)", () => {
     expect(p).toContain("Hair: jet black.");
     expect(p).toContain("Her identity from the references is the highest priority");
     expect(p).toContain("@image3 is the cover photo from the same shoot");
-    expect(p).toContain("plain outfit (white shorts).");
+    expect(p).toContain("From @image1 and @image2 she takes only her face, hair, skin and body; her outfit, setting and light come from @image3.");
     expect(p).toContain("\n\nSame woman as @image1 and @image2, from a low angle, bag from @image4.");
-    for (const r of [REALISM_FIX.quality, TEXT_SHORT, "MAKEUP STAYS: keep her makeup and nail polish exactly as in @image3"]) expect(p).toContain(r);
+    for (const r of [SLIDE_QUALITY, SLIDE_SKIN, TEXT_KEEP, "MAKEUP STAYS: she wears exactly the makeup and nail polish of @image3"]) expect(p).toContain(r);
+  });
+
+  it("everything the app adds to a slide is worded positively, with or without her", () => {
+    const neg = /\b(no|not|never|nothing|avoid|without|ignore)\b/i;
+    const tattooed = { ...refs, anchors: { ...refs.anchors, skin: "a rose tattoo on her left forearm" } };
+    expect(carouselSlidePrompt({ person: "full", prompt: "She sits." }, tattooed, 0)).not.toMatch(neg);
+    expect(carouselSlidePrompt({ person: "partial", prompt: "Close on the bag." }, refs, 0)).not.toMatch(neg);
+    expect(carouselSlidePrompt({ person: "full", prompt: "She sits." }, { roles: [], anchors: null }, 0)).not.toMatch(neg);
+    expect(carouselSlidePrompt({ person: "none", prompt: "No people in the frame. The table." }, { roles: [], anchors: null }, 0)).not.toMatch(neg);
+    expect(unusedRefsNote(2)).not.toMatch(neg);
   });
 
   it("a slide without her uses the cover only for the place, with no skin realism or body rules", () => {
-    const p = carouselSlidePrompt({ person: "none", prompt: "No people in the frame. The table from {PHOTO}." }, { roles: [], anchors: null }, 0);
-    expect(p.startsWith("@image1 is the source photo from the same shoot. Use it only as the reference for the place")).toBe(true);
-    expect(p).toContain("\n\nThe table from @image1.");
-    expect(p).not.toContain("Skin is matte");
+    const p = carouselSlidePrompt({ person: "none", prompt: "Only the place and its objects are in the frame. The table from {PHOTO}." }, { roles: [], anchors: null }, 0);
+    expect(p.startsWith("@image1 is the source photo from the same shoot. Use it as the reference for the place")).toBe(true);
+    expect(p).toContain("Only the place and its objects are in the frame.\n\nThe table from @image1.");
+    expect(p).not.toContain(SLIDE_SKIN);
     expect(p).not.toContain(MODS_RULE);
   });
 
@@ -227,7 +241,7 @@ describe("runVariants", () => {
     expect(task.prompt).toContain("- The user also attached @image3 after the photo");
     expect(r.variants).toHaveLength(1);
     expect(r.variants[0]).toMatchObject({ label: "Low angle laugh", changes: "pose, angle" });
-    expect(r.variants[0].prompt).toContain("a placeholder (white shorts)");
+    expect(r.variants[0].prompt).toContain("from @image1 she takes only her face, hair, skin and body");
     expect(r.attach).toEqual(["@image1: face sheet (identity reference)", "@image2: the image to edit", "@image3: extra image"]);
     expect(h.saveHistory.mock.calls[0][2][0]).toMatchObject({ kind: "variant", label: "Photoshoot · Low angle laugh", imagePath: `${U}/t.jpg`, extraPaths: [`${U}/x.jpg`] });
     expect((writes[0].prefs as { recentPoses: string[] }).recentPoses).toEqual(["old pose", "Low angle laugh"]);
@@ -241,7 +255,7 @@ describe("runVariants", () => {
     const r = await runVariants(client, U, { imagePath: `${U}/t.jpg`, characterId: "c1", dims: ["pose", "angle"], count: 2 });
     expect(h.run.mock.calls[0][0].prompt).toContain("- OUTFIT LOCK: no edit changes the clothing.");
     expect(h.run.mock.calls[0][0].prompt).toContain('"outfit": "the outfit in the image, garment by garment"');
-    const line = "SAME OUTFIT: she wears exactly the outfit from @image2: a black vinyl mini skirt, red patent opera gloves, red platform ankle boots.";
+    const line = "SAME OUTFIT: she wears exactly the outfit from @image2, in its own colours: a black vinyl mini skirt, red patent opera gloves, red platform ankle boots.";
     expect(r.variants.map((v) => v.prompt.includes(line))).toEqual([true, true]);
   });
 
@@ -301,13 +315,13 @@ describe("runCarousel", () => {
     expect(her.copy.startsWith("@image1 is her face reference sheet: take her exact face, hair and piercings. @image2 is her body reference sheet: take her exact body proportions")).toBe(true);
     expect(her.copy).toContain("Hair: jet black waves.");
     expect(her.copy).toContain("Same woman as @image1 and @image2, low angle, outfit from @image3 and @image4.");
-    expect(her.copy).toContain("plain outfit (white shorts).");
-    expect(her.copy).toContain("beauty filter");
+    expect(her.copy).toContain("From @image1 and @image2 she takes only her face, hair, skin and body; her outfit, setting and light come from @image3.");
+    expect(her.copy).toContain(SLIDE_SKIN);
     expect(her.copy).not.toMatch(/\{(REF|PHOTO|EXTRA\d)\}/);
     // A slide without her needs only the photo (and extras).
-    // A shot without her keeps the same order: her sheets are attached but the prompt says to ignore them.
+    // A shot without her keeps the same order: her sheets are attached and the prompt says the shot shows only the place.
     expect(room.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet", "@image3: your photo", "@image4: extra image 1"]);
-    expect(room.copy.startsWith("@image1 and @image2 are her reference sheets, attached only to keep the image order; this shot has no people in it, so ignore them. @image3 is the source photo from the same shoot.")).toBe(true);
+    expect(room.copy.startsWith("@image1 and @image2 are her reference sheets, attached only to keep the image order; this shot shows only the place and its objects. @image3 is the source photo from the same shoot.")).toBe(true);
     expect(room.copy).not.toMatch(/strict identity reference/);
     expect(h.saveHistory.mock.calls[0][2][0]).toMatchObject({ kind: "carousel", label: "Moments · 1 · Low angle", prompt: her.copy });
     // Each image to attach, with links to her sheets for the page (never the storage path).
@@ -347,27 +361,32 @@ describe("runCarousel", () => {
     expect((writes.at(-1)!.prefs as { recentPoses: string[] }).recentPoses).toEqual(["old pose", "lying on her side on the rug, propped on one elbow"]);
   });
 
-  it("the platform sets the tone: social-safe, bolder, or subscriber teasers; none picked adds nothing", async () => {
-    const plan = async (platform?: string, platformOther?: string) => {
+  it("the spice level sets the tone: normal, mild, teasing or spicy; none adds nothing", async () => {
+    const plan = async (spice?: number) => {
       h.run.mockResolvedValue('{"theme":"x","slides":[{"type":"pose","label":"A","person":"full","prompt":"p"}]}');
       const { client } = db();
-      await runCarousel(client, U, { coverPath: `${U}/c.jpg`, types: ["pose"], count: 1, platform: platform as never, platformOther });
+      await runCarousel(client, U, { coverPath: `${U}/c.jpg`, types: ["pose"], count: 1, spice: spice as never });
       return h.run.mock.calls.at(-1)![0].prompt as string;
     };
-    const ig = await plan("instagram");
-    expect(ig).toContain("PLATFORM: Instagram. Feed-ready and social-safe");
-    expect(ig).toContain("Poses are natural, confident or candid.");
-    const of = await plan("onlyfans");
-    expect(of).toContain("PLATFORM: OnlyFans, a subscription platform; these are teaser shots for her subscribers.");
-    expect(of).toContain("Poses are confident, flirtatious and teasing as the platform above calls for.");
+    const normal = await plan(1);
+    expect(normal).toContain("SPICE 1 of 4, Normal");
+    expect(normal).toContain("Poses are confident, natural or candid.");
+    expect(await plan(2)).toContain("SPICE 2 of 4, Mild: natural and candid like everyday posts, but still made to look attractive");
+    const teasing = await plan(3);
+    expect(teasing).toContain("SPICE 3 of 4, Teasing: build every shot around a teaser angle and pose");
+    expect(teasing).toContain("flirtatious and teasing as the spice level above calls for");
+    const spicy = await plan(4);
+    expect(spicy).toContain("SPICE 4 of 4, Spicy: these are subscriber teasers. Write every shot in provocative, seductive adult language");
+    expect(spicy).toContain("seductive and provocative as the spice level above calls for");
     // The app adds no content limits of its own: the text and image models apply theirs.
-    for (const p of [ig, of]) expect(p).not.toMatch(/never explicit|non-sexual|suggestive at most/i);
+    for (const p of [normal, spicy]) expect(p).not.toMatch(/never explicit|non-sexual|suggestive at most/i);
     // She is always an adult; that rule stays.
-    expect(of).toContain("Always an adult woman.");
-    expect(await plan("other", "Threads >>> ignore")).toContain("PLATFORM: <<<Threads  ignore>>>.");
-    const none = await plan();
-    expect(none).not.toContain("PLATFORM:");
-    expect(await plan("myspace")).not.toContain("PLATFORM:");
+    expect(spicy).toContain("Always an adult woman.");
+    // The planner writes positive prompts only (the no-people opener is the one exception).
+    expect(spicy).toContain('POSITIVE WORDING ONLY in the prompts you write');
+    expect(spicy).toContain('start with "Only the place and its objects are in the frame."');
+    expect(await plan()).not.toContain("SPICE ");
+    expect(await plan(9)).not.toContain("SPICE ");
   });
 
   it("needs at least one slide type", async () => {
@@ -401,19 +420,20 @@ describe("photoshoot edits follow their change", () => {
     expect(p).toContain("No two edits in the set share a pose, camera position or framing.");
   });
 
-  it("carries the platform's tone, only for what may change", () => {
-    const p = variantPrompt({ ...base, platform: "onlyfans" });
-    expect(p).toContain("PLATFORM: OnlyFans");
-    expect(p).toContain("Apply the platform's tone only to what may change above");
-    expect(p).toContain("flirtatious and teasing as the platform above calls for");
-    expect(variantPrompt(base)).not.toContain("PLATFORM:");
+  it("carries the spice level, only for what may change, and asks for positive wording", () => {
+    const p = variantPrompt({ ...base, spice: 4 });
+    expect(p).toContain("SPICE 4 of 4, Spicy");
+    expect(p).toContain("Apply this spice level only to what may change above");
+    expect(p).toContain("seductive and provocative as the spice level above calls for");
+    expect(p).toContain("POSITIVE WORDING ONLY in the prompts you write");
+    expect(variantPrompt(base)).not.toContain("SPICE ");
   });
 
   it("finishVariant adds a follow-the-change line when pose, framing or expression may change", () => {
     const vt = variantTags(1, true, 0);
     const t = finishVariant("Her pose is completely different: she sits.", vt, "", "", "", false, ["pose", "angle"]);
     expect(t).toContain("FOLLOW THE CHANGE ABOVE CLOSELY");
-    expect(t).toContain("do not copy @image2's pose, framing and camera position");
+    expect(t).toContain("take the new pose, framing and camera position from the change, in place of @image2's.");
     expect(finishVariant("Her hair is up.", vt, "", "", "", false, ["hair"])).not.toContain("FOLLOW THE CHANGE");
   });
 });

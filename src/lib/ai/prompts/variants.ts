@@ -3,11 +3,11 @@
  * where they are: her sheets can be two images (face and body), the person may add up to 2 extra images for the vibe or
  * outfit, and the carousel's nudity sentence is left out (no app-level screening).
  */
-import { ANATOMY_WRITER, asksMakeup, hasQualityLine, fence, joinTags, makeupRule, REALISM_FIX, SKIN_ART_SHORT, TEXT_SHORT } from "./rules";
-import { identityBlock, isSheetKind, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
+import { ANATOMY_WRITER, asksMakeup, fence, joinTags } from "./rules";
+import { identityBlock, paragraphs, refRoles, sentences } from "./lean";
 import { harness } from "./harness";
-import { refOutfitGuard, type Anchors } from "./identity";
-import type { CarouselTypeId, PlatformId, SlidePerson, VariantDimId } from "@/lib/variants-meta";
+import type { Anchors } from "./identity";
+import type { CarouselTypeId, SlidePerson, SpiceLevel, VariantDimId } from "@/lib/variants-meta";
 
 const DIM_TEXT: Record<VariantDimId, string> = {
   pose: "pose",
@@ -64,9 +64,8 @@ export interface VariantPromptInput {
   lockOutfit?: boolean;
   /** With the outfit locked and "Outfit colours" on: the one palette every edit's outfit is recoloured with. */
   palette?: string;
-  /** Where the set will be posted (sets the tone of poses and expressions); `platformOther` names "other". */
-  platform?: PlatformId;
-  platformOther?: string;
+  /** The spice slider, 1 to 4 (sets the tone of poses and expressions); none means no steer. */
+  spice?: SpiceLevel;
 }
 
 /**
@@ -86,10 +85,10 @@ ${two ? `IMAGE TAGS (use exactly these, never swap them): ${vt.ref} ${isAre} the
 
 Each edit keeps EVERYTHING the same (the same person and face, hair, body, makeup, nail polish, outfit, accessories, overall style, colour grade, light quality, camera look and realism) except what that edit changes. Things that may change: ${dims.join(", ")}. Each edit changes one or two of these, and together the ${n} edits should cover them with variety.
 The photo tells the image model who she is, what she wears and how the shot looks and feels (aesthetic, colour grade, light, camera look). It is NOT a layout to copy. Whatever an edit changes must be so clear that the result is never mistaken for the original photo or for another edit: the new pose, framing or expression comes from the edit's words, and the model must follow them closely.
-${o.platform ? `${platformBrief(o.platform, o.platformOther)}\nApply the platform's tone only to what may change above (pose, expression and so on): never change anything that is not in that list.\n` : ""}${o.traits ? `The person is this character; restate their 3 to 5 most recognisable traits that are visible in this image (skip any that are out of frame or hidden) in each edit so the face does not drift: ${fence(o.traits)}` : ""}
+${o.spice ? `${spiceBrief(o.spice)}\nApply this spice level only to what may change above (pose, expression and so on): never change anything that is not in that list.\n` : ""}${o.traits ? `The person is this character; restate their 3 to 5 most recognisable traits that are visible in this image (skip any that are out of frame or hidden) in each edit so the face does not drift: ${fence(o.traits)}` : ""}
 RULES
 - ${two ? `Start every edit with "Edit ${vt.photo}. Keep the person exactly as she looks in ${vt.ref}: same face, features, skin, hair, body shape and proportions. Keep the outfit and photo style of ${vt.photo}." then the change.` : 'Start every edit with "Keep the same person, outfit and photo style." then the change.'}
-- Read the image's vibe (setting, props, mood, camera position) so each change fits it. ${o.platform && SPICY.has(o.platform) ? "Poses are fresh, confident, flirtatious and teasing as the platform above calls for, and physically plausible." : "Poses are fresh, eye-catching social media poses: confident, playful or candid, and physically plausible."} Describe a new pose limb by limb with left and right, plus expression and gaze. ${ANATOMY_WRITER}
+- Read the image's vibe (setting, props, mood, camera position) so each change fits it. ${posesLine(o.spice, "Poses are fresh", "eye-catching social media poses: confident, playful or candid")}, and physically plausible. Describe a new pose limb by limb with left and right, plus expression and gaze. ${ANATOMY_WRITER}
 - Put the change first and make it concrete: right after the opening line, state it in one specific sentence that says it replaces the photo's (for a pose: "Her pose is completely different from the photo: ..." naming where her torso, both arms, both legs, head and gaze go; for an angle: the exact camera position, height and framing). Never write a change so small that the result could pass for the original, such as a slight head tilt, a shifted hand or a slightly different smile: those are not a new pose or expression.
 - No two edits in the set share a pose, camera position or framing. They read as different frames from one photoshoot, and a pose or angle edit never repeats the photo's own pose or framing.
 - A camera angle change names the new position and framing (for example low angle from hip height, high angle from above, profile from the left, tighter head-and-shoulders crop, wider full-body shot).
@@ -102,6 +101,7 @@ ${two ? `- ${vt.ref} shows her in a plain placeholder outfit${o.so ? ` (${o.so})
 - MAKEUP STAYS EXACTLY AS IN THE PHOTO in every edit, including expression, hairstyle, scene, light and outfit changes: the same eyeshadow, eyeliner, lashes, brows, blush, contour, lip colour and finish, and nail polish. If she wears makeup, briefly name it in each edit as something to keep (for example "keep her winged black liner, brown smoky lids and nude matte lips"). Never remove, lighten or change it${extra && asksMakeup(extra) ? ", except exactly as the user's creative direction below asks" : ""}.
 - Tattoos are skin, never clothing: a tattoo shows only where its spot is bare skin. If an edit's outfit covers it, it stays hidden under the fabric and is never printed or drawn on the clothes.
 - Each edit is 2 to 4 sentences, plain prose. Always describe the person as an adult. Never use "photorealistic", "8k" or similar filler.
+- ${positiveOnly()}
 ${o.recent.length ? `- Avoid these recently used poses: ${o.recent.join("; ")}.\n` : ""}- For pose inspiration only, never copy: ${o.inspo.join("; ")}.
 ${o.lockOutfit ? `- OUTFIT LOCK: no edit changes the clothing${o.palette ? `, and no edit changes its colours on its own` : ""}. In "outfit", describe the outfit in the image once, garment by garment, in at most 60 words: every garment, shoe and accessory with its type, colour, fabric, finish and fit (for example "a glossy black vinyl high-waisted mini skirt, long red patent leather opera gloves above the elbow, red patent platform lace-up ankle boots with stiletto heels"). Name only what is visible.${o.palette ? ` Recolour it with this palette first: ${o.palette}. Keep every garment's type, cut, fabric, finish and fit, give each one a colour from the palette, and write the new colours into the description (the original colours never appear in it).` : ""} The app adds this exact description to every edit, so the edits themselves do not describe the outfit.\n` : ""}${extrasLine(vt ? vt.extras : (o.extraTags ?? []))}${extra ? `- Creative direction from the user, only as it applies to the image: <<<${fence(extra)}>>>\n` : ""}
 Reply with only JSON: {"scene": {"light": "...", "shadows": "...", "glow": "...", "risk": "..."}, ${o.lockOutfit ? '"outfit": "the outfit in the image, garment by garment", ' : ""}"variants": [{"label": "2 to 4 word name, e.g. Low angle laugh", "changes": "pose, angle", "prompt": "the edit prompt"}]}`;
@@ -116,26 +116,51 @@ function extrasLine(tags: string[]) {
 
 /** Artifact post-processing of each variant: harness, the opener, the reference outfit guard and the makeup rule. */
 export function finishVariant(prompt: string, vt: VariantTags | null, so: string, extra: string, outfit = "", recoloured = false, dims: string[] = [], scene = "", hair = ""): string {
-  let t = harness(prompt, { realism: false }).text;
+  // The text rule is added below in positive words (TEXT_SHORT ends on a negative).
+  let t = harness(prompt, { realism: false, text: false }).text;
+  if (!/gibberish|garbled|legible/i.test(t)) t = t.replace(/\s*$/, " ") + TEXT_KEEP;
   if (vt && !(t.includes(vt.ref) && t.includes(vt.photo)))
     t = `Edit ${vt.photo}. Keep the person exactly as she looks in ${vt.ref}: same face, features, skin, hair, body shape and proportions. ` + t;
   // The change is the point: without this the model tends to hand back the photo with tiny differences.
   const moves = ["pose", "angle", "expression", "scene", "light"].filter((d) => dims.includes(d));
   if (moves.length)
-    t = t.replace(/\s*$/, " ") + `FOLLOW THE CHANGE ABOVE CLOSELY: it must be clearly visible. Keep her look, outfit and the photo's aesthetic, but do not copy ${vt ? vt.photo : "the photo"}'s ${[dims.includes("pose") && "pose", dims.includes("angle") && "framing and camera position", dims.includes("expression") && "expression", dims.includes("scene") && "setting", dims.includes("light") && "lighting"].filter(Boolean).join(", ")} where the change says otherwise.`;
+    t = t.replace(/\s*$/, " ") + `FOLLOW THE CHANGE ABOVE CLOSELY: it must be clearly visible. Keep her look, outfit and the photo's aesthetic, and take the new ${[dims.includes("pose") && "pose", dims.includes("angle") && "framing and camera position", dims.includes("expression") && "expression", dims.includes("scene") && "setting", dims.includes("light") && "lighting"].filter(Boolean).join(", ")} from the change, in place of ${vt ? vt.photo : "the photo"}'s.`;
   // Hairstyle edits keep her real length from the sheet, word for word, not whatever length the photo happens to show.
-  if (hair && dims.includes("hair")) t = t.replace(/\s*$/, " ") + `Her real hair is ${fence(hair).replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 160)}: the new style is how this same hair is worn, never a different length, cut or thickness.`;
+  if (hair && dims.includes("hair")) t = t.replace(/\s*$/, " ") + `Her real hair is ${fence(hair).replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 160)}: the new style is how this same hair is worn, at the same length, cut and thickness.`;
   // The photo's own light, as the writer read it, in every edit that doesn't change the light (the same way the outfit is carried).
   if (scene && !dims.includes("light") && !dims.includes("scene")) t = t.replace(/\s*$/, " ") + `LIGHT FROM THE PHOTO (keep): ${scene}`;
   // The same outfit, word for word, in every edit of the set.
   if (outfit) t = t.replace(/\s*$/, " ") + outfitKeep(outfit, vt ? vt.photo : "the photo being edited", recoloured);
-  if (vt) t = t.replace(/\s*$/, " ") + refOutfitGuard(vt.ref, vt.photo, so) + " " + SKIN_ART_SHORT;
-  if (!asksMakeup(extra) && !/MAKEUP STAYS/.test(t)) t = t.replace(/\s*$/, " ") + makeupRule(vt ? vt.photo : "the photo being edited");
+  // Every line the app adds here is worded positively (owner: her sheets and the photo are already attached, so the
+  // image model gets no negative prompts from a variant).
+  if (vt) t = t.replace(/\s*$/, " ") + `Her outfit comes from ${vt.photo}, or from the new outfit this edit describes; from ${vt.ref} she takes only her face, hair, skin and body.`;
+  if (!asksMakeup(extra) && !/MAKEUP STAYS/.test(t)) t = t.replace(/\s*$/, " ") + makeupKeep(vt ? vt.photo : "the photo being edited");
   // ModelSpawn's standing rule: every prompt carries the realism line (the artifact relied on "keep the realism").
   // An edit keeps the photo's own look, so it gets the keep line, not the new-photo camera line.
-  if (!hasQualityLine(t)) t = t.replace(/\s*$/, " ") + realKeep(vt ? vt.photo : "the photo");
+  if (!/IMAGE LOOK:/.test(t)) t = t.replace(/\s*$/, " ") + variantKeep(vt ? vt.photo : "the photo");
   return t;
 }
+
+/** The makeup line of a variant or slide, positively worded. */
+export const makeupKeep = (img: string) => `MAKEUP STAYS: she wears exactly the makeup and nail polish of ${img} (eyes, brows, blush, contour, lips).`;
+
+/**
+ * Moments' image-quality line, positively worded (REALISM_FIX.quality ends on "No smoothing, no glossy..."). Slides
+ * without her stop before the skin sentence.
+ */
+export const SLIDE_QUALITY =
+  "IMAGE QUALITY: a real, unedited photo from an early-to-mid 2000s digital camera: CCD colour, slight softness, sensor grain in the shadows, mild JPEG compression, imperfect white balance and natural depth. LIGHT AND SHADOW: shadows follow the scene's light sources in one direction, with soft contact shadows under feet, hands and props.";
+export const SLIDE_SKIN = "Skin has real, natural texture, with visible pores, fine peach fuzz and small imperfections, like an untouched photo.";
+/** How the writer opens a slide without her; the app takes it off and says it in the head instead. */
+export const EMPTY_SCENE = "Only the place and its objects are in the frame.";
+const EMPTY_OPENER = /^\s*(?:No people in the frame|Only the place and its objects are in the frame)\.\s*/i;
+
+/** The lettering line of a variant, positively worded. */
+export const TEXT_KEEP = "Any lettering and brand logos are clean, accurate, legible and correctly spelled (clear print or neat cursive).";
+
+/** The realism line of a variant, positively worded: the photo's own look, with real skin texture. */
+export const variantKeep = (photo: string) =>
+  `IMAGE LOOK: the same light, shadows, grain and image quality as ${photo}, with real, natural skin texture showing pores and small imperfections.`;
 
 /** The writer's scene read, boiled down to one short line that every edit of the set carries (empty when it read nothing). */
 export function sceneLine(raw: unknown): string {
@@ -152,8 +177,8 @@ export function sceneLine(raw: unknown): string {
 export function outfitKeep(outfit: string, photo: string, recoloured = false): string {
   const o = fence(String(outfit)).replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 400);
   return recoloured
-    ? `SAME OUTFIT, NEW COLOURS: she wears the outfit from ${photo} recoloured exactly like this: ${o}. Every garment keeps its type, cut, fabric and fit and takes these colours; nothing is added, removed or swapped.`
-    : `SAME OUTFIT: she wears exactly the outfit from ${photo}: ${o}. Nothing is added, removed, swapped or recoloured.`;
+    ? `SAME OUTFIT, NEW COLOURS: she wears the outfit from ${photo} recoloured exactly like this: ${o}. Every garment keeps its type, cut, fabric and fit and takes these colours.`
+    : `SAME OUTFIT: she wears exactly the outfit from ${photo}, in its own colours: ${o}.`;
 }
 
 // ---------- carousel ----------
@@ -184,37 +209,41 @@ export interface CarouselPromptInput {
   /** ModelSpawn addition: poses used recently, to avoid, and a fresh handful of ideas, as Inject and Edits get. */
   recent?: string[];
   inspo?: string[];
-  /** ModelSpawn addition: where the set will be posted, which sets its tone and spice. `platformOther` names "other". */
-  platform?: PlatformId;
-  platformOther?: string;
+  /** ModelSpawn addition: the spice slider, 1 to 4, which sets the set's tone. */
+  spice?: SpiceLevel;
 }
 
-/** Subscription and bolder platforms: the poses are flirtatious and teasing. */
-const SPICY: ReadonlySet<PlatformId> = new Set(["x", "reddit", "fanvue", "onlyfans"]);
-
-/** ModelSpawn addition: what the platform asks of the set. */
-export function platformBrief(platform: PlatformId | undefined, other = ""): string {
-  const teaser = (name: string) =>
-    `PLATFORM: ${name}, a subscription platform; these are teaser shots for her subscribers. Make them intimate, flirtatious and sultry, with a personal "just for you" feel: direct eye contact with the camera, bedroom, bathroom, bed and boudoir settings, lingerie, bodysuits, swimwear and revealing outfits, and teasing poses that show off her figure.`;
-  switch (platform) {
-    case "instagram":
-      return "PLATFORM: Instagram. Feed-ready and social-safe: fashionable, confident and aspirational, flirty at most. Swimwear and fitted or revealing outfits are fine, but poses and framing stay within Instagram's guidelines.";
-    case "tiktok":
-      return "PLATFORM: TikTok. Playful, energetic and trend-aware, framed vertically for the feed, and social-safe like Instagram: flirty at most.";
-    case "x":
-      return "PLATFORM: X (Twitter). Bolder and more attention-grabbing than Instagram: confident, sultry looks at the camera, revealing outfits, and cheeky, teasing poses.";
-    case "reddit":
-      return "PLATFORM: Reddit. It must look like a real person posted it: amateur, candid phone photos, mirror selfies and casual home settings rather than a polished shoot. Flirty and bolder than Instagram, with teasing poses and revealing outfits where they fit.";
-    case "fanvue":
-      return teaser("Fanvue");
-    case "onlyfans":
-      return teaser("OnlyFans");
-    case "other":
-      return other.trim() ? `PLATFORM: <<<${fence(other.trim())}>>>. Match the tone, style and level of spice that fits where it will be posted.` : "";
+/** ModelSpawn addition: what each step of the spice slider asks of the set (1 and 2 are nearly the same; 2 still flatters). */
+export function spiceBrief(spice: SpiceLevel | undefined): string {
+  switch (spice) {
+    case 1:
+      return "SPICE 1 of 4, Normal: everyday, natural, candid shots, the way a real person posts. Relaxed, genuine poses and expressions; nothing posed for allure.";
+    case 2:
+      return "SPICE 2 of 4, Mild: natural and candid like everyday posts, but still made to look attractive: flattering angles and light, a confident posture, a warm smile or a light flirty glance at most.";
+    case 3:
+      return "SPICE 3 of 4, Teasing: build every shot around a teaser angle and pose, and write it in teasing language: a look back over her shoulder, an arched back, hips turned to the camera, a low or high angle that shows off her figure, a hand toying with a strap or hem, a lip bite or a knowing smirk, framing that hints at more than it shows.";
+    case 4:
+      return 'SPICE 4 of 4, Spicy: these are subscriber teasers. Write every shot in provocative, seductive adult language, the way a creator captions a teaser: sultry, sensual and suggestive, bedroom eyes straight into the camera, a personal "just for you" feel, poses that show off her figure (arched back, lying back across the bed, on her knees, looking back over her shoulder), and lingerie, bodysuits, swimwear or revealing outfits wherever the outfit may change.';
     default:
       return "";
   }
 }
+
+/** The pose rule line for a spice level (3 and 4 tease). */
+function posesLine(spice: SpiceLevel | undefined, lead: string, plain: string): string {
+  if (spice === 4) return `${lead}, seductive and provocative as the spice level above calls for`;
+  if (spice === 3) return `${lead}, flirtatious and teasing as the spice level above calls for`;
+  if (spice === 2) return `${lead}, natural and flattering: confident, candid and attractive`;
+  return `${lead}, ${plain}`;
+}
+
+/**
+ * ModelSpawn addition: the image model already gets her face sheet, body sheet and the photo, so the prompts it reads
+ * say what to show, never what to avoid.
+ */
+const positiveOnly = (except = "") =>
+  `POSITIVE WORDING ONLY in the prompts you write: describe what the image shows, never what to avoid. No negative prompts or exclusion lists (no "no ...", "never ...", "avoid ...", "without ...", "do not ..."${except}): her face and body reference sheets and the photo already show the image model who she is and how the shot looks.`;
+
 /** Write only: the creative direction as the brief every slide is built around. */
 export const directionBrief = (extra: string) => `
 THE USER'S CREATIVE DIRECTION COMES FIRST. This is the brief for the whole set: <<<${fence(extra)}>>>
@@ -232,7 +261,7 @@ export function carouselPrompt(o: CarouselPromptInput): string {
   const herTypes = allowed.filter(([k]) => k === "pose" || k === "model_alt").map(([k]) => k);
   const extraNames = Array.from({ length: o.extraCount }, (_, i) => `{EXTRA${i + 1}}`);
   return `TASK: You are the creative director for an Instagram carousel post. The attached image is a finished photo of ${c ? "the character" : "the creator"}, and it is the COVER, slide 1, already done. Plan ${n} NEW slide${n > 1 ? "s" : ""} (slides 2 to ${n + 1}) that follow the cover and grow the post into a set people stop scrolling for. Every slide must feel shot the same day by the same person, in the same place and aesthetic: the same colour grade, light quality and time of day, camera look and mood. Study the image closely first: the setting, props and objects, outfit pieces and accessories, any food or drink, textures and the overall vibe.
-${o.platform ? `${platformBrief(o.platform, o.platformOther)}\n` : ""}${o.directionFirst && extra ? directionBrief(extra) : ""}
+${o.spice ? `${spiceBrief(o.spice)}\n` : ""}${o.directionFirst && extra ? directionBrief(extra) : ""}
 SLIDES
 - Never recreate the cover. No new slide may repeat the cover's pose, camera angle, distance and framing together; a slide with her must change at least the pose and the camera angle or distance clearly, or move her somewhere new.
 - Choose only from the types below.${herTypes.length ? ` At least one new slide shows her fully (type ${herTypes.join(" or ")}, person "full").` : ""}${n > 1 ? ` Do not repeat a type back to back, use ${Math.min(n, allowed.length, 3) > 1 ? `at least ${Math.min(n, allowed.length, 3)} different types` : "the type given"}, and make every slide clearly different from the cover and from each other in framing and subject. Order the slides for the best swipe flow after the cover.` : ""}
@@ -242,10 +271,11 @@ ${guide}
 RULES
 - Write each slide as an image-generation prompt of 3 to 6 sentences of plain prose for an edit model. The model receives {PHOTO}, the source photo, and ${c ? "{REF}, her identity reference" : "no other image"}. Use the placeholders exactly as written.
 - Slides with her (pose, model_alt, detail): say she is the same woman as in ${c ? "{REF}" : "{PHOTO}"}, keep her outfit, hair and accessories from {PHOTO}, describe the new pose limb by limb with left and right, and name the new camera position and framing (for example low angle from hip height, high angle from above, side profile from the left, tight close-up, wide full-body from across the room). A detail slide keeps her face out of frame or cropped (person "partial").
-- Slides without her (flatlay, object, environment, food, ambient): start with "No people in the frame." and use {PHOTO} only as the reference for the place, objects, colour grade, light and camera look (person "none").
+- Slides without her (flatlay, object, environment, food, ambient): start with "${EMPTY_SCENE}" and use {PHOTO} only as the reference for the place, objects, colour grade, light and camera look (person "none").
 - Name the camera and framing for each slide (phone main camera, 0.5x wide, close-up, top-down, mirror, flash at night) and the light with its source and direction, plus which way the shadows fall and, if something glows, that it tints the nearby skin and surfaces. Describe only light the scene would really have. Real, unretouched social-media phone-photo quality, never glossy or CGI.
 - Real brands and logos seen in the image stay accurate and named (for example a black quilted Chanel flap bag with the gold CC turn-lock). Quote any readable text exactly; never invent gibberish lettering.
-- ${o.platform && SPICY.has(o.platform) ? "Poses are confident, flirtatious and teasing as the platform above calls for." : "Poses are natural, confident or candid."} Always an adult woman.
+- ${posesLine(o.spice, "Poses are confident", "natural or candid")}. Always an adult woman.
+- ${positiveOnly()}
 - ${ANATOMY_WRITER}
 - VARIETY: every slide with her uses a clearly different body position from the cover and from each other (mix standing, sitting, lying down, kneeling, leaning, walking, crouching, from behind), with a different camera height and distance each time. Avoid the default poses every set falls back on (hand on hip facing the camera, one hand in the hair, the plain mirror selfie) unless the creative direction asks for them.
 ${o.recent?.length ? `- Avoid these recently used poses: ${o.recent.join("; ")}.\n` : ""}${o.inspo?.length ? `- For pose inspiration only, never copy: ${o.inspo.join("; ")}.\n` : ""}${extraNames.length ? `- The next attached image${extraNames.length > 1 ? "s are" : " is"} extra from the user, showing the vibe, an outfit or styling they want; the edit model receives ${extraNames.length > 1 ? "them" : "it"} as ${joinTags(extraNames)}. Use ${extraNames.length > 1 ? "them" : "it"} where it fits the creative direction, by placeholder.\n` : ""}${c ? `- Her recognisable traits, only where visible: ${fence(o.traits)}\n` : ""}${extra && !o.directionFirst ? `- Creative direction from the user, only as it applies to the image: <<<${fence(extra)}>>>\n` : ""}${extra && o.directionFirst ? "- Before you reply, check every slide against the user's creative direction above and rewrite any slide that does not clearly carry it out.\n" : ""}
@@ -308,7 +338,7 @@ export function slideCopyText(s: Pick<Slide, "prompt" | "person">, refCount: num
 export function unusedRefsNote(refCount: number): string {
   if (!refCount) return "";
   const refs = joinTags(Array.from({ length: refCount }, (_, i) => "@image" + (i + 1)));
-  return `${refs} ${refCount > 1 ? "are her reference sheets" : "is her reference"}, attached only to keep the image order; this shot has no people in it, so ignore ${refCount > 1 ? "them" : "it"}. `;
+  return `${refs} ${refCount > 1 ? "are her reference sheets" : "is her reference"}, attached only to keep the image order; this shot shows only the place and its objects. `;
 }
 
 /** Artifact carJob: the head for who is in the slide, the slide, then quality and the rules. */
@@ -329,13 +359,19 @@ export function carouselSlidePrompt(
   if (withHer && rt.length) {
     const kinds = refs.roles.map((r) => (/face/i.test(r) ? "faces" : /body|sheet/i.test(r) ? "body" : "photo"));
     const block = identityBlock(refs.anchors, slide.person === "partial" ? "shoulders, arms, waist, hips, glutes, thighs, legs" : "");
-    const only = personOnly(rt, kinds.some(isSheetKind), refs.anchors?.sheetOutfit);
+    // Positive wording (personOnly says what to leave out of the sheet): her person from the references, the rest from the cover.
+    const only = `From ${joinTags(rt)} she takes only her face, hair, skin and body; her outfit, setting and light come from ${pt}.`;
     head =
       slide.person === "full"
         ? paragraphs(
             sentences(refRoles({ roles: refs.roles, kinds }, rt), `${pt} is the cover photo from the same shoot: match its outfit, accessories, colour grade, light and camera look, but this is a different photo, with the new pose, camera angle and framing described below.`),
             block,
-            sentences(priority("the cover photo"), tattooLine(block), `Her outfit and accessories come only from ${pt}.`, only),
+            sentences(
+              "Her identity from the references is the highest priority: the same face and the same body at its real scale and proportions. The cover photo sets everything around her.",
+              /tattoo/i.test(block) ? "Her tattoos show on her bare skin, exactly where her references place them." : "",
+              `Her outfit and accessories come only from ${pt}.`,
+              only,
+            ),
           )
         : paragraphs(
             sentences(`${pt} is the source photo from the same shoot. The partly visible woman is the same woman as in ${R}: match her skin tone, marks, nails and body proportions, and her outfit and accessories from ${pt}.`),
@@ -343,9 +379,10 @@ export function carouselSlidePrompt(
             only,
           );
   } else if (withHer)
-    head = `${pt} is the cover photo from the same shoot. She is the same woman as in ${pt}, with the same face, hair, skin and body, but this is a different photo: use the new pose, camera angle and framing described below and never copy the cover's pose or composition.`;
-  else head = `${pt} is the source photo from the same shoot. Use it only as the reference for the place, objects, colour grade, light and camera look. No people in the frame.`;
-  const t2 = withHer ? t : t.replace(/^\s*No people in the frame\.\s*/i, "");
-  const quality = withHer ? REALISM_FIX.quality : REALISM_FIX.quality.split(" Skin is")[0];
-  return head + "\n\n" + t2 + " " + quality + " " + TEXT_SHORT + (withHer && !asksMakeup(t2) ? " " + makeupRule(pt) : "");
+    head = `${pt} is the cover photo from the same shoot. She is the same woman as in ${pt}, with the same face, hair, skin and body, but this is a different photo, with the fresh pose, camera angle, framing and composition described below.`;
+  else head = `${pt} is the source photo from the same shoot. Use it as the reference for the place, objects, colour grade, light and camera look. ${EMPTY_SCENE}`;
+  const t2 = withHer ? t : t.replace(EMPTY_OPENER, "");
+  // Every line the app adds is worded positively (owner: her sheets and the cover are already attached).
+  const quality = withHer ? `${SLIDE_QUALITY} ${SLIDE_SKIN}` : SLIDE_QUALITY;
+  return head + "\n\n" + t2 + " " + quality + " " + TEXT_KEEP + (withHer && !asksMakeup(t2) ? " " + makeupKeep(pt) : "");
 }

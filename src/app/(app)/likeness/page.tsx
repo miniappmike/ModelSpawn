@@ -9,7 +9,9 @@ import { PageIntro } from "@/components/page-intro";
 export const metadata = { title: "Likeness" };
 
 // Calls a vision model with several images.
-export const maxDuration = 60;
+// The full report is one or two vision calls with several images (each may take up to 170 s); 60 s cut it off and the
+// page showed "An unexpected response was received from the server" after the calls were already paid for.
+export const maxDuration = 300;
 
 /**
  * The prompt the person wrote for an image: its History prompt when it was made from one, or their own Edit prompt.

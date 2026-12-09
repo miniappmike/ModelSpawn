@@ -199,7 +199,7 @@ export default async function EditCharacterPage({
 
           <Card
             title="X References"
-            sub={`Up to ${MAX_X_REFERENCES}. Sent to the AI when X references is ticked in Inject or Direct swap.`}
+            sub={`Up to ${MAX_X_REFERENCES}. Sent to the AI when X references is ticked on a Generate card.`}
             tip={<InfoTip label="About X References">What X References are for, and a guide on using them, are on our Discord.</InfoTip>}
           >
             <ImageSlot label="X References" slot="x_reference" characterId={c.id} images={imgs(xRefs)} max={MAX_X_REFERENCES} />

@@ -5,7 +5,7 @@ import { enforceRateLimit } from "@/lib/ratelimit";
 import { withDaily } from "@/lib/daily-limits";
 import { toFailure, type AiFailure } from "@/lib/ai/failure";
 import { runCarousel, runVariants, type CarouselResult, type VariantResult } from "@/lib/variants-run";
-import type { CarouselTypeId, PlatformId, VariantDimId } from "@/lib/variants-meta";
+import type { CarouselTypeId, SpiceLevel, VariantDimId } from "@/lib/variants-meta";
 import { GENERATIONS_BUCKET } from "@/lib/generation";
 import { MEDIA_BUCKET, stripAndNormalize } from "@/lib/images";
 import { finalPath } from "@/lib/uploads";
@@ -21,9 +21,8 @@ export async function writeVariantEdits(input: {
   note?: string;
   /** Up to 2 extra images (vibe, outfit) after the image to edit. */
   extraPaths?: string[];
-  /** Where the set will be posted (sets the tone of poses and expressions). */
-  platform?: PlatformId | null;
-  platformOther?: string;
+  /** The spice slider, 1 to 4 (sets the tone of poses and expressions). */
+  spice?: SpiceLevel | null;
 }): Promise<Ok<VariantResult>> {
   try {
     const { supabase, user } = await requireUser();
@@ -44,9 +43,8 @@ export async function planCarousel(input: {
   extraPaths?: string[];
   /** Write only: finished prompts to paste into another generator, each with what to attach. */
   writeOnly?: boolean;
-  /** Where the set will be posted (sets its tone and spice); `platformOther` names it for "other". */
-  platform?: PlatformId | null;
-  platformOther?: string;
+  /** The spice slider, 1 to 4 (sets the set's tone). */
+  spice?: SpiceLevel | null;
 }): Promise<Ok<CarouselResult>> {
   try {
     const { supabase, user } = await requireUser();

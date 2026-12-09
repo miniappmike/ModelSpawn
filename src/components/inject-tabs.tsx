@@ -7,13 +7,12 @@ import { QuickGenerate, type QuickCharacter } from "@/components/quick-generate"
 import { useGeneration } from "@/components/app-context";
 import type { SavedOutfit } from "@/lib/outfits";
 import { segItem, segTrack } from "@/components/ui/segmented";
-import { InfoTip } from "@/components/info-tip";
-import { DIRECT_SWAP_TIP } from "@/lib/tips";
 
-type Tab = "write" | "direct_swap" | "edit";
+// Direct swap was removed (owner: Write prompts → Swap into photo does the same and more). Old direct_swap images
+// still show in History and the Library; the server still builds the kind.
+type Tab = "write" | "edit";
 const TABS: { id: Tab; label: string; generationOnly?: boolean }[] = [
   { id: "write", label: "Write prompts" },
-  { id: "direct_swap", label: "Direct swap" },
   // Your own prompt sent straight to the image model, so only with image generation on.
   { id: "edit", label: "Edit", generationOnly: true },
 ];
@@ -59,11 +58,9 @@ export function InjectTabs({
           </button>
         ))}
       </div>
-      <InfoTip label="When to use Direct swap">{DIRECT_SWAP_TIP}</InfoTip>
       </div>
 
       {tab === "write" && (characters.length ? <InjectWriter characters={characters} outfits={outfits} initialCharacterId={initialCharacterId} /> : <QuickGenerate mode="edit" characters={[]} />)}
-      {tab === "direct_swap" && <QuickGenerate mode="direct_swap" characters={characters} />}
       {tab === "edit" && generation && <QuickGenerate mode="edit" characters={characters} />}
     </div>
   );

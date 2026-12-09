@@ -131,7 +131,7 @@ export function CapsForm({ config }: { config: Config }) {
           <tbody>
             <tr>
               <td className="py-1.5 pr-4 text-neutral-200">
-                <span className="flex items-center gap-1.5">Prompts <InfoTip label="What counts as a prompt">Each target photo in Inject, and each press of Write variations, Write variant edits or Plan carousel. Direct swap and copying are free.</InfoTip></span>
+                <span className="flex items-center gap-1.5">Prompts <InfoTip label="What counts as a prompt">Each target photo in Inject, and each press of Write variations, Write variant edits or Plan carousel. Copying is free.</InfoTip></span>
               </td>
               <td className="py-1.5 pr-3">{capInput("runs")}</td>
               <td className="py-1.5 pr-3">{proInput("runs")}</td>
