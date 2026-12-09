@@ -21,6 +21,7 @@ import { DeleteCharacterButton } from "@/components/character-card-actions";
 import { PhoneCard } from "@/components/phone-card";
 import { loadPhone } from "@/lib/character-phone";
 import { InfoTip } from "@/components/info-tip";
+import { Pin as PinIcon } from "lucide-react";
 
 // The profile builder calls a vision model from this page.
 export const maxDuration = 60;
@@ -184,13 +185,23 @@ export default async function EditCharacterPage({
           </Card>
 
           <Card title="Reference images" sub={`Up to ${MAX_REFERENCE_PHOTOS}. The first one is her cover.`}>
-            <ImageSlot label="Reference photos" slot="reference" characterId={c.id} images={imgs(c.reference_paths)} max={MAX_REFERENCE_PHOTOS} />
-            {c.reference_paths.length === 0 && (
-              <p className="text-sm text-neutral-400">
-                Generate some: <Link href={`/inject?character=${c.id}`} className="font-semibold text-brand-300 underline underline-offset-2 hover:text-brand-200">put {c.name} into a photo</Link> or describe a shot in{" "}
-                <Link href={`/director?character=${c.id}`} className="font-semibold text-brand-300 underline underline-offset-2 hover:text-brand-200">Director</Link>, then press Pin It.
-              </p>
+            {/* Owner: people think they must find and upload 10 photos. They don't: Pin It fills these from her generated images. */}
+            {c.reference_paths.length < MAX_REFERENCE_PHOTOS && (
+              <div className="flex gap-3 rounded-xl border border-brand-500/40 bg-brand-500/10 p-3 text-sm text-neutral-200">
+                <PinIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
+                <p>
+                  <span className="font-semibold text-neutral-50">You don&apos;t need to upload these.</span> Generate images of {c.name}, then press{" "}
+                  <span className="font-semibold text-neutral-50">Pin It</span> under the ones that look most like her: each is added here. Uploading your own photos is optional.
+                  {c.reference_paths.length === 0 && (
+                    <>
+                      {" "}Start with <Link href={`/inject?character=${c.id}`} className="font-semibold text-brand-300 underline underline-offset-2 hover:text-brand-200">Inject</Link> or{" "}
+                      <Link href={`/director?character=${c.id}`} className="font-semibold text-brand-300 underline underline-offset-2 hover:text-brand-200">Director</Link>.
+                    </>
+                  )}
+                </p>
+              </div>
             )}
+            <ImageSlot label="Reference photos" slot="reference" characterId={c.id} images={imgs(c.reference_paths)} max={MAX_REFERENCE_PHOTOS} />
           </Card>
 
           <Card title="Her phone" sub="Used whenever a phone appears in a shot.">

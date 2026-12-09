@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useApp, useGeneration } from "@/components/app-context";
-import { IMAGE_CREDITS, XREF_CREDITS } from "@/lib/plans";
+import { IMAGE_CREDITS, XREF_CREDITS, imageTokens } from "@/lib/plans";
+import { getXRefCount } from "@/app/(app)/characters/xref-actions";
 import { TokenCost } from "@/components/token-icon";
 import { InfoTip } from "@/components/info-tip";
 import { Spinner } from "@/components/ui/spinner";
@@ -42,6 +43,16 @@ const select = "h-8 rounded-lg border border-neutral-700/80 bg-neutral-950/60 px
  * the server picks and frames the images (a photo edit of the target, or her references alone).
  */
 /** Generate controls, shown only when image generation is on for the account (own Image key + turned on in Settings). */
+// One lookup per character for a minute, however many cards ask (so photos added on her page show up soon after).
+const xrefCounts = new Map<string, { at: number; n: Promise<number> }>();
+const xrefCountFor = (characterId: string) => {
+  const hit = xrefCounts.get(characterId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.n;
+  const n = getXRefCount(characterId).catch(() => 0);
+  xrefCounts.set(characterId, { at: Date.now(), n });
+  return n;
+};
+
 export function GenerateImage(props: GenerateImageProps) {
   return useGeneration() ? <GenerateImageInner {...props} /> : null;
 }
@@ -172,6 +183,19 @@ function GenerateImageInner({
   const hasImages = extraPaths.length > 0 || (!!sentMeta && (!!characterId || !!sentMeta.target || (sentMeta.group?.length ?? 0) >= 2));
   const requestKey = JSON.stringify(request);
 
+  // With X references on (this card's box, or the page's own, as Inject sends it), each of her X Reference photos adds
+  // XREF_CREDITS, so the button's price counts them. Looked up once per character for the whole page.
+  const sendsXrefs = !!sentMeta?.xref && !!characterId && kind !== "reference_sheet" && kind !== "group_photo";
+  const [xrefCount, setXrefCount] = useState(0);
+  useEffect(() => {
+    if (!sendsXrefs || billing !== "credits" || !characterId) return;
+    let live = true;
+    void xrefCountFor(characterId).then((n) => live && setXrefCount(n));
+    return () => {
+      live = false;
+    };
+  }, [sendsXrefs, billing, characterId]);
+
   // Show the price before anything is spent, on their own key only (tokens have a set price per size, shown on the
   // button, so there is nothing to look up). A failed lookup just hides it.
   useEffect(() => {
@@ -301,7 +325,7 @@ function GenerateImageInner({
   // Tokens have a set price per size; an own key (Pro) shows the provider's quote instead.
   // On the pink button the token is drawn in the page's background colour, so it reads as a cut-out.
   const cost =
-    billing === "credits" ? <TokenCost n={IMAGE_CREDITS[resolution]} onPink /> : price ? ` · about $${Number(price).toFixed(3)}` : "";
+    billing === "credits" ? <TokenCost n={imageTokens(resolution, sendsXrefs ? xrefCount : 0)} onPink /> : price ? ` · about $${Number(price).toFixed(3)}` : "";
   const label = free ? `Generate my free image (${freeImagesLeft} left)` : <>{result ? "Regenerate" : actionLabel}{cost}</>;
 
   return (
