@@ -3,7 +3,7 @@
 import { AspectPicker } from "@/components/aspect-picker";
 import { DownloadLink } from "@/components/download-link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useApp, useGeneration } from "@/components/app-context";
 import { IMAGE_CREDITS, XREF_CREDITS, imageTokens } from "@/lib/plans";
@@ -69,7 +69,7 @@ function GenerateImageInner({
   defaultResolution = "1k",
   actionLabel = "Generate image",
   renderActions,
-  runSignal = 0,
+  runSignal,
   runDelayMs = 0,
   meta,
   autoAspectRatio,
@@ -195,6 +195,15 @@ function GenerateImageInner({
       live = false;
     };
   }, [sendsXrefs, billing, characterId]);
+  // Cards started by a "Generate all" button (they take runSignal) tell it their X reference tokens, for its total.
+  const cardId = useId();
+  const xrefExtra = sendsXrefs ? xrefCount * XREF_CREDITS : 0;
+  const inBatch = runSignal !== undefined;
+  useEffect(() => {
+    if (!inBatch) return;
+    setBatchExtra(cardId, xrefExtra);
+    return () => setBatchExtra(cardId, 0);
+  }, [inBatch, cardId, xrefExtra]);
 
   // Show the price before anything is spent, on their own key only (tokens have a set price per size, shown on the
   // button, so there is nothing to look up). A failed lookup just hides it.
@@ -301,15 +310,15 @@ function GenerateImageInner({
   const ready = !!prompt.trim() && hasImages;
 
   // "Generate all": start when the signal goes up, unless this one is already running or done.
-  const lastSignal = useRef(runSignal);
+  const lastSignal = useRef(runSignal ?? 0);
   // The check runs when the timer fires, with the state of that moment (it may have been started by hand meanwhile).
   const runIfIdle = useRef(() => {});
   runIfIdle.current = () => {
     if (!busy && !anyDone && ready) void generate();
   };
   useEffect(() => {
-    if (runSignal === lastSignal.current) return;
-    lastSignal.current = runSignal;
+    if ((runSignal ?? 0) === lastSignal.current) return;
+    lastSignal.current = runSignal ?? 0;
     const timer = setTimeout(() => runIfIdle.current(), runDelayMs);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -494,8 +503,26 @@ export function batchSizeNow(): ImageResolution {
   return r && (IMAGE_RESOLUTIONS as readonly string[]).includes(r) ? r : (IMAGE_RESOLUTIONS[0] as ImageResolution);
 }
 
-/** Tokens for n images at the chosen size. */
-export const batchTokens = (n: number, size: ImageResolution = batchSizeNow()) => n * IMAGE_CREDITS[size];
+// X reference tokens of every card a "Generate all" button would start, by card (cards add and remove themselves).
+const batchExtras = new Map<string, number>();
+const batchListeners = new Set<() => void>();
+let batchExtraTotal = 0;
+function setBatchExtra(card: string, tokens: number) {
+  if ((batchExtras.get(card) ?? 0) === tokens) return;
+  if (tokens) batchExtras.set(card, tokens);
+  else batchExtras.delete(card);
+  batchExtraTotal = [...batchExtras.values()].reduce((a, b) => a + b, 0);
+  batchListeners.forEach((l) => l());
+}
+const subscribeBatchExtra = (l: () => void) => {
+  batchListeners.add(l);
+  return () => batchListeners.delete(l);
+};
+/** The X reference tokens all the page's batch cards would add, live. */
+const useBatchExtra = () => useSyncExternalStore(subscribeBatchExtra, () => batchExtraTotal, () => 0);
+
+/** Tokens for n images at the chosen size, plus the X reference photos the cards will send. */
+export const batchTokens = (n: number, size: ImageResolution = batchSizeNow(), extra = batchExtraTotal) => n * IMAGE_CREDITS[size] + extra;
 
 /**
  * The estimated total on a "Generate all" button: n images at the chosen size, in tokens. Shown only when images are
@@ -503,13 +530,15 @@ export const batchTokens = (n: number, size: ImageResolution = batchSizeNow()) =
  */
 export function BatchCost({ n }: { n: number }) {
   const size = useBatchSize();
+  const extra = useBatchExtra();
   const { billing = "credits" } = useApp();
   if (billing !== "credits" || n < 1) return null;
-  return <TokenCost n={batchTokens(n, size)} onPink />;
+  return <TokenCost n={batchTokens(n, size, extra)} onPink />;
 }
 
 /** The "Generate all" question, with the estimated total when images are paid with tokens. */
 export function batchConfirmText(n: number, what: string, billing: string | undefined): string {
-  const cost = (billing ?? "credits") === "credits" ? ` That's about ${batchTokens(n).toLocaleString("en-US")} tokens at ${batchSizeNow()}.` : "";
+  const xrefs = batchExtraTotal ? `, including ${batchExtraTotal.toLocaleString("en-US")} for X reference photos` : "";
+  const cost = (billing ?? "credits") === "credits" ? ` That's about ${batchTokens(n).toLocaleString("en-US")} tokens at ${batchSizeNow()}${xrefs}.` : "";
   return `Generate all ${n} ${what}? They start one every 5 seconds.${cost} Each one's price is also on its own button.`;
 }
