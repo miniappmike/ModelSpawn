@@ -1,6 +1,7 @@
 "use client";
 
 import { usageChanged, viewImage } from "@/lib/panel-events";
+import { XREF_CREDITS } from "@/lib/plans";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -505,10 +506,10 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     // A short swap brief can't be recreated from (it describes no scene), so say what to do.
     if (targetsRef.current.some((t) => t.versions?.some(Boolean))) show(on ? "Press Write prompts again to get the short swap prompt with the camera and pose." : "Press Write prompts again: Recreate needs the full scene written.");
   };
-  // Notes under the choice: an option's `hint` shows all the time when `always` is set, otherwise while it is picked.
-  const choice = (label: string, value: boolean, options: [boolean, string, string?, boolean?][], onPick: (v: boolean) => void, tip?: ReactNode) => {
+  // The picked option's `hint`, if it has one, shows as a note under the choice.
+  const choice = (label: string, value: boolean, options: [boolean, string, string?][], onPick: (v: boolean) => void, tip?: ReactNode) => {
     const idFor = (v: boolean) => `${label.replace(/\W+/g, "-")}-hint-${v}`;
-    const notes = options.filter(([v, , hint, always]) => hint && (always || v === value));
+    const notes = options.filter(([v, , hint]) => hint && v === value);
     return (
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-xs font-medium text-neutral-400">{label}{tip}</span>
@@ -535,7 +536,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       ) : choice(
         "Target photo",
         editTarget,
-        [[false, "Recreate it", RECREATE_HINT, true], [true, "Swap into photo", SWAP_HINT]],
+        [[false, "Recreate it", RECREATE_HINT], [true, "Swap into photo", SWAP_HINT]],
         chooseEdit,
         <InfoTip label="Recreate or edit">
           Recreate it (the default, and the better option): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. Only for photos you have the rights to. You can switch after writing.
@@ -810,7 +811,8 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
           </label>
           <label className="flex cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 transition-colors hover:border-neutral-500 has-[:checked]:border-brand-500/70 has-[:checked]:bg-brand-500/15">
             <input type="checkbox" checked={xref} onChange={(e) => setXref(e.target.checked)} /> X references
-            <InfoTip label="About X references">Also sends her X Reference photos (from her page) to the image model when you generate, after her other references.</InfoTip>
+            {billing === "credits" && <span className="text-xs text-neutral-500">+{XREF_CREDITS} tokens a photo</span>}
+            <InfoTip label="About X references">Also sends her X Reference photos (from her page) to the image model when you generate, after her other references. Each photo adds {XREF_CREDITS} tokens to every image (when it is paid with tokens).</InfoTip>
           </label>
         </div>
 

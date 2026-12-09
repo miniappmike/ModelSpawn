@@ -10,7 +10,7 @@ import { safeFetchBytes } from "@/lib/ssrf";
 import { NO_SPEND, spendCredits, spendHandle, type CreditSpend } from "@/lib/credits";
 import { canUseOwnKeys, useDaily, type DailySlot } from "@/lib/daily-limits";
 import { getAppConfig } from "@/lib/app-config";
-import { IMAGE_CREDITS } from "@/lib/plans";
+import { imageTokens } from "@/lib/plans";
 import { ApiKeyRequiredError, UserFacingError } from "@/lib/errors";
 import { ProviderError } from "@/lib/ai/providers/text";
 import { entitlements } from "@/lib/entitlements";
@@ -102,7 +102,7 @@ async function prepareInput(
   request: GenerationRequest,
   model: string,
   { forQuote = false } = {},
-): Promise<{ prompt: string; imageUrls: string[]; photoEdit: boolean }> {
+): Promise<{ prompt: string; imageUrls: string[]; photoEdit: boolean; xrefs: number }> {
   const job = await buildJob(supabase, userId, request, { model, max: MAX_INPUT_IMAGES, forQuote });
   const paths = job.paths;
   if (!paths.length) throw new UserFacingError("Add at least one image.");
@@ -118,7 +118,7 @@ async function prepareInput(
   const urls = paths.map((p) => byPath.get(p));
   if (m.error || g.error || urls.some((u) => !u)) throw new UserFacingError("Couldn't load one of the images. Try again.");
   const prompt = await fitPrompt(supabase, userId, job.prompt, paths.length, { forQuote });
-  return { prompt, imageUrls: urls as string[], photoEdit: job.photoEdit };
+  return { prompt, imageUrls: urls as string[], photoEdit: job.photoEdit, xrefs: job.xrefs ?? 0 };
 }
 
 const toInput = (request: GenerationRequest, prepared: { prompt: string; imageUrls: string[] }, resolution: ImageResolution): ImageJobInput => ({
@@ -146,9 +146,11 @@ export async function startGeneration(supabase: SupabaseClient, user: Actor, raw
     const resolution = request.resolution;
     const prepared = await prepareInput(supabase, user.id, request, access.model);
     // Credits (and the free plan's daily image cap) are taken only once the request is known to be good.
+    // Each X Reference photo sent adds XREF_CREDITS (the provider charges extra for every reference image).
+    const tokens = imageTokens(resolution, prepared.xrefs);
     if (access.source === "server") {
       slot = await useDaily(supabase, user.id, "images");
-      spend = await spendCredits(user.id, IMAGE_CREDITS[resolution], `image:${request.kind}`);
+      spend = await spendCredits(user.id, tokens, `image:${request.kind}`);
     }
 
     // The row comes first: its id is the idempotency key, so a retry can never start (or charge) a second job.
@@ -169,7 +171,8 @@ export async function startGeneration(supabase: SupabaseClient, user: Actor, raw
           output_format: request.outputFormat,
           key_source: access.source,
           free: access.free,
-          ...(spend.id ? { credit_spend: spend.id, credits: IMAGE_CREDITS[resolution] } : {}),
+          ...(spend.id ? { credit_spend: spend.id, credits: tokens } : {}),
+          ...(prepared.xrefs ? { xref_count: prepared.xrefs } : {}),
           image_count: prepared.imageUrls.length,
           ...(prepared.photoEdit ? { photo_edit: true } : {}),
           // Art to Real keeps its artwork's path so History can show a small preview of the input.

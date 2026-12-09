@@ -30,6 +30,7 @@ already running keep the price they started at.
 - A prompt: 1 token (free when using an own vision key on Pro).
 - A profile build: 2 tokens.
 - An image: 2 tokens at 1k, 3 at 1.5k, 4 at 2k.
+- X references: +3 tokens for each X Reference photo sent with an image (`XREF_CREDITS`; SpicyAPI charges about $0.10 per reference image, owner's figure). 3 tokens bring in $0.13–0.15 at pack prices, so each photo is covered at every pack.
 - Free: likeness checks, copying prompts, and the nudity check before Pin It (one small vision call, shown on the
   ledger as "Pin check").
 
