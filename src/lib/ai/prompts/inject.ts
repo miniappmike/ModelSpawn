@@ -136,7 +136,7 @@ RULES
 - Only what is in frame: no feet when out of frame, no face details when it is hidden.
 - ${ANATOMY_WRITER}
 - Describe exactly what you see; never soften or cover up an outfit or pose. ${g ? "They are all adults, never girls or teens." : "She is an adult, never a girl or teen."}
-- Tattoos and piercings only from her references; negate the target's by name ("no navel piercing"), never a blanket "no tattoos".
+- Never mention tattoos or piercings, hers or the target's: they are added from her references.
 - Lettering: exact words in quotes, real brands kept; gibberish becomes short plain words.
 - A drawing or render becomes a real photo; an empty background becomes a fitting real place.${o.clean ? "\n- Ignore app buttons, stickers, watermarks and captions on the photo; exclude them." : ""}${o.extra ? `\n- User direction: <<<${fence(o.extra)}>>>` : ""}
 - ${format} ${o.len === "short" ? "" : "No aspect ratio."}

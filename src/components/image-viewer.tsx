@@ -111,6 +111,10 @@ export function ImageViewer() {
 
   // Deletes this generated image from storage (after asking), then shows the next one in the gallery, or closes.
   const [deleting, setDeleting] = useState(false);
+  // The prompt panel above the bar; stays open while stepping through a gallery, showing each image's prompt.
+  const [promptOpen, setPromptOpen] = useState(false);
+  const promptOpenRef = useRef(false);
+  promptOpenRef.current = promptOpen;
   async function deleteCurrent(img: ViewableImage) {
     if (!img.generationId || !window.confirm("Delete this image? It is removed from storage everywhere and can't be brought back.")) return;
     setDeleting(true);
@@ -239,6 +243,7 @@ export function ImageViewer() {
   const close = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     setImage(null);
+    setPromptOpen(false);
     returnFocus.current?.focus?.();
   }, []);
 
@@ -276,7 +281,9 @@ export function ImageViewer() {
       if (document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
-      close();
+      // Esc closes the prompt panel first, then the viewer.
+      if (promptOpenRef.current) setPromptOpen(false);
+      else close();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -519,6 +526,33 @@ export function ImageViewer() {
         )}
       </div>
 
+      <div className="relative">
+      {promptOpen && image.prompt && (
+        <div
+          role="region"
+          aria-label="Prompt"
+          className="absolute inset-x-3 bottom-full z-20 mx-auto mb-1 flex max-h-[45vh] max-w-3xl flex-col gap-2 rounded-2xl border border-neutral-700 bg-neutral-900/95 p-4 shadow-2xl"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-neutral-50">Prompt</p>
+            <div className="flex gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(image.prompt as string);
+                  show("Prompt copied");
+                }}
+              >
+                Copy
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setPromptOpen(false)} aria-label="Close prompt">✕</Button>
+            </div>
+          </div>
+          <p className="overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-neutral-300 select-text">{image.prompt}</p>
+        </div>
+      )}
       <div data-viewer-bar className="flex flex-wrap items-center justify-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1 rounded-full border border-neutral-800 bg-neutral-900/90 px-2 py-1 shadow-lg max-sm:hidden">
           <Button type="button" size="sm" variant="ghost" onClick={() => zoomAt(0.8, 0, 0, true)} aria-label="Zoom out">−</Button>
@@ -559,6 +593,11 @@ export function ImageViewer() {
             Copy prompt
           </Button>
         )}
+        {image.prompt && (
+          <Button type="button" size="sm" variant="secondary" className={action} aria-expanded={promptOpen} onClick={() => setPromptOpen((o) => !o)}>
+            {promptOpen ? "Hide prompt" : "View prompt"}
+          </Button>
+        )}
         {generationId && !pinKnown && <span aria-hidden="true" className={`h-8 w-16 animate-pulse rounded-lg bg-neutral-800 ${action}`} />}
         {generationId && pinCharacter && <PinToReferences key={generationId} generationId={generationId} characterId={pinCharacter} className="max-sm:min-w-[30%] max-sm:flex-1" buttonClassName="max-sm:h-11 max-sm:w-full" />}
         {generationId && (
@@ -571,6 +610,7 @@ export function ImageViewer() {
             Variants
           </Button>
         )}
+      </div>
       </div>
       {toast}
     </div>,

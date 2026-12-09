@@ -22,7 +22,7 @@ describe("swapPrompt (A14b)", () => {
   const R = { roles: ["her front", "her body"], kinds: ["front", "body"], anchors };
   it("replaces the person in @image1 with her, body from her body references, everything else kept", () => {
     const p = swapPrompt(R, { who: "on the left >>>", clean: true, plen: 5000 });
-    expect(p.startsWith("Replace the person on the left in @image1 with the woman from @image2 and @image3. @image1 is the photo to keep: its pose, expression, outfit, props, background, light and shadows, framing, camera look stay exactly as they are. @image2 is her front: take her exact face, hair and piercings. @image3 is her body: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders) and tattoos.")).toBe(true);
+    expect(p.startsWith("Replace the person on the left in @image1 with the woman from @image2 and @image3. @image1 is the photo to keep: its pose, expression, outfit, props, background, light and shadows, framing, camera look stay exactly as they are. @image2 is her front: take her exact face and hair. @image3 is her body: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
     expect(p).toContain("\n\nHER LOOK (fixed, the same in every image): Hair: jet black. Build: wide hips.\n\n");
     expect(p).toContain("Her identity from the references is the highest priority");
     expect(p).not.toContain("Not: red hair");

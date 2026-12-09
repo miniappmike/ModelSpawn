@@ -36,7 +36,7 @@ describe("Inject Write only", () => {
     const p = injectStandalone(refs, anchors, "Photo of her on a red sofa, black pinstripe shirt.", meta, null);
     expect(p.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet"]);
     // Each sheet's role first, then her fixed block in its own paragraph.
-    expect(p.copy.startsWith("@image1 is her face reference sheet: take her exact face, hair and piercings.")).toBe(true);
+    expect(p.copy.startsWith("@image1 is her face reference sheet: take her exact face and hair.")).toBe(true);
     expect(p.copy).toContain("\n\nHER LOOK (fixed, the same in every image): Hair: jet black waves."); 
     expect(p.copy).toContain("Photo of her on a red sofa, black pinstripe shirt.");
     expect(p.copy).toContain("beauty filter");
@@ -47,7 +47,7 @@ describe("Inject Write only", () => {
     const photo = standaloneRefs({ ...holly, face_sheet_path: null, body_sheet_path: null });
     const p = injectStandalone(photo, null, "Photo of her.", meta, null);
     expect(p.attach).toEqual(["@image1: Holly's reference photo 1"]);
-    expect(p.copy.startsWith("@image1 is a reference photo of her: take her exact face, hair, body proportions")).toBe(true);
+    expect(p.copy.startsWith("@image1 is a reference photo of her: take her exact face, hair and body proportions")).toBe(true);
     expect(() => injectStandalone([], null, "x", meta, null)).toThrow(/needs a reference/);
   });
 

@@ -67,7 +67,7 @@ describe("UGC image prompt", () => {
 
   it("works from reference photos when she has no sheet", () => {
     const p = ugcPrompt({ roles: ["a reference photo of her", "a reference photo of her"], kinds: [], anchors: null }, 1, { ...product, worn: false, label: "" }, shot);
-    expect(p).toContain("@image1 is a reference photo of her: take her exact face, hair, body proportions");
+    expect(p).toContain("@image1 is a reference photo of her: take her exact face, hair and body proportions");
     expect(p).toContain("@image3 is the product: a cream cotton bucket hat");
     expect(p).toContain("never their background, outfit, pose or lighting");
     expect(p).not.toContain("HER LOOK");

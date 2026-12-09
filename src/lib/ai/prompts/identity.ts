@@ -4,7 +4,7 @@
  * data URLs). Pure functions, so the server and the tests share them.
  */
 import { ANATOMY_SHORT, hasQualityLine, fence, joinTags, OVERLAY_RULE, REALISM_FIX, skinNote, tagList, TEXT_SHORT } from "./rules";
-import { identityBlock, isSheetKind, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
+import { bareLine, identityBlock, isSheetKind, marksScrub, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
 
 /** Bump to make every saved sheet pack rebuild. */
 // 4: the sheet reading is calibrated both ways (v3's examples were all curvy and read slim sheets as curvy).
@@ -386,7 +386,7 @@ export function framePrompt(
   const tags = tagList(n);
   const block = identityBlock(R.anchors, frame);
   // The written scene may already carry her block (Inject shows it in the prompt): it is said once, up here.
-  const t = bodyScrub(sceneText(text, n), R.anchors).replace(block || "\u0000", "").replace(/\n{3,}/g, "\n\n").trim();
+  const t = marksScrub(bodyScrub(sceneText(text, n), R.anchors), R.anchors).replace(block || "\u0000", "").replace(/\n{3,}/g, "\n\n").trim();
   const sheet = R.kinds.some(isSheetKind);
   const head = sentences(refRoles(R, tags), n > 1 && "They all show the same woman.");
   const tail = sentences(
@@ -398,7 +398,7 @@ export function framePrompt(
     ox.realism === false ? "Keep the look, light and style described above." : sentences(QUALITY_SHADING_MATCH, !hasQualityLine(t) && REALISM_FIX.quality),
     !/gibberish|garbled/i.test(t) && TEXT_SHORT,
   );
-  return paragraphs(head, block, sentences(priority(), tattooLine(block)), t, tail);
+  return paragraphs(head, block, sentences(priority(), tattooLine(block), bareLine(R.anchors)), t, tail);
 }
 
 /** What a photo edit may change; everything else in the target is kept. */

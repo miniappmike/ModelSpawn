@@ -138,7 +138,7 @@ describe("carousel (A20, A20b)", () => {
     const p = carouselSlidePrompt({ person: "full", prompt: "Same woman as {REF}, from a low angle, bag from {EXTRA1}." }, refs, 1);
     // A placeholder for an extra image that wasn't attached points at the cover instead.
     expect(carouselSlidePrompt({ person: "none", prompt: "Shoes from {EXTRA2}." }, { roles: [], anchors: null }, 1)).toContain("Shoes from @image1.");
-    expect(p.startsWith("@image1 is a close-up of her face: take her exact face, hair and piercings. @image2 is her full body: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders) and tattoos.")).toBe(true);
+    expect(p.startsWith("@image1 is a close-up of her face: take her exact face and hair. @image2 is her full body: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
     expect(p).toContain("Hair: jet black.");
     expect(p).toContain("Her identity from the references is the highest priority");
     expect(p).toContain("@image3 is the cover photo from the same shoot");
@@ -312,7 +312,7 @@ describe("runCarousel", () => {
     expect(h.run.mock.calls[0][0].prompt).toContain("Plan 8 NEW slides");
     const [her, room] = r.slides;
     expect(her.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet", "@image3: your photo", "@image4: extra image 1"]);
-    expect(her.copy.startsWith("@image1 is her face reference sheet: take her exact face, hair and piercings. @image2 is her body reference sheet: take her exact body proportions")).toBe(true);
+    expect(her.copy.startsWith("@image1 is her face reference sheet: take her exact face and hair. @image2 is her body reference sheet: take her exact body proportions")).toBe(true);
     expect(her.copy).toContain("Hair: jet black waves.");
     expect(her.copy).toContain("Same woman as @image1 and @image2, low angle, outfit from @image3 and @image4.");
     expect(her.copy).toContain("From @image1 and @image2 she takes only her face, hair, skin and body; her outfit, setting and light come from @image3.");
