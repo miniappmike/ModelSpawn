@@ -13,6 +13,8 @@ This is the one file every session reads first and updates last. It is the proje
 Live at injektai.vercel.app. Everything below this section is the older build history; where the two disagree, this
 section is right.
 
+**Landing collage has real pictures (December 9; types clean; checked in the browser at 1920 and 1366 wide and on an emulated iPhone 13)**: the owner's 21 pictures of their pink-and-black-haired model, sent in chat. 15 fill the collage (six columns of 2-3). Left out: the four most revealing (stairwell from behind, bent over a table in lingerie, tongue out, thong on a swing) and two whose originals cut off the top of her head (chin-on-hand close-up, white tank selfie). The owner asked for her head never to be cropped: the portrait pictures are shown whole as 2:3 tiles (crops only ever take from the bottom), and the landscape ones (hotel, bike, stadium, street, satin dress, hot tub) are cut from the sides only, around her. The tamer ones (hotel, USA tank, bike, dinner, brick wall, stadium) sit where people look first; the hot tub (an odd pose) is at a column's bottom, mostly faded out. Files: 800-wide WebP in `public/landing/`; order and shapes in `src/lib/landing-images.ts`. Also fixed: on wide screens the bottom-left tiles were squashed into short landscape boxes (the columns fill a fixed height and flexbox shrank them); tiles are `shrink-0` now (`hero-collage.tsx`). Originals and the crop script were in the session scratchpad only, not the repo.
+
 **Piercings and tattoos no longer added to characters who have none (December 9; types clean, 725 tests pass; NOT run on a real generation)**: owner's report: a character whose sheets have no piercings came out with a septum ring and ear piercings from a target with none. Cause: every image prompt's role line told the image model "@image1 is her face sheet: take her exact face, hair **and piercings**" (and "... and tattoos" for the body sheet), whether or not she has any, so the model added some. Also the Inject writer was told to "negate the target's by name ("no navel piercing")", which put piercing words into prompts.
 - `refRoles` (`prompts/lean.ts`) names piercings / tattoos only when her sheet reading mentions them (`marksOf`, a wider check that also catches "a ring in the left nostril", septum, studs, hoops, earrings, helix). Without a reading it names neither.
 - New images (`framePrompt`: Recreate, Director and other framed prompts; UGC) add `bareLine` when her reading has none: "Her skin is clear and free of tattoos, and her ears, nose, lips, brows and navel are unpierced." (positive wording; only the part she lacks).
@@ -434,8 +436,8 @@ section is right.
   raise the form (`FrontStage` in `src/components/front/stage.tsx`, React `<ViewTransition>` with Link
   `transitionTypes`; the motion is the `front-*` rules in `globals.css`). The X on the form goes back. The owner wants
   the M to stay recognisable: don't raise its blur.
-- **Landing collage pictures are placeholders.** Real ones go in `public/landing/` and are listed in
-  `src/lib/landing-images.ts`. The owner is making a consistent model on the platform to supply them.
+- **Landing collage pictures** are in `public/landing/` and listed in `src/lib/landing-images.ts` (real ones since
+  December 9; see "Current state").
 - **FAQ** (`src/lib/faq.tsx`, shown by `src/components/front/faq.tsx`): 24 questions in five groups, written from the
   owner's answers, with jump chips. All start closed.
 - **Terms and Privacy** now cover what the FAQ promises (ownership, marketplace personas, content limits, other ways

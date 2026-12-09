@@ -10,7 +10,7 @@ const OFFSET = ["mt-16 xl:mt-[36rem]", "mt-8 xl:mt-[33rem]", "mt-0 xl:mt-[30rem]
 
 function Tile({ image, eager }: { image: LandingImage; eager: boolean }) {
   return (
-    <div className={cn("relative w-full overflow-hidden rounded-2xl border border-white/12 bg-white/[0.07] shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_20px_40px_-24px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:rounded-3xl", RATIO[image.ratio])}>
+    <div className={cn("relative w-full shrink-0 overflow-hidden rounded-2xl border border-white/12 bg-white/[0.07] shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_20px_40px_-24px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:rounded-3xl", RATIO[image.ratio])}>
       {image.src ? (
         <Image src={image.src} alt={image.alt} fill priority={eager} sizes="(min-width: 768px) 16vw, 33vw" className="object-cover" />
       ) : (
