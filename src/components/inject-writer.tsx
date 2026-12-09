@@ -38,7 +38,7 @@ import { readClipboardImages } from "@/lib/clipboard";
 import { tokenGate } from "@/components/out-of-tokens";
 import { getDraftFiles, putDraftFiles, readDraft, useDraftState, writeDraft } from "@/lib/drafts";
 
-const RECREATE_HINT = "Recommended: the better option. A new image of her is made from her sheets in the photo's scene, pose and style, so her likeness comes out best.";
+const RECREATE_HINT = "is recommended, the better option: a new image of her is made from her sheets in the photo's scene, pose and style, so her likeness comes out best.";
 
 const MAX_TARGETS = 10;
 const OPTIONS_KEY = "ms.injectOptions";
@@ -504,34 +504,30 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     // A short swap brief can't be recreated from (it describes no scene), so say what to do.
     if (targetsRef.current.some((t) => t.versions?.some(Boolean))) show(on ? "Press Write prompts again to get the short swap prompt with the camera and pose." : "Press Write prompts again: Recreate needs the full scene written.");
   };
-  // An option's `hint` shows as a tooltip above it on hover or focus (a tap on a phone).
-  const choice = (label: string, value: boolean, options: [boolean, string, string?][], onPick: (v: boolean) => void, tip?: ReactNode) => (
-    <div className="flex flex-col gap-1.5">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-neutral-400">{label}{tip}</span>
-      <div role="radiogroup" aria-label={label} className={segTrack}>
-        {options.map(([v, text, hint]) => {
-          const button = (
-            <button key={String(v)} type="button" role="radio" aria-checked={value === v} aria-description={hint} onClick={() => onPick(v)} className={segItem(value === v)}>
+  // An option's `hint` is always shown under the choice, pointing at that option.
+  const choice = (label: string, value: boolean, options: [boolean, string, string?][], onPick: (v: boolean) => void, tip?: ReactNode) => {
+    const hinted = options.find((o) => o[2]);
+    const hintId = `${label.replace(/\W+/g, "-")}-hint`;
+    return (
+      <div className="flex flex-col gap-1.5">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-neutral-400">{label}{tip}</span>
+        <div role="radiogroup" aria-label={label} className={segTrack}>
+          {options.map(([v, text, hint]) => (
+            <button key={String(v)} type="button" role="radio" aria-checked={value === v} aria-describedby={hint ? hintId : undefined} onClick={() => onPick(v)} className={segItem(value === v)}>
               {text}
             </button>
-          );
-          return hint ? (
-            <span key={String(v)} className="group relative inline-flex">
-              {button}
-              <span
-                role="tooltip"
-                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-60 max-w-[80vw] -translate-x-1/2 rounded-md border border-neutral-700 bg-neutral-900 p-2 text-xs font-normal leading-snug text-neutral-200 shadow-lg group-focus-within:block group-hover:block"
-              >
-                {hint}
-              </span>
-            </span>
-          ) : button;
-        })}
+          ))}
+        </div>
+        {hinted && (
+          <p id={hintId} className="max-w-xs rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-2 text-xs leading-snug text-neutral-300">
+            <span className="font-semibold text-brand-400">{hinted[1]}</span> {hinted[2]}
+          </p>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
   const controls = (
-    <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+    <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
       {generation && choice("Make the image", writeOnly, [[false, "Here"], [true, "Elsewhere (copy prompts)"]], saveWriteOnly)}
       {groupOn ? (
         <p className="max-w-xs text-xs text-neutral-400">Group photo: the target is recreated from every woman&apos;s reference sheets (the photo itself isn&apos;t sent).</p>
@@ -856,10 +852,10 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
         {phone && <div className="border-t border-neutral-800 pt-4">{controls}</div>}
       </MobileSheet>
 
-      <div className="panel flex flex-wrap items-end justify-between gap-4 p-4 max-sm:flex-nowrap max-sm:rounded-3xl max-sm:p-2">
+      <div className="panel flex flex-wrap items-start justify-between gap-4 p-4 max-sm:flex-nowrap max-sm:rounded-3xl max-sm:p-2">
         {!phone && controls}
 
-        <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-nowrap max-sm:gap-2">
+        <div className="flex flex-wrap items-center gap-3 sm:mt-[1.375rem] max-sm:w-full max-sm:flex-nowrap max-sm:gap-2">
           <button type="button" onClick={() => setSheet(true)} className="flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-neutral-700 bg-neutral-800/60 px-4 text-sm font-semibold text-neutral-100 transition-transform active:scale-95 sm:hidden">
             <SlidersIcon className="h-[18px] w-[18px]" /> Options
           </button>
