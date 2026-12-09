@@ -1,6 +1,7 @@
 import "server-only";
 import { createGuardedClient } from "./guarded-client";
 import { getTextBackend } from "./providers/text";
+import { onPlatformKey } from "./platform-key";
 import { effectiveRole, readRoles } from "./roles";
 import { resolveApiKey } from "@/lib/keys";
 import { adminClient } from "@/lib/supabase/admin";
@@ -40,7 +41,9 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
   // Short analysis jobs (spotting overlays, the pin check) get a small output cap and no thinking: their answer is a few
   // lines of JSON, so a model that wanders off (or refuses at length) is cut off in seconds, not minutes.
   const short = SHORT_ANSWER.has(feature);
-  const backend = getTextBackend(cfg.provider, cfg.model, cfg.baseUrl, WRITING.has(feature) || short ? "none" : "low", short ? 3000 : undefined);
+  const raw = getTextBackend(cfg.provider, cfg.model, cfg.baseUrl, WRITING.has(feature) || short ? "none" : "low", short ? 3000 : undefined);
+  // On the platform's key, a rejected key or model is the site's problem: say so and alert the admins.
+  const backend = source === "server" ? onPlatformKey(raw, cfg.model) : raw;
   const price = priceFor(cfg);
   // Every call is written to the ledger as it finishes.
   const started = Date.now();

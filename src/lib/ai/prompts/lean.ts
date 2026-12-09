@@ -40,12 +40,29 @@ export function refRoles(R: { roles: string[]; kinds: string[] }, tags: string[]
     .join(" ");
 }
 
+/**
+ * Cuts text to at most `n` characters at a clause or word break, never mid-word (a cut like "wider than her shoulde."
+ * or "; avera." reads as noise to the image model): the last ", " or "; " when it keeps most of the text, else the last
+ * space.
+ */
+export function cutAt(text: string, n: number): string {
+  const t = text.trim();
+  if (t.length <= n) return t;
+  const head = t.slice(0, n + 1);
+  const clause = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "));
+  const space = head.lastIndexOf(" ");
+  const at = clause >= n * 0.6 ? clause : space > 0 ? space : n;
+  return t.slice(0, at).replace(/[.;,:\s]+$/, "");
+}
+
 const clip = (s: string | undefined, n: number) =>
-  String(s || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[.;,\s]+$/, "")
-    .slice(0, n);
+  cutAt(
+    String(s || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[.;,\s]+$/, ""),
+    n,
+  );
 
 /** Which parts of her are in frame, from an IN FRAME line. An empty frame means all of her. */
 function inFrame(frame?: string) {
@@ -71,6 +88,22 @@ export function identityBlock(a: Anchors | null | undefined, frame?: string): st
 /** Her identity outranks everything else in the prompt. `rest` names what comes second ("the scene", "the artwork"). */
 export const priority = (rest = "the scene") =>
   `Her identity from the references is the highest priority: the same face and the same body at its real scale, never slimmed, enlarged, idealised or averaged. ${rest[0].toUpperCase() + rest.slice(1)} is secondary and never changes her.`;
+
+/**
+ * Tattoos and piercings that aren't hers come off (a swap or fix otherwise keeps the original person's). Read from her
+ * sheet's words: with none there, she has none, so every one is removed. Empty without a sheet reading (the model
+ * couldn't tell which are hers).
+ */
+export function marksLine(a: Anchors | null | undefined): string {
+  if (!a) return "";
+  const text = [a.face, a.skin, a.upper, a.mid, a.legs].filter(Boolean).join(" ");
+  const tattoo = /tattoo/i.test(text);
+  const pierced = /piercing|pierced|septum|nose ring|nose stud|navel ring|belly ring|lip ring/i.test(text);
+  if (!tattoo && !pierced) return "She has no tattoos or piercings: remove them all.";
+  if (!tattoo) return "She has no tattoos: remove every one from her skin, and any piercing that isn't hers.";
+  if (!pierced) return "She has no piercings: remove every one, and any tattoo that isn't hers.";
+  return "Remove any tattoo or piercing that isn't hers.";
+}
 
 /** Tattoos stay on skin: added only when her block mentions one. */
 export const tattooLine = (block: string) => (/tattoo/i.test(block) ? "Her tattoos show only on bare skin, never on clothing." : "");

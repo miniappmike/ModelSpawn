@@ -138,9 +138,9 @@ export function RoleKeyForm({ role, saved, shareSources = [] }: { role: "vision"
           <input type="hidden" name="role" value={role} />
           <input type="hidden" name="from" value={source.id} />
           <p className="text-sm font-medium">Use the same key as {source.label} ({source.providerLabel})</p>
-          <p className="text-xs text-neutral-500">One key, a different model for this job if you want one.</p>
+          <p className="text-xs text-neutral-500">One key, a different model for this job if you want one. Leave it empty to use the same model.</p>
           <div className="flex gap-2">
-            <Input name="model" defaultValue={role === "image" ? source.imageModel : source.model} aria-label="Model name" required />
+            <Input name="model" defaultValue={role === "image" ? source.imageModel : source.model} aria-label="Model name" placeholder={role === "image" ? "Empty: the default image model" : `Empty: same model as ${source.label}`} />
             <Button type="submit" variant="secondary" disabled={sharePending}>{sharePending ? "Saving..." : "Use it"}</Button>
           </div>
         </form>

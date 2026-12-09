@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { saveUserKey } from "@/lib/key-store";
 import { MODEL_PATTERN, resolveRoleSetup } from "@/lib/ai/role-setup";
+import { SPICY_IMAGE_MODEL } from "@/lib/ai/providers/detect";
 import { dropRole, isShared, readRoles, ROLES, shareRole, type RoleId, type RolePrefs } from "@/lib/ai/roles";
 import { enforceRateLimit } from "@/lib/ratelimit";
 import { parsePrice } from "@/lib/pricing";
@@ -75,12 +76,15 @@ export async function shareRoleKey(_: KeyFormState, formData: FormData): Promise
   const { supabase, user } = await requireUser();
   const role = roleOf(formData.get("role"));
   const from = roleOf(formData.get("from"));
-  const model = String(formData.get("model") ?? "").trim();
+  const typed = String(formData.get("model") ?? "").trim();
   if (!role || !from) return { error: "Unknown setting" };
-  if (!MODEL_PATTERN.test(model)) return { error: "Enter a valid model name" };
 
   const prefs = await loadPrefs(supabase, user.id);
   const roles = readRoles(prefs);
+  // Left empty: the same model as the key's own job (an image job takes the default image model instead).
+  const source = roles[from];
+  const model = typed || (role === "image" ? SPICY_IMAGE_MODEL : source && !isShared(source) ? source.model : "");
+  if (!MODEL_PATTERN.test(model)) return { error: typed ? "Enter a valid model name" : "Enter a model name" };
   const result = shareRole(roles, role, from, model);
   if (!result.ok) return { error: result.error };
 

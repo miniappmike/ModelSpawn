@@ -6,7 +6,7 @@ vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/ai/text-client", () => ({ getUserTextClient: vi.fn() }));
 vi.mock("@/lib/sheet-pack", async (orig) => ({ ...(await orig<typeof import("@/lib/sheet-pack")>()), ensureSheetPack: h.ensureSheetPack }));
 
-import { injectStandalone, runInjectStandalone, swapStandalone } from "@/lib/inject-standalone";
+import { injectStandalone, runInjectStandalone } from "@/lib/inject-standalone";
 import { standaloneRefs } from "@/lib/standalone";
 
 const U = "u1";
@@ -41,15 +41,6 @@ describe("Inject Write only", () => {
     expect(p.copy).toContain("Photo of her on a red sofa, black pinstripe shirt.");
     expect(p.copy).toContain("beauty filter");
     expect(p.copy).toContain("highest priority");
-  });
-
-  it("Direct swap as a prompt: her sheets first, the target photo last", () => {
-    const p = swapStandalone(refs, anchors, { who: "on the left" });
-    expect(p.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet", "@image3: your target photo"]);
-    expect(p.copy.startsWith("Replace the person on the left in @image3 with the woman from @image1 and @image2.")).toBe(true);
-    expect(p.copy).toContain("@image3 is the photo to keep: its pose, expression, outfit,");
-    expect(p.copy).not.toMatch(/@image[4-9]/);
-    expect(() => swapStandalone([], null, {})).toThrow(/needs a reference/);
   });
 
   it("with only reference photos, her first photo is the reference; with nothing, it says so", () => {

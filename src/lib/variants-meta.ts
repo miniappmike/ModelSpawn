@@ -32,12 +32,6 @@ export const MOMENT_GROUPS = [
   { id: "place", label: "The place", types: ["environment", "ambient"] },
   { id: "food", label: "Food & drink", types: ["food"] },
 ] as const satisfies readonly { id: string; label: string; types: readonly CarouselTypeId[] }[];
-/** Platforms grouped by the tone they set, for the "Posting to" menu. "other" is listed on its own. */
-export const PLATFORM_TONES = [
-  { label: "Social-safe", ids: ["instagram", "tiktok"] },
-  { label: "Bolder", ids: ["x", "reddit"] },
-  { label: "Subscriber teasers", ids: ["fanvue", "onlyfans"] },
-] as const;
 export const carouselTypeLabel = (id: string) => CAROUSEL_TYPES.find((t) => t.id === id)?.label ?? id;
 
 export const MAX_VARIANT_COUNT = 5;
@@ -48,18 +42,23 @@ export const DEFAULT_NEW_SLIDES = 4;
 /** "Write only": variations the creative director writes as finished prompts for another generator. */
 export const MAX_WRITE_ONLY = 8;
 export const DEFAULT_WRITE_ONLY = 4;
-/** Where a carousel or Write only set will be posted, which sets its tone and how spicy it is. */
-export const PLATFORMS = [
-  { id: "instagram", label: "Instagram" },
-  { id: "tiktok", label: "TikTok" },
-  { id: "x", label: "X" },
-  { id: "reddit", label: "Reddit" },
-  { id: "fanvue", label: "Fanvue" },
-  { id: "onlyfans", label: "OnlyFans" },
-  { id: "other", label: "Other" },
+/**
+ * How spicy a set is, from the spice slider (replaced the "Posting to" menu). 1 and 2 are nearly the same; 2 still
+ * aims to be flattering. 3 and 4 also let each Generate card add her X references.
+ */
+export const SPICE_LEVELS = [
+  { level: 1, label: "Normal" },
+  { level: 2, label: "Mild" },
+  { level: 3, label: "Teasing" },
+  { level: 4, label: "Spicy" },
 ] as const;
-export type PlatformId = (typeof PLATFORMS)[number]["id"];
-export const PLATFORM_OTHER_MAX = 80;
+export type SpiceLevel = (typeof SPICE_LEVELS)[number]["level"];
+export const DEFAULT_SPICE: SpiceLevel = 1;
+export const MAX_SPICE: SpiceLevel = 4;
+/** From this level up, Generate cards offer her X references. */
+export const XREF_SPICE: SpiceLevel = 3;
+export const isSpice = (v: unknown): v is SpiceLevel => v === 1 || v === 2 || v === 3 || v === 4;
+export const spiceLabel = (n: SpiceLevel) => SPICE_LEVELS.find((s) => s.level === n)!.label;
 
 /** Write only starts on new shots of her; the other slide types can be turned on. */
 export const WRITE_ONLY_TYPES = ["pose", "model_alt"] as const;

@@ -62,6 +62,7 @@ function GenerateImageInner({
   runDelayMs = 0,
   meta,
   autoAspectRatio,
+  matchTarget = false,
   autoStart = false,
   compareTo,
   checkLikeness = true,
@@ -90,6 +91,11 @@ function GenerateImageInner({
   meta?: InjectMeta;
   /** The shape to start on (the ratio closest to the target photo). */
   autoAspectRatio?: ImageAspectRatio;
+  /**
+   * Always use `autoAspectRatio` (no shape picker). Swap into photo: a shape other than the target's makes the model
+   * fill the extra room with copies of her from the reference sheets.
+   */
+  matchTarget?: boolean;
   /** Start as soon as it appears (a fix the person just asked for). */
   autoStart?: boolean;
   /** For a fix: the image it fixes, so the likeness check says whether the fix got closer to her. */
@@ -106,7 +112,8 @@ function GenerateImageInner({
   const { billing = "credits" } = useApp();
   const [resolution, setResolution] = useState<ImageResolution>(defaultResolution);
   const [chosenAspectRatio, setAspectRatio] = useState<ImageAspectRatio>(autoAspectRatio ?? DEFAULT_ASPECT_RATIO);
-  const aspectRatio = lockedAspectRatio ?? chosenAspectRatio;
+  const targetShape = matchTarget ? autoAspectRatio : undefined;
+  const aspectRatio = lockedAspectRatio ?? targetShape ?? chosenAspectRatio;
   const [outputFormat, setOutputFormat] = useState<ImageOutputFormat>("jpeg");
   // The size, shape and format last chosen anywhere on the site come back on every card, so images are made the same
   // way without choosing again. A sheet (fixed shape) keeps its own. Read after mounting, so the server render matches.
@@ -310,7 +317,8 @@ function GenerateImageInner({
             {IMAGE_RESOLUTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </label>
-        {!lockedAspectRatio && (
+        {!lockedAspectRatio && targetShape && <span className="text-neutral-400">Shape: same as the photo</span>}
+        {!lockedAspectRatio && !targetShape && (
           <div className="flex items-center gap-1.5 text-neutral-400">
             Shape
             <AspectPicker
@@ -379,7 +387,7 @@ function GenerateImageInner({
           {characterId && kind !== "reference_sheet" && <PinToReferences generationId={result.generationId} characterId={characterId} />}
           {/* A "Check likeness" button under every generated image of a character; it runs only when pressed (it spends their key). */}
           {!free && checkLikeness && characterId && kind !== "reference_sheet" && (
-            <LikenessPanel characterId={characterId} image={{ generationId: result.generationId }} original={compareTo} frame={meta?.frame} />
+            <LikenessPanel characterId={characterId} image={{ generationId: result.generationId }} original={compareTo} frame={meta?.frame} sourceUrl={result.url} />
           )}
         </div>
       ); })}

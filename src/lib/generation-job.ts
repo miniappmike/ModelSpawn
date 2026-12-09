@@ -8,6 +8,7 @@ import { currentPack, ensureSheetPack, selectCharacter } from "@/lib/sheet-pack"
 import { getUserTextClient, withDeclineFallback } from "@/lib/ai/text-client";
 import { clampTags, fitCrops, condenseTask, framePrompt, sceneCondenseTask, sheetLines, lockRefs, modelFamily, outfitLock, type RefSet, type SheetPack } from "@/lib/ai/prompts/identity";
 import { fence, OVERLAY_RULE } from "@/lib/ai/prompts/rules";
+import { marksLine } from "@/lib/ai/prompts/lean";
 import { directorEditPrompt } from "@/lib/ai/prompts/director-edit";
 import { phoneWriterRule } from "@/lib/ai/prompts/phone";
 import { loadPhone } from "@/lib/character-phone";
@@ -125,6 +126,9 @@ export function faceRefs(c: JobCharacter, pack: SheetPack | null): { paths: stri
   return { paths: refs, roles: refs.map(() => "a reference photo of her face"), anchors: null };
 }
 
+/** Words that make a likeness fix a body fix. */
+const BODY_FIX = /\b(body|build|figure|frame|bust|chest|waist|hips?|glutes|thighs?|legs|slimmer|curv)/i;
+
 /**
  * A likeness fix or face fix, in plain words (owner's rule). Likeness fix: only the image to fix is sent (@image1) and
  * the prompt is the fixes as short instructions, e.g. "Make her body slimmer." Face fix: the image (@image1) plus one
@@ -140,8 +144,17 @@ export function fixJob(kind: "likeness_fix" | "face_fix", c: JobCharacter, pack:
   }
   const fixes = (meta.fixes ?? []).map((f) => f.replace(/\s+/g, " ").trim().replace(/[.;]+$/, "")).filter(Boolean);
   if (!fixes.length) throw new UserFacingError("There's nothing to fix in that report.");
-  const lines = fixes.map((f) => `${f.charAt(0).toUpperCase()}${f.slice(1)}.`).join(" ");
-  return { prompt: `${lines} Keep everything else in @image1 exactly the same.`, paths: [source], photoEdit: true };
+  // Owner's tested recipe for a body fix: the body change first (relative to now), the same clothes refitted to her new
+  // body, and the keep list last WITHOUT the outfit. "Keep the outfit exactly" holds the old figure in place, since the
+  // clothes trace it.
+  const isBody = (f: string) => BODY_FIX.test(f);
+  const ordered = [...fixes.filter(isBody), ...fixes.filter((f) => !isBody(f))];
+  const body = ordered.some(isBody);
+  const lines = ordered.map((f) => `${f.charAt(0).toUpperCase()}${f.slice(1)}.`).join(" ");
+  const parts = body
+    ? [lines, "Her clothes stay the same garments, refitted to her new body.", marksLine(pack?.anchors), "Keep her pose, expression, the background, the light and the framing the same."]
+    : [lines, marksLine(pack?.anchors), "Keep everything else in @image1 exactly the same."];
+  return { prompt: parts.filter(Boolean).join(" "), paths: [source], photoEdit: true };
 }
 
 /**
@@ -403,7 +416,7 @@ export async function withXRefs(supabase: SupabaseClient, c: JobCharacter, job: 
 
 export function xRefLine(first: number, n: number): string {
   const tags = Array.from({ length: n }, (_, i) => `@image${first + i}`).join(", ");
-  return `${tags} ${n > 1 ? "are extra reference photos" : "is an extra reference photo"} of her: match her face and body likeness to ${n > 1 ? "them" : "it"} as well. Ignore their clothing, background and pose.`;
+  return `${tags} ${n > 1 ? "are extra reference photos" : "is an extra reference photo"} of her: match her face and body likeness to ${n > 1 ? "them" : "it"} as well; her outfit, setting and pose come from the rest of this prompt.`;
 }
 
 /** A finished generated image the person owns, as an input path in the generations bucket. */

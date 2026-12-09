@@ -195,7 +195,7 @@ const reply = (n: number, extra = "") =>
 beforeEach(() => {
   vi.clearAllMocks();
   h.getUserTextClient.mockResolvedValue({ client: { run: vi.fn(), complete: h.complete }, imageMaxEdge: undefined });
-  h.ensureSheetPack.mockResolvedValue({ v: 3, anchors: { hair: "jet black, waist length" } });
+  h.ensureSheetPack.mockResolvedValue({ v: 4, anchors: { hair: "jet black, waist length" } });
 });
 
 describe("runInject", () => {

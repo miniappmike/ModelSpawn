@@ -19,7 +19,7 @@ import { readClipboardImages } from "@/lib/clipboard";
 import { ScoreBar, ScoreRing } from "@/components/score-ring";
 import type { RevisedRun } from "@/lib/revised-run";
 import { checkLikeness } from "@/app/(app)/likeness/actions";
-import type { LikenessReport } from "@/lib/ai/prompts/likeness";
+import { fixInstruction, type LikenessReport } from "@/lib/ai/prompts/likeness";
 import { SEND_TO_LIKENESS_KEY } from "@/lib/likeness-link";
 import { CharacterPicker } from "@/components/character-picker";
 import { tokenGate } from "@/components/out-of-tokens";
@@ -147,7 +147,9 @@ export function LikenessChecker({
     await navigator.clipboard.writeText(text);
     show("Copied");
   };
-  const fixes = latest ? latest.report.traits.filter((t) => t.fix) : [];
+  // Worst first, so the fix's six slots go to what drifted most (the body traits come last in the report's order, and a
+  // fix that took the first six sent only face changes). Each becomes an instruction naming the trait.
+  const fixes = latest ? latest.report.traits.filter((t) => t.fix).sort((a, b) => a.score - b.score) : [];
 
   return (
     <div className="mt-5 flex flex-col gap-4">
@@ -300,7 +302,8 @@ export function LikenessChecker({
                   kind={fix.kind}
                   characterId={latest.characterId}
                   source={latest.image}
-                  fixes={fixes.map((t) => t.fix).slice(0, 6)}
+                  sourceUrl={latest.preview}
+                  fixes={fixes.slice(0, 6).map((t) => fixInstruction(t.name, t.fix, t.generated))}
                 />
               )}
             </CardContent>

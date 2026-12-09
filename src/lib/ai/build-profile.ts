@@ -49,8 +49,10 @@ export async function runProfileBuild(supabase: SupabaseClient, userId: string, 
       .update({ profile, updated_at: new Date().toISOString() })
       .eq("id", characterId);
     if (error) throw new Error("The profile was generated but could not be saved. Try again.");
-    // Her sheets are read into the sheet pack once, after the reply, so the first Generate doesn't wait for it.
-    if (c.face_sheet_path || c.body_sheet_path) after(() => ensureSheetPack(supabase, userId, c).catch(() => null));
+    // Her sheets are read again into the sheet pack, after the reply, so the first Generate doesn't wait for it. Always
+    // re-read (not only when missing): rebuilding the profile is how someone refreshes what the app knows about her, and
+    // the pack's body words go into every swap and identity block.
+    if (c.face_sheet_path || c.body_sheet_path) after(() => ensureSheetPack(supabase, userId, c, { force: true }).catch(() => null));
     return { ok: true, profile };
   } catch (e) {
     await spend.refund().catch(() => {});

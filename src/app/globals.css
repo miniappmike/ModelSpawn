@@ -510,3 +510,20 @@ main input:-webkit-autofill {
 @media (prefers-reduced-motion: reduce) {
   .splash-m { animation: none; }
 }
+
+/* The spice slider's native range is invisible; its thumb matches the drawn pepper (28px) so drags line up. */
+.spice-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.spice-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+}
+.spice-range::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+}

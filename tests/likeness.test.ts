@@ -203,7 +203,23 @@ describe("fix jobs", () => {
   it("likeness fix: only the image, with the fixes in plain words", () => {
     const job = fixJob("likeness_fix", c, pack, "gen:u1/g.png", { fixes: ["make her body slimmer"] }, "bytedance/seedream-5.0-pro/edit", 4);
     expect(job.paths).toEqual(["gen:u1/g.png"]);
-    expect(job.prompt).toBe("Make her body slimmer. Keep everything else in @image1 exactly the same.");
+    expect(job.prompt).toBe(
+      "Make her body slimmer. Her clothes stay the same garments, refitted to her new body. She has no tattoos or piercings: remove them all. Keep her pose, expression, the background, the light and the framing the same.",
+    );
+  });
+
+  it("likeness fix: body fixes go first; a face-only fix keeps everything else exactly; no marks line without a sheet reading", () => {
+    const job = fixJob("likeness_fix", c, pack, "g", { fixes: ["Change her eyes to blue eyes", "Change her build from very curvy to slim athletic"] }, "m", 4);
+    expect(job.prompt.startsWith("Change her build from very curvy to slim athletic. Change her eyes to blue eyes. Her clothes stay")).toBe(true);
+    const face = fixJob("likeness_fix", c, null, "g", { fixes: ["Change her eyes to blue eyes"] }, "m", 4);
+    expect(face.prompt).toBe("Change her eyes to blue eyes. Keep everything else in @image1 exactly the same.");
+  });
+
+  it("the marks line follows her sheet's words", async () => {
+    const { marksLine } = await import("@/lib/ai/prompts/lean");
+    expect(marksLine(null)).toBe("");
+    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist" })).toBe("She has no piercings: remove every one, and any tattoo that isn't hers.");
+    expect(marksLine({ face: "a septum piercing", skin: "a tattoo on her ribs" })).toBe("Remove any tattoo or piercing that isn't hers.");
   });
 
   it("a likeness fix uses her sheets, or 2 photos without one", () => {
@@ -300,18 +316,30 @@ describe("runQuickLikeness and runLikenessReport", () => {
     const { client, downloads } = runClient();
     const r = await runLikenessReport(client, U, { characterId: "c1", image: { path: `${U}/targets/g.jpg` }, promptUsed: "photo of her" });
     expect(r.overall).toBe(72);
-    // Her sheet and the image for the report, then the quick check's scoring pass (her crops and the image again),
-    // which the report reuses so the badge and the report show the same score.
-    expect(downloads).toEqual([
-      `character-media:${U}/body.jpg`,
-      `character-media:${U}/targets/g.jpg`,
-      `character-media:${U}/pack/front.jpg`,
-      `character-media:${U}/pack/side.jpg`,
-      `character-media:${U}/pack/body.jpg`,
-      `character-media:${U}/pack/faces.jpg`,
-      `character-media:${U}/targets/g.jpg`,
-    ]);
+    // An uploaded image has no score badge to agree with, so there is no quick scoring pass: one vision call, her sheet
+    // and the image.
+    expect(downloads).toEqual([`character-media:${U}/body.jpg`, `character-media:${U}/targets/g.jpg`]);
+    expect(h.run).toHaveBeenCalledTimes(1);
     expect(h.run.mock.calls.at(-1)![0].prompt).toContain("(a character reference sheet)");
     expect(h.saveHistory.mock.calls[0][2][0]).toMatchObject({ kind: "likeness", label: "Likeness · Juno · 72/100", imagePath: `${U}/targets/g.jpg` });
+  });
+});
+
+describe("fixInstruction", () => {
+  it("turns a report trait's description into an instruction naming the trait", async () => {
+    const { fixInstruction } = await import("@/lib/ai/prompts/likeness");
+    expect(fixInstruction("Build", "Slim athletic build with a petite-to-average frame.")).toBe("Change her build to slim athletic build with a petite-to-average frame");
+    expect(fixInstruction("Eyes (colour and shape)", "light blue-grey almond-shaped eyes")).toBe("Change her eyes to light blue-grey almond-shaped eyes");
+    // With what the image shows now, the change is relative.
+    expect(fixInstruction("Build", "slim athletic build", "Extremely curvy with a very large bust.")).toBe("Change her build from extremely curvy with a very large bust to slim athletic build");
+  });
+});
+
+describe("cutAt", () => {
+  it("never cuts mid-word", async () => {
+    const { cutAt } = await import("@/lib/ai/prompts/lean");
+    expect(cutAt("thick upper thighs tapering to slim calves and ankles; average height", 60)).toBe("thick upper thighs tapering to slim calves and ankles");
+    expect(cutAt("hips about 1.1x her shoulder width, clearly wider than her shoulders", 50)).toBe("hips about 1.1x her shoulder width");
+    expect(cutAt("short", 60)).toBe("short");
   });
 });

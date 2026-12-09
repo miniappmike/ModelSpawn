@@ -46,12 +46,20 @@ describe("injectJob", () => {
     expect(job.prompt).toMatch(
       /^Replace the person in @image3 \(target photo\) with the exact face and hair of @image1 \(face reference\) and the entire body likeness \(chest, shoulders, waist, hips, glutes and legs\) of @image2 \(body reference\)\./,
     );
-    expect(job.prompt).toContain("Keep everything else in @image3 exactly: outfit, hairstyle, background, light, camera angle, framing, image quality.");
+    // The outfit is refitted, never in the keep list (keeping it exactly held the original person's figure).
+    expect(job.prompt).toContain("Keep everything else in @image3 exactly: background, light, camera angle, framing, image quality.");
+    expect(job.prompt).toContain("She wears the same clothes, refitted to her new body.");
+    expect(job.prompt).toContain("She has no tattoos or piercings: remove them all.");
+    // Her body in words, and the figure redrawn to it (edit models otherwise swap only the face).
+    expect(job.prompt).toContain("HER BODY (from @image2): wide hips.");
+    expect(job.prompt).toContain("Reshape the figure in @image3 to @image2's size and curves wherever they differ");
+    expect(job.prompt).toContain("bigger or smaller than the original person's");
+    expect(job.prompt).not.toContain("never slimmed");
     expect(job.prompt).toContain("Change: New pose: sitting.");
     expect(job.prompt).toContain("small blemishes and fine body hair");
     expect(job.prompt).not.toContain("HER LOOK");
     expect(job.prompt).not.toContain("LONG SCENE PROMPT");
-    expect(job.prompt.length).toBeLessThan(700);
+    expect(job.prompt.length).toBeLessThan(900);
   });
 
   it("a swap prompt edited by hand is sent as typed, with the same images", () => {
@@ -68,9 +76,9 @@ describe("injectJob", () => {
   it("a swap brief adds the camera and the pose in the writer's words, and can't be recreated without the target", () => {
     const meta = { brief: true, camera: "Phone at chest height, straight on, tilted slightly up; main lens; frame cuts at mid-thigh", pose: "Standing, chest to the camera, weight on the leg on the left of the frame." };
     const job = injectJob(c, pack, "ignored", { ...meta, target: TARGET }, SEEDREAM, 4);
-    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, outfit, hairstyle,");
+    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, background,");
     expect(job.prompt).toContain("\n\nCamera: Phone at chest height, straight on, tilted slightly up; main lens; frame cuts at mid-thigh.\n\nPose: Standing, chest to the camera, weight on the leg on the left of the frame.\n\n");
-    expect(job.prompt.length).toBeLessThan(900);
+    expect(job.prompt.length).toBeLessThan(1100);
     expect(() => injectJob(c, pack, "ignored", meta, SEEDREAM, 4)).toThrow(/Swap into photo/);
     const s = injectJob(c, pack, "ignored", { brief: true, scene: "A dim bedroom lit by a lamp at frame-left. She kneels on the bed facing the camera.", target: TARGET }, SEEDREAM, 4);
     expect(s.prompt).toContain("\n\nScene and pose: A dim bedroom lit by a lamp at frame-left. She kneels on the bed facing the camera.\n\n");

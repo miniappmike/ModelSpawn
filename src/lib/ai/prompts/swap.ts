@@ -1,7 +1,7 @@
 /** Direct swap: the fixed prompt that puts her into a photo, with no prompt-writing call before it. */
 import { fence, joinTags, OVERLAY_RULE } from "./rules";
 import { swapCore, type RefSet } from "./identity";
-import { paragraphs, sentences } from "./lean";
+import { cutAt, marksLine, paragraphs, sentences } from "./lean";
 
 /** @image1 is the target photo; her references follow as @image2 onwards. `extra` is added only if it fits in `plen`. */
 export function swapPrompt(R: RefSet, o: { who?: string; extra?: string; frame?: string; clean?: boolean; plen: number }): string {
@@ -15,12 +15,13 @@ export function swapPrompt(R: RefSet, o: { who?: string; extra?: string; frame?:
 }
 
 const one = (s: string | undefined, n: number) =>
-  String(s || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^none\.?$/i, "")
-    .slice(0, n)
-    .replace(/[.;,\s]+$/, "");
+  cutAt(
+    String(s || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^none\.?$/i, ""),
+    n,
+  ).replace(/[.;,\s]+$/, "");
 
 const LEAN_BODY = "entire body likeness (chest, shoulders, waist, hips, glutes and legs)";
 
@@ -36,6 +37,7 @@ export interface LeanSwapOptions {
   change?: string;
   poseChanges?: boolean;
   outfitChanges?: boolean;
+  /** Kept for callers; her hair always comes from her face sheet, so the target's hairstyle is never kept. */
   hairChanges?: boolean;
   clean?: boolean;
 }
@@ -58,7 +60,22 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
       )
     : `the exact face, hair and ${LEAN_BODY} of the woman in ${joinTags(tags)}`;
   const who = one(fence(o.who), 60);
-  const keep = [!o.poseChanges && "pose", !o.outfitChanges && "outfit", !o.hairChanges && "hairstyle", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
+  // Her body is the part edit models drop: they swap the face and keep the target's silhouette. So say her build in
+  // words (from her body sheet's reading) and say plainly that the figure is redrawn to it, bigger or smaller.
+  const bodyTag = tags.find((_, i) => isBody(R.kinds[i])) ?? (R.kinds.length ? "" : joinTags(tags));
+  const a = R.anchors;
+  const build = a ? [one(a.upper, 80), one(a.mid, 80), one(a.legs, 60)].filter(Boolean).join("; ") : "";
+  const prop = a ? one(a.prop, 100) : "";
+  const reshape =
+    bodyTag &&
+    sentences(
+      build && `HER BODY (from ${bodyTag}): ${build}.`,
+      prop && `Proportions: ${prop}.`,
+      `Reshape the figure in ${target} to ${bodyTag}'s size and curves wherever they differ (bust, waist, hips, glutes, thighs).`,
+    );
+  // No outfit in the keep list: "keep the outfit exactly" held the original person's figure (the clothes trace it), as
+  // the owner's tests showed. The same clothes are refitted instead.
+  const keep = [!o.poseChanges && "pose", "background", "light", "camera angle", "framing", "image quality"].filter(Boolean).join(", ");
   const scene = one(o.scene, 900);
   const camera = one(o.camera, 320);
   const pose = one(o.pose, 520);
@@ -66,9 +83,11 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
   return paragraphs(
     sentences(
       `Replace the person${who ? ` (${who})` : ""} in ${target} (target photo) with ${take}.`,
-      "Her body keeps its real size and shape, never slimmed or averaged, with none of the original person's tattoos or piercings.",
+      "Her body keeps her own real size and shape, bigger or smaller than the original person's.",
+      marksLine(R.anchors) || "Remove the original person's tattoos and piercings.",
     ),
-    `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}.`,
+    sentences(reshape, !o.outfitChanges && "She wears the same clothes, refitted to her new body."),
+    `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}. She appears once.`,
     scene && `${o.poseChanges ? "Scene, with her new pose" : "Scene and pose"}: ${scene}.`,
     camera && `Camera: ${camera}.`,
     pose && `${o.poseChanges ? "New pose" : "Pose"}: ${pose}.`,

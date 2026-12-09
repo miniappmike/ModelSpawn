@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { staggerDelay } from "@/lib/stagger";
-import { MenuSelect } from "@/components/menu-select";
+import { SpiceSlider } from "@/components/spice-slider";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,12 +32,13 @@ import {
   MAX_VARIANT_COUNT,
   MAX_WRITE_ONLY,
   MOMENT_GROUPS,
-  PLATFORM_OTHER_MAX,
-  PLATFORM_TONES,
-  PLATFORMS,
+  DEFAULT_SPICE,
   VARIANT_DIMS,
+  XREF_SPICE,
+  isSpice,
+  spiceLabel,
   type CarouselTypeId,
-  type PlatformId,
+  type SpiceLevel,
   type SlidePerson,
   type VariantDimId,
 } from "@/lib/variants-meta";
@@ -92,11 +92,12 @@ interface Result {
   runId: string;
   /** Made elsewhere: copy-and-paste prompts with no Generate buttons. */
   elsewhere: boolean;
+  /** The spice level the set was written at; 3 and up offers X references on each Generate card. */
+  spice: SpiceLevel;
 }
 
 const chip = chipItem;
 const selectClass = "h-10 rounded-lg border border-neutral-700/80 bg-neutral-950/60 px-3 text-sm";
-const platformLabel = (id: PlatformId) => PLATFORMS.find((p) => p.id === id)!.label;
 
 export function VariantsTool({ characters }: { characters: { id: string; name: string; ready: boolean; hasSheet?: boolean; photo?: string | null }[] }) {
   const router = useRouter();
@@ -134,9 +135,8 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
   const wholeNumber = (max: number) => ({ decode: (v: unknown) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max ? (v as number) : null) });
   const text = { decode: (v: unknown) => (typeof v === "string" ? v : null) };
   const [slides, setSlides] = useDraftState<number>("variants.slides", DEFAULT_NEW_SLIDES, wholeNumber(MAX_NEW_SLIDES));
-  // Where the set is going (Carousel and Write only): sets the tone and how spicy it is. None picked means no steer.
-  const [platform, setPlatform] = useDraftState<PlatformId | null>("variants.platform", null, { decode: (v) => (PLATFORMS.some((p) => p.id === v) ? (v as PlatformId) : null) });
-  const [platformOther, setPlatformOther] = useDraftState("variants.platformOther", "", text);
+  // How spicy the set is, 1 Normal to 4 Spicy: sets the tone of poses and expressions.
+  const [spice, setSpice] = useDraftState<SpiceLevel>("variants.spice", DEFAULT_SPICE, { decode: (v) => (isSpice(v) ? v : null) });
   const [count, setCount] = useDraftState<number>("variants.count", DEFAULT_VARIANT_COUNT, wholeNumber(MAX_VARIANT_COUNT));
   const [note, setNote] = useDraftState("variants.note", "", text);
   const [busy, setBusy] = useState(false);
@@ -263,9 +263,9 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
       setExtras(uploaded);
       const extraPaths = uploaded.filter((x): x is Picked & { path: string } => !!x?.path).map((x) => x.path);
       const common = { characterId: characterId || null, note, extraPaths };
-      const where = { platform, platformOther: platform === "other" ? platformOther.trim() : "" };
+      const where = { spice };
       const extraPreviews = uploaded.filter((x): x is Picked & { path: string } => !!x?.path).map((x) => x.preview);
-      const base = { path, preview: image.preview, extraPaths, extraPreviews, characterId: characterId || null, mode, runId: crypto.randomUUID(), elsewhere };
+      const base = { path, preview: image.preview, extraPaths, extraPreviews, characterId: characterId || null, mode, runId: crypto.randomUUID(), elsewhere, spice };
       const who = (p: SlidePerson, type: string) => (p === "none" ? " · no person" : p === "partial" ? " · partly her" : type === "pose" ? "" : " · with her");
       if (mode === "edits") {
         const res = await writeVariantEdits({ imagePath: path, dims: [...dims], count, ...where, ...common });
@@ -340,29 +340,13 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
           </div>
   );
 
-  // Where the set is going: one menu, grouped by the tone each platform sets, so it needs no explaining.
-  const platformField = (
+  // How spicy the set is: a slider with a pepper handle. 3 and 4 also offer her X references on each Generate card.
+  const spiceField = (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="platform">Posting to</Label>
-      <MenuSelect
-        id="platform"
-        value={platform ?? ""}
-        onChange={(v) => setPlatform((v || null) as PlatformId | null)}
-        groups={[
-          { options: [{ value: "", label: "Anywhere" }] },
-          ...PLATFORM_TONES.map((tone) => ({ label: tone.label, options: tone.ids.map((id) => ({ value: id as string, label: platformLabel(id) })) })),
-          { options: [{ value: "other", label: "Somewhere else…" }] },
-        ]}
-      />
-      {platform === "other" && (
-        <Input
-          value={platformOther}
-          onChange={(e) => setPlatformOther(e.target.value)}
-          maxLength={PLATFORM_OTHER_MAX}
-          placeholder="e.g. Threads, Patreon"
-          aria-label="Where it will be posted"
-        />
-      )}
+      <Label htmlFor="spice">
+        Spice <span className="font-normal text-neutral-500">· {spice} {spiceLabel(spice)}</span>
+      </Label>
+      <SpiceSlider id="spice" value={spice} onChange={setSpice} />
     </div>
   );
 
@@ -481,7 +465,7 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
               characters={characters.map((c) => ({ id: c.id, name: c.name, photo: c.photo, note: c.ready ? undefined : "No images yet" }))}
             />
           </div>
-          {!phone && platformField}
+          {!phone && spiceField}
           {!phone && countField}
           {noRefs ? (
             <p className="text-sm text-amber-400 sm:col-span-full">
@@ -494,7 +478,7 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
 
         <MobileSheet open={sheet} onClose={() => setSheet(false)} title="Options" className="flex flex-col gap-4 max-sm:p-4">
           {phone && countField}
-          {phone && platformField}
+          {phone && spiceField}
         {mode === "edits" ? (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-medium">What may change</legend>
@@ -625,7 +609,7 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
                   <p className="whitespace-pre-wrap break-words">{item.copy}</p>
                 )}
                 {result.elsewhere ? null : result.mode === "edits" ? (
-                  <GenerateImage prompt={item.copy} characterId={result.characterId} extraPaths={[result.path, ...result.extraPaths]} kind="variant" runSignal={runAll} runDelayMs={staggerDelay(i)} historyId={item.historyId} />
+                  <GenerateImage prompt={item.copy} characterId={result.characterId} extraPaths={[result.path, ...result.extraPaths]} kind="variant" runSignal={runAll} runDelayMs={staggerDelay(i)} historyId={item.historyId} xrefs={result.spice >= XREF_SPICE} />
                 ) : (
                   <GenerateImage
                     prompt={item.slidePrompt as string}
@@ -637,6 +621,7 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
                     runDelayMs={staggerDelay(i)}
                     checkLikeness={item.person === "full"}
                     historyId={item.historyId}
+                    xrefs={result.spice >= XREF_SPICE && item.person !== "none"}
                   />
                 )}
               </CardContent>
