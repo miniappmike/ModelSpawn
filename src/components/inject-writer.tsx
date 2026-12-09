@@ -1,6 +1,7 @@
 "use client";
 
 import { usageChanged, viewImage } from "@/lib/panel-events";
+import { XREF_CREDITS } from "@/lib/plans";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -39,6 +40,7 @@ import { tokenGate } from "@/components/out-of-tokens";
 import { getDraftFiles, putDraftFiles, readDraft, useDraftState, writeDraft } from "@/lib/drafts";
 
 const RECREATE_HINT = "is recommended, the better option: a new image of her is made from her sheets in the photo's scene, pose and style, so her likeness comes out best.";
+const SWAP_HINT = "works best when the woman in the target photo has a body like hers. If the bodies are very different, it can keep some of the target's body shape.";
 
 const MAX_TARGETS = 10;
 const OPTIONS_KEY = "ms.injectOptions";
@@ -498,31 +500,31 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
   };
   const chooseEdit = (on: boolean) => {
     if (on === editTarget) return;
-    if (on && !window.confirm("Edit the photo sends the target photo itself to the image model and changes it. Only use photos you took or have the rights to, never a real person without their consent. Continue?")) return;
+    if (on && !window.confirm("Edit the photo sends the target photo itself to the image model and changes it. Only use photos you took or have the rights to, never a real person without their consent. It works best when the target's body is like hers. Continue?")) return;
     setEditTarget(on);
     writeEditTarget(on);
     // A short swap brief can't be recreated from (it describes no scene), so say what to do.
     if (targetsRef.current.some((t) => t.versions?.some(Boolean))) show(on ? "Press Write prompts again to get the short swap prompt with the camera and pose." : "Press Write prompts again: Recreate needs the full scene written.");
   };
-  // An option's `hint` is always shown under the choice, pointing at that option.
+  // The picked option's `hint`, if it has one, shows as a note under the choice.
   const choice = (label: string, value: boolean, options: [boolean, string, string?][], onPick: (v: boolean) => void, tip?: ReactNode) => {
-    const hinted = options.find((o) => o[2]);
-    const hintId = `${label.replace(/\W+/g, "-")}-hint`;
+    const idFor = (v: boolean) => `${label.replace(/\W+/g, "-")}-hint-${v}`;
+    const notes = options.filter(([v, , hint]) => hint && v === value);
     return (
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-xs font-medium text-neutral-400">{label}{tip}</span>
         <div role="radiogroup" aria-label={label} className={segTrack}>
           {options.map(([v, text, hint]) => (
-            <button key={String(v)} type="button" role="radio" aria-checked={value === v} aria-describedby={hint ? hintId : undefined} onClick={() => onPick(v)} className={segItem(value === v)}>
+            <button key={String(v)} type="button" role="radio" aria-checked={value === v} aria-describedby={hint && notes.some((n) => n[0] === v) ? idFor(v) : undefined} onClick={() => onPick(v)} className={segItem(value === v)}>
               {text}
             </button>
           ))}
         </div>
-        {hinted && (
-          <p id={hintId} className="max-w-xs rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-2 text-xs leading-snug text-neutral-300">
-            <span className="font-semibold text-brand-400">{hinted[1]}</span> {hinted[2]}
+        {notes.map(([v, text, hint]) => (
+          <p key={String(v)} id={idFor(v)} className="max-w-xs rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-2 text-xs leading-snug text-neutral-300">
+            <span className="font-semibold text-brand-400">{text}</span> {hint}
           </p>
-        )}
+        ))}
       </div>
     );
   };
@@ -534,7 +536,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       ) : choice(
         "Target photo",
         editTarget,
-        [[false, "Recreate it", RECREATE_HINT], [true, "Swap into photo"]],
+        [[false, "Recreate it", RECREATE_HINT], [true, "Swap into photo", SWAP_HINT]],
         chooseEdit,
         <InfoTip label="Recreate or edit">
           Recreate it (the default, and the better option): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. Only for photos you have the rights to. You can switch after writing.
@@ -809,7 +811,8 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
           </label>
           <label className="flex cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 transition-colors hover:border-neutral-500 has-[:checked]:border-brand-500/70 has-[:checked]:bg-brand-500/15">
             <input type="checkbox" checked={xref} onChange={(e) => setXref(e.target.checked)} /> X references
-            <InfoTip label="About X references">Also sends her X Reference photos (from her page) to the image model when you generate, after her other references.</InfoTip>
+            {billing === "credits" && <span className="text-xs text-neutral-500">+{XREF_CREDITS} tokens a photo</span>}
+            <InfoTip label="About X references">Also sends her X Reference photos (from her page) to the image model when you generate, after her other references. Each photo adds {XREF_CREDITS} tokens to every image (when it is paid with tokens).</InfoTip>
           </label>
         </div>
 

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useApp, useGeneration } from "@/components/app-context";
-import { IMAGE_CREDITS } from "@/lib/plans";
+import { IMAGE_CREDITS, XREF_CREDITS } from "@/lib/plans";
 import { TokenCost } from "@/components/token-icon";
 import { InfoTip } from "@/components/info-tip";
 import { Spinner } from "@/components/ui/spinner";
@@ -344,6 +344,7 @@ function GenerateImageInner({
         {showXref && (
           <label className="flex items-center gap-1.5 text-neutral-400">
             <input type="checkbox" checked={xref} onChange={(e) => setXref(e.target.checked)} /> X references
+            {billing === "credits" && <span className="text-xs text-neutral-500">(+{XREF_CREDITS} tokens a photo)</span>}
           </label>
         )}
       </div>

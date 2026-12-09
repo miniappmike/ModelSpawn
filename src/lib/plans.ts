@@ -14,6 +14,10 @@ export const FREE_CREDITS = 20;
 export const IMAGE_CREDITS: Record<ImageResolution, number> = { "1k": 2, "1.5k": 3, "2k": 4 };
 /** Building a profile on the platform's key. */
 export const PROFILE_BUILD_CREDITS = 2;
+/** Added to an image for each X Reference photo sent with it: SpicyAPI charges about $0.10 a reference image. */
+export const XREF_CREDITS = 3;
+/** Tokens for one image: its size, plus each X Reference photo sent with it. */
+export const imageTokens = (resolution: ImageResolution, xrefs = 0) => IMAGE_CREDITS[resolution] + XREF_CREDITS * xrefs;
 /** One prompt run on the platform's key: each target photo in Inject, or one press of Write variations/variant edits/Plan carousel. */
 export const PROMPT_CREDITS = 1;
 

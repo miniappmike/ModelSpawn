@@ -237,3 +237,18 @@ describe("fitPrompt", () => {
     expect(h.getUserTextClient).not.toHaveBeenCalled();
   });
 });
+
+describe("withXRefs", () => {
+  const db = (paths: string[]) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { x_reference_paths: paths } }) }) }) }) });
+  it("counts the X Reference photos it adds, so each can be charged", async () => {
+    const { withXRefs } = await import("@/lib/generation-job");
+    const job = await withXRefs(db([`${U}/x1.jpg`, `${U}/x2.jpg`]) as never, c, { prompt: "p", paths: ["a", "b"], photoEdit: false }, { xref: true } as never, 10);
+    expect(job.paths).toEqual(["a", "b", `${U}/x1.jpg`, `${U}/x2.jpg`]);
+    expect(job.xrefs).toBe(2);
+  });
+  it("counts only the ones that fit", async () => {
+    const { withXRefs } = await import("@/lib/generation-job");
+    const job = await withXRefs(db([`${U}/x1.jpg`, `${U}/x2.jpg`, `${U}/x3.jpg`]) as never, c, { prompt: "p", paths: ["a", "b"], photoEdit: false }, { xref: true } as never, 3);
+    expect(job.xrefs).toBe(1);
+  });
+});

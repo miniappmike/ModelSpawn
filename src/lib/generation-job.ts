@@ -49,6 +49,8 @@ export interface BuiltJob {
   /** Storage paths, in @image order. */
   paths: string[];
   photoEdit: boolean;
+  /** How many of `paths` are her X Reference photos (each adds XREF_CREDITS on the platform key). */
+  xrefs?: number;
 }
 
 export const FACE_SHEET_ROLE = "her face reference sheet, a grid of her face from many angles";
@@ -411,7 +413,7 @@ export async function withXRefs(supabase: SupabaseClient, c: JobCharacter, job: 
   const { data } = await supabase.from("characters").select("x_reference_paths").eq("id", c.id).maybeSingle();
   const x = ((data as { x_reference_paths?: string[] | null } | null)?.x_reference_paths ?? []).slice(0, Math.max(0, max - job.paths.length));
   if (!x.length) throw new UserFacingError("She has no X Reference photos (or there's no room for them). Add some on her page or untick Send X references.");
-  return { ...job, paths: [...job.paths, ...x], prompt: `${job.prompt}\n\n${xRefLine(job.paths.length + 1, x.length)}` };
+  return { ...job, paths: [...job.paths, ...x], xrefs: x.length, prompt: `${job.prompt}\n\n${xRefLine(job.paths.length + 1, x.length)}` };
 }
 
 export function xRefLine(first: number, n: number): string {
