@@ -94,7 +94,7 @@ describe("injectJob", () => {
     const job = injectJob(c, pack, "Photo of her on a balcony.", { frame: "", outfit: "a red dress" }, SEEDREAM, 10);
     expect(job.photoEdit).toBe(false);
     expect(job.paths).toEqual([`${U}/face.jpg`, `${U}/body.jpg`]);
-    expect(job.prompt).toMatch(/^@image1 is her face reference sheet, a grid of her face from many angles: take her exact face, hair and piercings\. @image2 is her full-body reference sheet/);
+    expect(job.prompt).toMatch(/^@image1 is her face reference sheet, a grid of her face from many angles: take her exact face and hair\. @image2 is her full-body reference sheet/);
     expect(job.prompt).toContain("\n\nHER LOOK (fixed, the same in every image): Hair: jet black. Build: wide hips.\n\n");
     expect(job.prompt).toContain("She wears only a red dress. Take only the person from @image1 and @image2, never their grid, plain background, studio light or plain outfit (white shorts).");
     expect(job.prompt).toContain("Her identity from the references is the highest priority");

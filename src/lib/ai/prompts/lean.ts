@@ -19,25 +19,83 @@ const BODY_KINDS = new Set(["body", "side"]);
 /** True when a reference is one of her sheets (or a crop of one), not a loose photo. */
 export const isSheetKind = (k: string | undefined) => !!k && (FACE_KINDS.has(k) || BODY_KINDS.has(k));
 
-/** "@image2 is her face sheet: take her exact face, hair and piercings. @image3 is ...": one role per reference. */
-export function refRoles(R: { roles: string[]; kinds: string[] }, tags: string[]): string {
+/**
+ * Whether her sheet reading mentions tattoos or piercings. null without a reading (nothing is known). The words come
+ * from her own sheets, so with none there she has none.
+ */
+const PIERCED = /piercing|pierced|septum|nose (?:ring|stud|hoop)|nostril (?:ring|stud|hoop)|(?:ring|stud|hoop) in (?:the |her )?(?:left |right )?(?:nostril|nose|lip|eyebrow|brow|navel|belly button)|navel (?:ring|bar)|belly (?:button )?ring|lip ring|eyebrow ring|labret|earrings?|ear studs?|helix/i;
+export function marksOf(a: Anchors | null | undefined): { tattoo: boolean; pierced: boolean } | null {
+  if (!a) return null;
+  const text = [a.face, a.skin, a.upper, a.mid, a.legs].filter(Boolean).join(" ");
+  return { tattoo: /tattoo/i.test(text), pierced: PIERCED.test(text) };
+}
+
+/**
+ * "@image2 is her face sheet: take her exact face and hair. @image3 is ...": one role per reference. Tattoos and
+ * piercings are named only when her sheet reading says she has them: naming them anyway made the image model add some.
+ */
+export function refRoles(R: { roles: string[]; kinds: string[]; anchors?: Anchors | null }, tags: string[]): string {
   const hasFace = R.kinds.some((k) => FACE_KINDS.has(k));
   const hasBody = R.kinds.some((k) => BODY_KINDS.has(k));
+  const m = marksOf(R.anchors);
+  const list = (parts: (string | false)[]) => {
+    const p = parts.filter(Boolean) as string[];
+    return p.length > 1 ? `${p.slice(0, -1).join(", ")} and ${p[p.length - 1]}` : p[0];
+  };
   return tags
     .map((t, i) => {
       const k = R.kinds[i];
       const take = FACE_KINDS.has(k)
-        ? hasBody
-          ? "take her exact face, hair and piercings"
-          : "take her exact face, hair, skin tone and piercings"
-        : BODY_KINDS.has(k)
-          ? hasFace
-            ? `take her exact ${BODY_PARTS} and tattoos`
-            : `take her exact face, hair, ${BODY_PARTS}, tattoos and piercings`
-          : `take her exact face, hair, ${BODY_PARTS}, tattoos and piercings`;
-      return `${t} is ${R.roles[i] || "a reference photo of her"}: ${take}.`;
+        ? list(["face", "hair", !hasBody && "skin tone", !!m?.pierced && "piercings"])
+        : BODY_KINDS.has(k) && hasFace
+          ? list([BODY_PARTS, !!m?.tattoo && "tattoos"])
+          : list(["face", "hair", BODY_PARTS, !!m?.tattoo && "tattoos", !!m?.pierced && "piercings"]);
+      return `${t} is ${R.roles[i] || "a reference photo of her"}: take her exact ${take}.`;
     })
     .join(" ");
+}
+
+/**
+ * For a new image of her: when her sheets show no piercings or no tattoos, say so plainly (positive wording, the
+ * owner's rule for prompts). Empty without a sheet reading.
+ */
+export function bareLine(a: Anchors | null | undefined): string {
+  const m = marksOf(a);
+  if (!m || (m.tattoo && m.pierced)) return "";
+  if (!m.tattoo && !m.pierced) return "Her skin is clear and free of tattoos, and her ears, nose, lips, brows and navel are unpierced.";
+  return m.pierced ? "Her skin is clear and free of tattoos." : "Her ears, nose, lips, brows and navel are unpierced.";
+}
+
+const MARK_WORDS = /\b(?:tattoo|tattooed|tattoos|piercings?|pierced|septum|nose (?:ring|stud)|navel (?:ring|bar)|belly (?:ring|button ring)|lip ring|eyebrow ring|labret|ear cuffs?|earrings? up the ear|helix)\b/i;
+
+/**
+ * Takes tattoo and piercing words out of a written scene when her sheets show she has none, a clause at a time (the
+ * scene comes from the target photo, so they would be the target's, or the writer's guess). Kept when she has them.
+ */
+export function marksScrub(t: string, a: Anchors | null | undefined): string {
+  const m = marksOf(a);
+  if (!m || (m.tattoo && m.pierced)) return t;
+  const hits = (c: string) => {
+    if (!MARK_WORDS.test(c)) return false;
+    const tattooWord = /tattoo/i.test(c);
+    const pierceWord = /pierc|ring|stud|septum|labret|helix|cuff/i.test(c);
+    return (tattooWord && !m.tattoo) || (pierceWord && !m.pierced);
+  };
+  return t
+    .split("\n")
+    .map((line) =>
+      line
+        .split(/(?<=[.!?])\s+/)
+        .map((sentence) => {
+          if (!hits(sentence)) return sentence;
+          const end = /[.!?]$/.test(sentence) ? sentence.slice(-1) : "";
+          const kept = sentence.replace(/[.!?]$/, "").split(/,\s+|;\s+/).filter((c) => !hits(c));
+          return kept.length ? kept.join(", ") + end : "";
+        })
+        .filter(Boolean)
+        .join(" "),
+    )
+    .join("\n");
 }
 
 /**
@@ -95,10 +153,9 @@ export const priority = (rest = "the scene") =>
  * couldn't tell which are hers).
  */
 export function marksLine(a: Anchors | null | undefined): string {
-  if (!a) return "";
-  const text = [a.face, a.skin, a.upper, a.mid, a.legs].filter(Boolean).join(" ");
-  const tattoo = /tattoo/i.test(text);
-  const pierced = /piercing|pierced|septum|nose ring|nose stud|navel ring|belly ring|lip ring/i.test(text);
+  const m = marksOf(a);
+  if (!m) return "";
+  const { tattoo, pierced } = m;
   if (!tattoo && !pierced) return "She has no tattoos or piercings: remove them all.";
   if (!tattoo) return "She has no tattoos: remove every one from her skin, and any piercing that isn't hers.";
   if (!pierced) return "She has no piercings: remove every one, and any tattoo that isn't hers.";

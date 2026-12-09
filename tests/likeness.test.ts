@@ -123,7 +123,7 @@ describe("likeness fix (A18)", () => {
 
   it("names each image's role, then her fixed block, then what to rebuild, keeping everything else", () => {
     const p = likenessFixPrompt(pack, ["dark brown eyes", "no navel piercing"], "face, hair, waist, hips", "pro");
-    expect(p.startsWith("@image1 is the PHOTO TO EDIT: its pose, expression, outfit, props, background, light and framing stay exactly as they are. @image2 is her face: take her exact face, hair and piercings. @image3 is her body from the side: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders) and tattoos.")).toBe(true);
+    expect(p.startsWith("@image1 is the PHOTO TO EDIT: its pose, expression, outfit, props, background, light and framing stay exactly as they are. @image2 is her face: take her exact face and hair. @image3 is her body from the side: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
     expect(p).toContain("These are REFERENCE PHOTOS of the same woman, used only for who she is.");
     expect(p).toContain("\n\nHER LOOK (fixed, the same in every image): Face: oval face, dark brown almond eyes. Hair: jet black, waist length. Skin: light olive. Build: narrow waist, wide hips.\n\n");
     expect(p).toContain("Rebuild only who she is: the woman in @image1 becomes the woman from @image2, @image3 and @image4");
@@ -141,7 +141,7 @@ describe("likeness fix (A18)", () => {
   it("is the same for every image model; without a pack there are no anchors", () => {
     expect(likenessFixPrompt(pack, [], "", "nb")).toBe(likenessFixPrompt(pack, [], "", "pro"));
     const sheet = likenessFixPrompt({ roles: ["her character reference sheet"], kinds: [], anchors: null, usePack: false }, [], "", "pro");
-    expect(sheet).toContain("@image2 is her character reference sheet: take her exact face, hair, body proportions");
+    expect(sheet).toContain("@image2 is her character reference sheet: take her exact face, hair and body proportions");
     expect(sheet).toContain("This is a REFERENCE PHOTO of her, used only for who she is.");
     expect(sheet).not.toContain("Fix in particular");
     expect(sheet).not.toContain("HER LOOK");

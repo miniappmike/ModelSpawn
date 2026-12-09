@@ -7,7 +7,7 @@
  */
 import { ANATOMY_WRITER, fence, joinTags } from "./rules";
 import type { RefSet } from "./identity";
-import { identityBlock, isSheetKind, paragraphs, personOnly, priority, REAL_NEW, refRoles, sentences, tattooLine } from "./lean";
+import { bareLine, identityBlock, isSheetKind, paragraphs, personOnly, priority, REAL_NEW, refRoles, sentences, tattooLine } from "./lean";
 import { MAX_UGC_SHOTS, type UgcProduct, type UgcShot } from "@/lib/ugc-meta";
 
 const one = (v: unknown, max: number) =>
@@ -89,7 +89,7 @@ export function ugcPrompt(R: RefSet, products: number, p: UgcProduct, shot: UgcS
       `${joinTags(prodTags)} ${prodTags.length > 1 ? "show the product (the same product in each)" : "is the product"}${product ? `: ${product}` : ""}. Keep its shape, colours, materials, logo and printed text exactly${label ? `, reading "${label}"` : ""}, at its real size.`,
     ),
     block,
-    sentences(priority(), tattooLine(block)),
+    sentences(priority(), tattooLine(block), bareLine(R.anchors)),
     sentences(`She ${phrase(shot.action, 220).replace(/^she\s+/i, "")}, the product clearly visible and in focus.`, scene),
     sentences(outfit ? `She wears ${p.worn ? "the product with " : ""}${outfit}.` : "Her clothes suit the scene.", personOnly(refTags, sheet, R.anchors?.sheetOutfit)),
     REAL_NEW,

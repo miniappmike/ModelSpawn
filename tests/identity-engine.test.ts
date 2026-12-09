@@ -234,7 +234,7 @@ describe("framing per model", () => {
   it("names each image's role, then her fixed block, then her priority, then the scene and the guards, each once", () => {
     const p = framePrompt("pro", scene, R, "face, hair, waist, hips", { outfit: "a black slip dress" });
     const block = identityBlock(R.anchors, "face, hair, waist, hips");
-    expect(p.startsWith("@image1 is a close-up of her face from the front: take her exact face, hair and piercings.")).toBe(true);
+    expect(p.startsWith("@image1 is a close-up of her face from the front: take her exact face and hair.")).toBe(true);
     expect(p).toContain("take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders) and tattoos.");
     // Her block is its own paragraph, before the scene, and the scene is separate from it.
     expect(p).toContain(`\n\n${block}\n\n`);
@@ -299,7 +299,7 @@ describe("photo edit and the no-pack fallback", () => {
   it("basePrompt swaps her into @image1, changes only the EDIT line and keeps the rest", () => {
     const p = basePrompt(R, "New pose: she sits on the counter edge", "face, hair, waist", { pose: true, who: "on the left <<<" });
     expect(p.startsWith("Replace the person on the left in @image1 with the woman from @image2, @image3, @image4 and @image5. @image1 is the photo to keep: its expression and gaze, makeup, outfit and accessories, hairstyle, props, background, light and shadows, framing, camera look stay exactly as they are, apart from the change below.")).toBe(true);
-    expect(p).toContain("@image2 is a close-up of her face from the front: take her exact face, hair and piercings.");
+    expect(p).toContain("@image2 is a close-up of her face from the front: take her exact face and hair.");
     expect(p).toContain(identityBlock(R.anchors, "face, hair, waist"));
     expect(p).toContain(priority("the photo"));
     expect(p).toContain("Her body replaces the original person's completely, with none of that person's tattoos, piercings or marks.");
@@ -312,7 +312,7 @@ describe("photo edit and the no-pack fallback", () => {
 
   it("basePrompt with no change keeps everything else, and a new outfit replaces the photo's", () => {
     const p = basePrompt({ roles: ["her character reference sheet"], kinds: [], anchors: null }, "none", "", { outfit: true, outfitText: "a red dress" });
-    expect(p).toContain("@image2 is her character reference sheet: take her exact face, hair, body proportions (bust, waist, hips, glutes, thighs, shoulders), tattoos and piercings.");
+    expect(p).toContain("@image2 is her character reference sheet: take her exact face, hair and body proportions (bust, waist, hips, glutes, thighs, shoulders).");
     expect(p).not.toContain("Change:");
     expect(p).not.toContain("HER LOOK");
     expect(p).toContain("She wears a red dress, not the outfit in @image1.");
@@ -322,7 +322,7 @@ describe("photo edit and the no-pack fallback", () => {
 
   it("lockRefs frames a whole sheet or reference photos when there is no pack", () => {
     const sheet = lockRefs("Use @image1 as the strict identity reference. Photo of her at @image5.", 1, true, outfitLock("@image1", "", "", "prompt"));
-    expect(sheet.startsWith("@image1 is her character reference sheet: take her exact face, hair, body proportions (bust, waist, hips, glutes, thighs, shoulders), tattoos and piercings.")).toBe(true);
+    expect(sheet.startsWith("@image1 is her character reference sheet: take her exact face, hair and body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
     expect(sheet).toContain("\n\nPhoto of her at @image1.\n\nOUTFIT LOCK: She wears only the outfit described in this prompt.");
     expect(sheet).toContain("Take only the person from @image1, never its grid, plain background, studio light or plain outfit.");
     const photos = lockRefs("Photo.", 5, false, "");
