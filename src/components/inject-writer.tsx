@@ -38,6 +38,8 @@ import { readClipboardImages } from "@/lib/clipboard";
 import { tokenGate } from "@/components/out-of-tokens";
 import { getDraftFiles, putDraftFiles, readDraft, useDraftState, writeDraft } from "@/lib/drafts";
 
+const RECREATE_HINT = "Recommended: the better option. A new image of her is made from her sheets in the photo's scene, pose and style, so her likeness comes out best.";
+
 const MAX_TARGETS = 10;
 const OPTIONS_KEY = "ms.injectOptions";
 /** Write only: prompts to paste into another generator instead of Generate buttons. Remembered per browser. */
@@ -502,15 +504,29 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     // A short swap brief can't be recreated from (it describes no scene), so say what to do.
     if (targetsRef.current.some((t) => t.versions?.some(Boolean))) show(on ? "Press Write prompts again to get the short swap prompt with the camera and pose." : "Press Write prompts again: Recreate needs the full scene written.");
   };
-  const choice = (label: string, value: boolean, options: [boolean, string][], onPick: (v: boolean) => void, tip?: ReactNode) => (
+  // An option's `hint` shows as a tooltip above it on hover or focus (a tap on a phone).
+  const choice = (label: string, value: boolean, options: [boolean, string, string?][], onPick: (v: boolean) => void, tip?: ReactNode) => (
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center gap-1.5 text-xs font-medium text-neutral-400">{label}{tip}</span>
       <div role="radiogroup" aria-label={label} className={segTrack}>
-        {options.map(([v, text]) => (
-          <button key={String(v)} type="button" role="radio" aria-checked={value === v} onClick={() => onPick(v)} className={segItem(value === v)}>
-            {text}
-          </button>
-        ))}
+        {options.map(([v, text, hint]) => {
+          const button = (
+            <button key={String(v)} type="button" role="radio" aria-checked={value === v} aria-description={hint} onClick={() => onPick(v)} className={segItem(value === v)}>
+              {text}
+            </button>
+          );
+          return hint ? (
+            <span key={String(v)} className="group relative inline-flex">
+              {button}
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-60 max-w-[80vw] -translate-x-1/2 rounded-md border border-neutral-700 bg-neutral-900 p-2 text-xs font-normal leading-snug text-neutral-200 shadow-lg group-focus-within:block group-hover:block"
+              >
+                {hint}
+              </span>
+            </span>
+          ) : button;
+        })}
       </div>
     </div>
   );
@@ -522,10 +538,10 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       ) : choice(
         "Target photo",
         editTarget,
-        [[false, "Recreate it"], [true, "Swap into photo"]],
+        [[false, "Recreate it", RECREATE_HINT], [true, "Swap into photo"]],
         chooseEdit,
         <InfoTip label="Recreate or edit">
-          Recreate it (the default): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. Only for photos you have the rights to. You can switch after writing.
+          Recreate it (the default, and the better option): the photo only guides the prompt, and a new image of her is made from her sheets in a similar scene, pose and style. Swap into photo: the photo itself is sent after her sheets (face sheet, body sheet, then the photo) with a short prompt: replace the person, keep everything else, plus the camera angle, lens and pose read from the photo, and the Pose and Outfit options. Only for photos you have the rights to. You can switch after writing.
         </InfoTip>,
       )}
     </div>
