@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { ChevronIcon } from "@/components/icons";
 import { slideStep } from "@/lib/marketplace/view";
@@ -12,9 +12,12 @@ import { slideStep } from "@/lib/marketplace/view";
  *   `onEdge`, so a card can hand the swipe on to the carousel around it.
  * - A tap or click that isn't a swipe calls `onTap` (the card uses it to open the persona).
  * - Arrows, dots and the arrow keys all work; the arrows and dots never trigger the card's link.
+ * - An optional `video` (her page only) is the first slide: silent, looping, playing by itself while it's showing. A tap
+ *   or click pauses and resumes it (so does the "Preview video" button and Space). With reduced motion it starts paused.
  */
 export function ListingSlideshow({
-  images,
+  images: pictures,
+  video = null,
   name,
   variant = "card",
   onEdge,
@@ -23,6 +26,8 @@ export function ListingSlideshow({
   className,
 }: {
   images: { id: string; url: string }[];
+  /** A link to her preview video, shown first. Leave out (cards) for pictures only. */
+  video?: string | null;
   name: string;
   variant?: "card" | "hero";
   onEdge?: (dir: -1 | 1) => void;
@@ -36,7 +41,34 @@ export function ListingSlideshow({
   const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ x: number; y: number; id: number; claimed: boolean; moved: number } | null>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const player = useRef<HTMLVideoElement>(null);
+  const hasVideo = !!video && !videoFailed;
+  // The video is slide 0; pictures follow. Without one, this is just the pictures.
+  const images: { id: string; url: string; video?: true }[] = hasVideo ? [{ id: "preview-video", url: video, video: true }, ...pictures] : pictures;
   const many = images.length > 1;
+  const onVideo = hasVideo && index === 0;
+
+  // People who ask for reduced motion get the video paused until they start it.
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPaused(true);
+  }, []);
+  // It plays only while it's the slide on show and nobody paused it.
+  useEffect(() => {
+    const v = player.current;
+    if (!v) return;
+    // A load error can happen before React is listening (the server sent the <video>), so check for one here too.
+    if (v.error || v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) return setVideoFailed(true);
+    // A browser that refuses to start it shows it paused (tap to play); a play cut short by a swipe is ignored.
+    if (onVideo && !paused) void v.play().catch((e: unknown) => e instanceof DOMException && e.name === "NotAllowedError" && setPaused(true));
+    else v.pause();
+  }, [onVideo, paused]);
+
+  function togglePause() {
+    setPaused((p) => !p);
+  }
 
   function go(dir: -1 | 1) {
     const step = slideStep(index, dir, images.length);
@@ -77,7 +109,8 @@ export function ListingSlideshow({
       const width = box.current?.clientWidth ?? 300;
       if (Math.abs(dx) > Math.min(60, width * 0.16)) go(dx < 0 ? 1 : -1);
     } else if (g.moved < 6) {
-      onTap?.();
+      if (onVideo && !onTap) togglePause();
+      else onTap?.();
     }
   }
   function cancel() {
@@ -86,6 +119,10 @@ export function ListingSlideshow({
     setDragX(0);
   }
   function key(e: React.KeyboardEvent) {
+    if (onVideo && e.key === " " && e.target === e.currentTarget) {
+      e.preventDefault();
+      return togglePause();
+    }
     if (!many || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     // Handled here, so the carousel around a card doesn't also move.
     e.preventDefault();
@@ -102,8 +139,8 @@ export function ListingSlideshow({
         ref={box}
         role="group"
         aria-roledescription="carousel"
-        aria-label={`${name} preview photos`}
-        tabIndex={many ? 0 : -1}
+        aria-label={hasVideo ? `${name} preview video and photos` : `${name} preview photos`}
+        tabIndex={many || hasVideo ? 0 : -1}
         onKeyDown={key}
         onPointerDown={down}
         onPointerMove={move}
@@ -121,7 +158,31 @@ export function ListingSlideshow({
             {name.slice(0, 1).toUpperCase()}
           </div>
         )}
-        {visible.map(({ img, i }) => (
+        {visible.map(({ img, i }) =>
+          img.video ? (
+            <video
+              key={img.id}
+              ref={player}
+              src={img.url}
+              // The first picture shows while the video loads.
+              poster={pictures[0]?.url}
+              muted
+              loop
+              playsInline
+              autoPlay={!paused}
+              preload="auto"
+              disablePictureInPicture
+              aria-label={`${name} preview video`}
+              aria-hidden={i !== index || undefined}
+              onError={() => setVideoFailed(true)}
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                setProgress(v.duration ? v.currentTime / v.duration : 0);
+              }}
+              className={cn("absolute inset-0 h-full w-full object-cover", !dragging && "transition-transform duration-[420ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]")}
+              style={{ transform: `translate3d(calc(${(i - index) * 100}% + ${dragX}px), 0, 0)` }}
+            />
+          ) : (
           // eslint-disable-next-line @next/next/no-img-element -- signed storage links, not optimisable by next/image
           <img
             key={img.id}
@@ -134,13 +195,51 @@ export function ListingSlideshow({
             className={cn("absolute inset-0 h-full w-full object-cover", !dragging && "transition-transform duration-[420ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]")}
             style={{ transform: `translate3d(calc(${(i - index) * 100}% + ${dragX}px), 0, 0)` }}
           />
-        ))}
+          ),
+        )}
       </div>
+
+      {onVideo && (
+        <>
+          {/* Above the swipe area, so it never starts a swipe. Left of the page's own back button on phones. */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              togglePause();
+            }}
+            aria-label={paused ? "Play the preview video" : "Pause the preview video"}
+            aria-pressed={paused}
+            className="absolute top-4 left-16 z-20 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[13px] font-semibold text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:left-4"
+          >
+            {paused ? (
+              <svg viewBox="0 0 10 10" aria-hidden="true" className="h-3 w-3 fill-brand-400"><path d="M2 1l7 4-7 4z" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-none stroke-brand-400" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
+              </svg>
+            )}
+            Preview video
+          </button>
+          {paused && (
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2 z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)]">
+              <svg viewBox="0 0 10 10" className="ml-1 h-6 w-6 fill-brand-500"><path d="M2 1l7 4-7 4z" /></svg>
+            </span>
+          )}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/55 to-transparent px-5 pt-10 pb-4">
+            <p className="mb-2 text-center text-xs font-medium text-white/75">{paused ? "Tap to play" : "Tap to pause"}</p>
+            <div className="h-[3px] overflow-hidden rounded-full bg-white/25">
+              <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
+            </div>
+          </div>
+        </>
+      )}
 
       {many && (
         <>
           <p className="sr-only" aria-live="polite">
-            Photo {index + 1} of {images.length}
+            {hasVideo ? (index === 0 ? "Preview video" : `Photo ${index} of ${pictures.length}`) : `Photo ${index + 1} of ${images.length}`}
           </p>
           {(["prev", "next"] as const).map((side) => {
             const dir = side === "prev" ? -1 : 1;
@@ -175,7 +274,7 @@ export function ListingSlideshow({
                 type="button"
                 role="tab"
                 aria-selected={i === index}
-                aria-label={`Show photo ${i + 1}`}
+                aria-label={hasVideo ? (i === 0 ? "Show the preview video" : `Show photo ${i}`) : `Show photo ${i + 1}`}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

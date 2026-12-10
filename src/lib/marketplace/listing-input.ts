@@ -9,6 +9,17 @@ export const DEFAULT_PRICE_CENTS = 2900;
 export const MAX_PREVIEWS = 10;
 export const MAX_PREVIEW_UPLOAD_BYTES = 15 * 1024 * 1024;
 
+/** One optional preview video per listing: silent, looping, the first slide on her page (never on the grid cards). */
+/** The storage bucket for preview videos (migration 0040): <listing_id>/<file>. */
+export const VIDEO_BUCKET = "marketplace-videos";
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+/** Longest clip, checked in the browser before upload (the server has no video tools). */
+export const MAX_VIDEO_SECONDS = 30;
+/** What the bucket accepts, and the file ending each is stored under. */
+export const VIDEO_TYPES = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as const;
+export type VideoType = keyof typeof VIDEO_TYPES;
+export const isVideoType = (t: string): t is VideoType => Object.prototype.hasOwnProperty.call(VIDEO_TYPES, t);
+
 export type ListingStatus = "draft" | "available" | "reserved" | "sold" | "delisted";
 
 /** "29.00" or "$1,299.5" -> 2900 / 129950. Returns null when it isn't a plain amount of money. */

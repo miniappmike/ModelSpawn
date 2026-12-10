@@ -12,6 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useToast, type ToastLink } from "@/components/toast";
 import { clipboardImages, usePasteTarget } from "@/components/paste-router";
+import { createBrowserSupabase } from "@/lib/supabase/client";
 import {
   addPreviewFromCharacter,
   addPreviewUpload,
@@ -19,7 +20,10 @@ import {
   publishListing,
   discardDraft,
   removePreview,
+  removePreviewVideo,
   reorderPreviews,
+  requestPreviewVideoUpload,
+  setPreviewVideo,
   updateListingDetails,
   updateListingPrice,
   suggestListingCopy,
@@ -28,7 +32,12 @@ import type { EditorListing } from "@/lib/marketplace/admin-data";
 import {
   MAX_PREVIEWS,
   MAX_PREVIEW_UPLOAD_BYTES,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_SECONDS,
+  VIDEO_BUCKET,
+  VIDEO_TYPES,
   centsToDollars,
+  isVideoType,
   dollarsToCents,
   publishBlockers,
   type ListingStatus,
@@ -310,6 +319,7 @@ function EditorBody({
       </div>
       <div className="min-w-0">
         <PreviewPicker listing={listing} ownImages={ownImages} locked={locked} busy={busy} act={act} setError={setError} />
+        <VideoPicker listing={listing} locked={locked} setError={setError} />
       </div>
       </div>
 
@@ -549,6 +559,126 @@ function PreviewPicker({
         </>
       )}
       {full && !locked && <p className="text-xs text-neutral-400">That's the most previews ({MAX_PREVIEWS}). Remove one to add another.</p>}
+    </div>
+  );
+}
+
+/** How long a video file runs, read by the browser. Rejects a file the browser can't play (so shoppers couldn't either). */
+function videoSeconds(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    const done = (fn: () => void) => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      v.removeAttribute("src");
+      fn();
+    };
+    const timer = setTimeout(() => done(() => reject(new Error("unreadable"))), 15000);
+    v.preload = "metadata";
+    v.muted = true;
+    v.onloadedmetadata = () => done(() => resolve(v.duration));
+    v.onerror = () => done(() => reject(new Error("unreadable")));
+    v.src = url;
+  });
+}
+
+/**
+ * Her one optional preview video. It plays silent and looping as the first slide on her marketplace page (never on the
+ * grid cards). The file goes straight from the browser to storage, then the listing points at it. Without one, her
+ * page is pictures only, exactly as before.
+ */
+function VideoPicker({ listing, locked, setError }: { listing: EditorListing; locked: boolean; setError: (e: string | undefined) => void }) {
+  const router = useRouter();
+  const [url, setUrl] = useState<string | null>(listing.video);
+  const [working, setWorking] = useState<"" | "uploading" | "removing">("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => setUrl(listing.video), [listing.video]);
+
+  async function upload(files: FileList | null) {
+    const file = files?.[0];
+    if (input.current) input.current.value = "";
+    if (!file) return;
+    setError(undefined);
+    if (!isVideoType(file.type)) return setError("Use an MP4, WebM or MOV video.");
+    if (file.size > MAX_VIDEO_BYTES) return setError("That video is over 50 MB.");
+    let seconds: number;
+    try {
+      seconds = await videoSeconds(file);
+    } catch {
+      return setError("This video can't play in a browser. Export it as an MP4 (H.264) and try again.");
+    }
+    if (seconds > MAX_VIDEO_SECONDS + 0.5) return setError(`Keep the preview video to ${MAX_VIDEO_SECONDS} seconds or less (this one is ${Math.round(seconds)}).`);
+    setWorking("uploading");
+    try {
+      const ticket = await requestPreviewVideoUpload(listing.id, file.type, file.size);
+      if (!ticket.ok) return setError(ticket.error);
+      const { error } = await createBrowserSupabase().storage.from(VIDEO_BUCKET).uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+      if (error) return setError("The upload didn't finish. Try again.");
+      const r = await setPreviewVideo(listing.id, ticket.path);
+      if (!r.ok) return setError(r.error);
+      setUrl(r.url);
+      router.refresh();
+    } catch {
+      setError("The upload didn't finish. Try again.");
+    } finally {
+      setWorking("");
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm("Remove her preview video? Her page goes back to pictures only.")) return;
+    setError(undefined);
+    setWorking("removing");
+    try {
+      const r = await removePreviewVideo(listing.id);
+      if (!r.ok) return setError(r.error);
+      setUrl(null);
+      router.refresh();
+    } catch {
+      setError("Couldn't remove the video. Try again.");
+    } finally {
+      setWorking("");
+    }
+  }
+
+  return (
+    <div className="mt-5 grid gap-3 border-t border-neutral-800 pt-4">
+      <div>
+        <h3 className="text-sm font-semibold">Preview video (optional)</h3>
+        <p className="text-xs text-neutral-500">
+          One short clip, up to {MAX_VIDEO_SECONDS} seconds. It plays silently on a loop as the first slide on her marketplace page, and shoppers tap
+          to pause it. It isn't watermarked and doesn't show on the marketplace cards.
+        </p>
+      </div>
+      {url && (
+        <div className="relative w-36 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900">
+          <video src={url} muted loop autoPlay playsInline className={cn("aspect-[3/4] w-full object-cover", working === "removing" && "opacity-30")} aria-label="Her preview video" />
+          {!locked && working !== "removing" && (
+            <button type="button" aria-label="Remove the preview video" className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-neutral-950/80 text-lg text-white ring-1 ring-white/10 hover:bg-red-600" onClick={() => void remove()} disabled={!!working}>
+              ×
+            </button>
+          )}
+        </div>
+      )}
+      {!locked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" className="h-11 max-sm:w-full" disabled={!!working} onClick={() => input.current?.click()}>
+            {working === "uploading" ? (
+              <span className="flex items-center gap-2">
+                <Spinner className="h-4 w-4" />
+                Uploading...
+              </span>
+            ) : url ? (
+              "Replace video"
+            ) : (
+              "Upload a video"
+            )}
+          </Button>
+          <span className="text-xs text-neutral-500">MP4, WebM or MOV, up to 50 MB.</span>
+          <input ref={input} type="file" accept={Object.keys(VIDEO_TYPES).join(",")} className="hidden" onChange={(e) => void upload(e.target.files)} />
+        </div>
+      )}
     </div>
   );
 }

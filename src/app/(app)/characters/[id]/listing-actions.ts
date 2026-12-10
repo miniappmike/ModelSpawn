@@ -10,9 +10,13 @@ import {
   DEFAULT_PRICE_CENTS,
   MAX_PREVIEWS,
   MAX_PREVIEW_UPLOAD_BYTES,
+  MAX_VIDEO_BYTES,
   PREVIEW_SOURCES,
+  VIDEO_TYPES,
   detailsSchema,
+  isVideoType,
 } from "@/lib/marketplace/listing-input";
+import { VIDEO_BUCKET, videoPathsFor } from "@/lib/marketplace/video";
 import { ActionError, firstIssue, friendly, parseId, run, type Result } from "@/lib/marketplace/admin-guard";
 import { getUserTextClient } from "@/lib/ai/text-client";
 import { askJson } from "@/lib/ai/json";
@@ -278,6 +282,76 @@ export async function publishListing(listingId: string): Promise<Result> {
   });
 }
 
+/** Said when the video column or bucket isn't there yet. */
+const VIDEO_MIGRATION = "Preview videos need database migration 0040 to be run first.";
+
+/** The listing's current video path. Throws the migration message when the column doesn't exist yet. */
+async function currentVideoPath(listingId: string): Promise<string | null> {
+  const { data, error } = await adminClient().from("marketplace_listings").select("preview_video_path").eq("id", listingId).maybeSingle();
+  if (error) throw new ActionError(VIDEO_MIGRATION);
+  return (data as { preview_video_path?: string | null } | null)?.preview_video_path ?? null;
+}
+
+/**
+ * Step 1 of adding her preview video: a one-time link the browser uploads the file to directly (a video is too big to
+ * pass through the server). Nothing changes on the listing until setPreviewVideo.
+ */
+export async function requestPreviewVideoUpload(listingId: string, type: string, size: number): Promise<Result<{ path: string; token: string }>> {
+  return run(async () => {
+    const id = parseId(listingId);
+    if (!isVideoType(type)) throw new ActionError("Use an MP4, WebM or MOV video.");
+    if (!(size > 0) || size > MAX_VIDEO_BYTES) throw new ActionError("That video is over 50 MB.");
+    const l = await loadListing(id);
+    mustNotBeSold(l);
+    await currentVideoPath(id);
+    const path = `${id}/${randomUUID()}.${VIDEO_TYPES[type]}`;
+    const { data, error } = await adminClient().storage.from(VIDEO_BUCKET).createSignedUploadUrl(path);
+    if (error || !data) throw new ActionError(/bucket/i.test(error?.message ?? "") ? VIDEO_MIGRATION : "Couldn't start the upload. Try again.");
+    return { path, token: data.token };
+  });
+}
+
+/** Step 2: puts the uploaded video on the listing (replacing any earlier one) and returns a link to show it. */
+export async function setPreviewVideo(listingId: string, path: string): Promise<Result<{ url: string }>> {
+  return run(async () => {
+    const id = parseId(listingId);
+    const ends = Object.values(VIDEO_TYPES).join("|");
+    if (typeof path !== "string" || !new RegExp(`^${id}/[0-9a-f-]{36}\\.(${ends})$`).test(path)) throw new ActionError("That video couldn't be found. Upload it again.");
+    const l = await loadListing(id);
+    mustNotBeSold(l);
+    const old = await currentVideoPath(id);
+    const db = adminClient();
+    // Signing fails for a file that isn't there, so this also checks the upload finished.
+    const { data: signed } = await db.storage.from(VIDEO_BUCKET).createSignedUrl(path, 3600);
+    if (!signed?.signedUrl) throw new ActionError("That video couldn't be found. Upload it again.");
+    const { error } = await db.from("marketplace_listings").update({ preview_video_path: path }).eq("id", id);
+    if (error) {
+      await db.storage.from(VIDEO_BUCKET).remove([path]);
+      throw new ActionError(friendly(error.message));
+    }
+    if (old && old !== path) await db.storage.from(VIDEO_BUCKET).remove([old]);
+    revalidate(l.source_character_id);
+    return { url: signed.signedUrl };
+  });
+}
+
+/** Takes the video off the listing and deletes the file. Her page goes back to pictures only. */
+export async function removePreviewVideo(listingId: string): Promise<Result> {
+  return run(async () => {
+    const id = parseId(listingId);
+    const l = await loadListing(id);
+    mustNotBeSold(l);
+    const old = await currentVideoPath(id);
+    if (!old) return {};
+    const db = adminClient();
+    const { error } = await db.from("marketplace_listings").update({ preview_video_path: null }).eq("id", id);
+    if (error) throw new ActionError(friendly(error.message));
+    await db.storage.from(VIDEO_BUCKET).remove([old]);
+    revalidate(l.source_character_id);
+    return {};
+  });
+}
+
 /** Throws a draft away: the listing and its preview pictures go, and she is just a regular character again. Only a draft that was never published. */
 export async function discardDraft(listingId: string): Promise<Result> {
   return run(async () => {
@@ -289,6 +363,8 @@ export async function discardDraft(listingId: string): Promise<Result> {
     await db.from("listing_images").delete().eq("listing_id", id);
     const paths = (imgs ?? []).map((r: { storage_path: string }) => r.storage_path);
     if (paths.length) await db.storage.from(PREVIEW_BUCKET).remove(paths);
+    const video = (await videoPathsFor([id])).get(id);
+    if (video) await db.storage.from(VIDEO_BUCKET).remove([video]);
     const { error } = await db.from("marketplace_listings").delete().eq("id", id).eq("status", "draft");
     if (error) throw new ActionError("Couldn't discard the draft. Try again.");
     revalidate(l.source_character_id);

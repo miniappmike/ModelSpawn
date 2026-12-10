@@ -82,7 +82,7 @@ export function PersonaDetail({
             </svg>
             <ViewTransition name={`persona-img-${listing.id}`} share="persona-morph" default="none">
               <div className={`relative aspect-[3/4.2] overflow-hidden rounded-[2rem] shadow-[0_40px_70px_-20px_rgb(0_0_0/0.95)] ring-1 ring-white/10 ${sold ? "saturate-[0.6]" : ""}`}>
-                <ListingSlideshow images={listing.images} name={listing.name} variant="hero" eager />
+                <ListingSlideshow images={listing.images} video={listing.video} name={listing.name} variant="hero" eager />
               </div>
             </ViewTransition>
           </div>

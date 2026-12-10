@@ -1,6 +1,7 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import type { ListingStatus } from "./listing-input";
+import { videoUrlFor } from "./video";
 
 /** What the admin's listing editor needs for one character. Only call after checking the caller is an admin. */
 export interface EditorListing {
@@ -12,6 +13,8 @@ export interface EditorListing {
   holdActive: boolean;
   publicProfile: { tagline?: string; bio?: string; tags?: string[] };
   previews: { id: string; url: string }[];
+  /** A link to her optional preview video, or null. */
+  video: string | null;
 }
 
 export async function loadEditorListing(characterId: string): Promise<EditorListing | null> {
@@ -30,6 +33,7 @@ export async function loadEditorListing(characterId: string): Promise<EditorList
     ? await db.storage.from("marketplace-previews").createSignedUrls(rows.map((r) => r.storage_path), 3600)
     : { data: [] };
   const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  const video = await videoUrlFor(l.id);
   return {
     id: l.id,
     name: l.name,
@@ -38,5 +42,6 @@ export async function loadEditorListing(characterId: string): Promise<EditorList
     holdActive: l.status === "reserved" && !!l.reserved_until && new Date(l.reserved_until).getTime() > Date.now(),
     publicProfile: (l.public_profile ?? {}) as EditorListing["publicProfile"],
     previews: rows.flatMap((r) => (urlByPath.get(r.storage_path) ? [{ id: r.id, url: urlByPath.get(r.storage_path)! }] : [])),
+    video,
   };
 }

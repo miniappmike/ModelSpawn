@@ -2,6 +2,8 @@
 // It serves one signed-in user, three characters, five recent images and one marketplace persona, all placeholders.
 // How to use it: docs/HANDOFF.md, "Looking at signed-in pages locally". Never deploy it; it has no security at all.
 // MOCK=new shows a brand-new account, MOCK=done one that has finished every first step.
+// MOCK_VIDEO=/path/to/clip.webm gives the persona a preview video that plays (without it the video fails to load and her
+// page falls back to pictures only, which is also worth seeing).
 const http = require('http');
 const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'preview@example.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const ch = (i, name, sheets = true) => ({ id: `2222222${i}-2222-4222-8222-222222222222`, user_id: user.id, name, profile: { face: 'Oval face, green eyes', hair: 'Long auburn hair', body: 'Athletic' }, profile_photo_path: `u/p${i}.png`, face_sheet_path: sheets ? `u/f${i}.png` : null, body_sheet_path: sheets ? `u/b${i}.png` : null, reference_paths: [`u/r${i}a.png`, `u/r${i}b.png`], x_reference_paths: [`u/x${i}a.png`, `u/x${i}b.png`], sheet_pack: null, created_at: `2026-10-0${i}T00:00:00Z`, updated_at: `2026-11-0${4 - i}T00:00:00Z`, sort_order: null });
@@ -12,7 +14,7 @@ const LID = '44444444-4444-4444-8444-444444444444';
 const tables = {
   generations: MODE === 'new' ? [] : Array.from({ length: 30 }, (_, k) => gen(k + 1, 2 + k * 2.2)),
   prompt_history: MODE === 'new' ? [] : Array.from({ length: 13 }, (_, k) => hist(k + 1)),
-  marketplace_listings: [{ id: LID, name: 'Nova', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: '2026-11-01T00:00:00Z', sold_at: null, public_profile: { tagline: 'Sunset-chasing travel creator with a film camera.', bio: '', tags: [] } }],
+  marketplace_listings: [{ id: LID, name: 'Nova', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: '2026-11-01T00:00:00Z', sold_at: null, public_profile: { tagline: 'Sunset-chasing travel creator with a film camera.', bio: '', tags: [] }, preview_video_path: `${LID}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webm` }],
   listing_images: [{ id: '55555555-5555-4555-8555-555555555555', listing_id: LID, storage_path: `${LID}/cover.png`, sort_order: 0 }],
   api_ledger: MODE === 'done' ? [{ id: 1 }] : [],
   characters: MODE === 'new' ? [] : [ch(1, 'Ava Monroe'), ch(2, 'Lena'), ch(3, 'Mika Tanaka', false)].map((c, i) => (MODE === 'done' && i === 0 ? { ...c, reference_paths: [...c.reference_paths, 'u/pinned/x/p.png'] } : c)),
@@ -22,12 +24,15 @@ const svg = (seed) => { const h = [...seed].reduce((a, c) => (a * 31 + c.charCod
 http.createServer((req, res) => {
   let body = ''; req.on('data', (d) => (body += d)); req.on('end', () => {
     const u = new URL(req.url, 'http://x'); const p = u.pathname;
-    const send = (code, obj, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
+    const send = (code, obj, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }); res.end(typeof obj === 'string' || Buffer.isBuffer(obj) ? obj : JSON.stringify(obj)); };
     if (req.method === 'OPTIONS') return send(200, {});
     if (p.startsWith('/auth/v1/user')) return send(200, user);
     if (p.startsWith('/auth/v1')) return send(200, {});
     if (p.startsWith('/storage/v1/object/sign/')) {
-      if (req.method === 'GET') return send(200, svg(p), 'image/svg+xml');
+      if (req.method === 'GET') {
+        if (/\.(webm|mp4)$/.test(p)) return process.env.MOCK_VIDEO ? send(200, require('fs').readFileSync(process.env.MOCK_VIDEO), p.endsWith('.mp4') ? 'video/mp4' : 'video/webm') : send(404, {});
+        return send(200, svg(p), 'image/svg+xml');
+      }
       const rest = p.slice('/storage/v1/object/sign/'.length); const j = body ? JSON.parse(body) : {};
       if (j.paths) return send(200, j.paths.map((x) => ({ path: x, error: null, signedURL: `/object/sign/${rest}/${x}?token=t` })));
       return send(200, { signedURL: `/object/sign/${rest}?token=t` });
