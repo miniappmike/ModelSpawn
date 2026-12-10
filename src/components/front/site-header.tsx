@@ -39,8 +39,9 @@ export function SiteHeader() {
   );
   return (
     <header className="sticky top-0 z-20 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+1rem)]">
-      {/* A dark fade behind the bar, so page text scrolling under it doesn't show around the pills. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(100%+1.5rem)] bg-[linear-gradient(to_bottom,rgb(13_3_8/0.96)_0%,rgb(13_3_8/0.9)_55%,transparent_100%)]" />
+      {/* A solid dark backing behind the bar (and the gap between the two bars on a phone), so page text scrolling under
+          it never shows through; it fades out only in the 1.5rem below the header. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(100%+1.5rem)] bg-[linear-gradient(to_bottom,rgb(13_3_8)_0%,rgb(13_3_8)_calc(100%_-_1.5rem),transparent_100%)]" />
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full border border-white/12 bg-[rgb(14_3_8/0.6)] pl-4 pr-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_18px_40px_-24px_rgb(0_0_0/0.9)] backdrop-blur-2xl sm:pl-5">
         <Link href="/" aria-label="ModelSpawn home" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 max-[379px]:[&_.font-display]:hidden">
           <Logo />
