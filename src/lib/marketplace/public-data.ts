@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { adminClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import type { MarketCounts, PublicListing } from "./view";
+import { videoUrlFor } from "./video";
 
 // Only these columns may be read by the public (the database refuses any other), so they are named out loud.
 const COLUMNS = "id, name, price_cents, currency, status, reserved_until, published_at, sold_at, public_profile";
@@ -98,7 +99,8 @@ export async function getPublicListing(id: string): Promise<PublicListing> {
   const images = await imagesFor([id]);
   const listing = toPublic(data as Row, images.get(id) ?? []);
   if (!listing) notFound();
-  return listing;
+  // Only now, once the row came back through the public rules: the video's path is hidden from API users.
+  return { ...listing, video: await videoUrlFor(id) };
 }
 
 /** How many are available and sold, straight from the database function (exact, even for signed-out visitors). */

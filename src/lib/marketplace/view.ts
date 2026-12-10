@@ -19,6 +19,8 @@ export interface PublicListing {
   bio: string;
   tags: string[];
   images: { id: string; url: string }[];
+  /** Her optional preview video (a one-hour link), only on her own page; cards never get one. */
+  video?: string | null;
 }
 
 export interface MarketCounts {

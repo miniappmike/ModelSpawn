@@ -68,6 +68,7 @@ vi.mock("@/lib/supabase/admin", () => ({
           upload: async (path: string) => (h.uploads.push({ bucket, path }), { error: null }),
           remove: async (paths: string[]) => (h.removed.push(...paths), { error: null }),
           createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://signed.test/${bucket}/${path}` }, error: null }),
+          createSignedUploadUrl: async (path: string) => (h.uploads.push({ bucket, path }), { data: { token: "tok", path }, error: null }),
           copy: async (from: string, to: string, o?: { destinationBucket?: string }) => (h.copies.push({ from, to, dest: o?.destinationBucket }), { error: null }),
         }),
       },
@@ -80,9 +81,13 @@ import {
   addPreviewFromCharacter,
   addPreviewUpload,
   getOrCreateDraft,
+  discardDraft,
   publishListing,
   removePreview,
+  removePreviewVideo,
   reorderPreviews,
+  requestPreviewVideoUpload,
+  setPreviewVideo,
   updateListingDetails,
   updateListingPrice,
 } from "@/app/(app)/characters/[id]/listing-actions";
@@ -288,3 +293,58 @@ describe("publishing", () => {
   });
 });
 
+
+describe("preview video", () => {
+  const VID = (n: number) => `${LISTING}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${n}.mp4`;
+
+  it("hands out an upload link only for a video of an allowed type and size, under the listing's folder", async () => {
+    expect((await requestPreviewVideoUpload(LISTING, "image/gif", 1000)).ok).toBe(false);
+    expect((await requestPreviewVideoUpload(LISTING, "video/mp4", 50 * 1024 * 1024 + 1)).ok).toBe(false);
+    expect((await requestPreviewVideoUpload(LISTING, "toString", 1000)).ok).toBe(false);
+    const r = await requestPreviewVideoUpload(LISTING, "video/webm", 1000);
+    expect(r.ok).toBe(true);
+    expect(h.uploads[0].bucket).toBe("marketplace-videos");
+    expect(r.ok && r.path).toMatch(new RegExp(`^${LISTING}/[0-9a-f-]{36}\\.webm$`));
+  });
+
+  it("puts the video on the listing, replacing and deleting an earlier one", async () => {
+    seed({ preview_video_path: VID(1) });
+    const r = await setPreviewVideo(LISTING, VID(2));
+    expect(r.ok && r.url).toBe(`https://signed.test/marketplace-videos/${VID(2)}`);
+    expect(h.tables.marketplace_listings[0].preview_video_path).toBe(VID(2));
+    expect(h.removed).toEqual([VID(1)]);
+  });
+
+  it("refuses a path outside the listing's folder", async () => {
+    expect((await setPreviewVideo(LISTING, `${CHAR}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1.mp4`)).ok).toBe(false);
+    expect((await setPreviewVideo(LISTING, `${LISTING}/../x.mp4`)).ok).toBe(false);
+    expect(h.tables.marketplace_listings[0].preview_video_path).toBeUndefined();
+  });
+
+  it("removes the video and its file; a listing without one is left alone", async () => {
+    expect((await removePreviewVideo(LISTING)).ok).toBe(true);
+    expect(h.removed).toHaveLength(0);
+    seed({ preview_video_path: VID(1) });
+    expect((await removePreviewVideo(LISTING)).ok).toBe(true);
+    expect(h.tables.marketplace_listings[0].preview_video_path).toBeNull();
+    expect(h.removed).toEqual([VID(1)]);
+  });
+
+  it("can't be changed once she's sold", async () => {
+    seed({ status: "sold", preview_video_path: VID(1) });
+    expect((await requestPreviewVideoUpload(LISTING, "video/mp4", 1000)).ok).toBe(false);
+    expect((await setPreviewVideo(LISTING, VID(2))).ok).toBe(false);
+    expect((await removePreviewVideo(LISTING)).ok).toBe(false);
+    expect(h.removed).toHaveLength(0);
+  });
+
+  it("is deleted with a discarded draft", async () => {
+    seed({ preview_video_path: VID(1) });
+    expect((await discardDraft(LISTING)).ok).toBe(true);
+    expect(h.removed).toContain(VID(1));
+  });
+
+  it("is optional: publishing needs pictures, not a video", async () => {
+    expect((await publishListing(LISTING)).ok).toBe(true);
+  });
+});
