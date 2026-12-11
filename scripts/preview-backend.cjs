@@ -53,8 +53,8 @@ http.createServer((req, res) => {
       if (j.paths) return send(200, j.paths.map((x) => ({ path: x, error: null, signedURL: `/object/sign/${rest}/${x}?token=t` })));
       return send(200, { signedURL: `/object/sign/${rest}?token=t` });
     }
-    // Signed uploads (image slots, preview video): hand out a link; the PUT to it is accepted below.
-    if (p.startsWith('/storage/v1/object/upload/sign/')) return send(200, { url: `${p.slice('/storage/v1'.length)}?token=t` });
+    // Signed uploads (photo drops): hand out a ticket and accept the file. Finalising is not faked here.
+    if (p.startsWith('/storage/v1/object/upload/sign/')) { const rest = p.slice('/storage/v1/object/upload/sign/'.length); return req.method === 'POST' ? send(200, { url: `/object/upload/sign/${rest}?token=t` }) : send(200, { Key: rest }); }
     if (p.startsWith('/storage/v1')) return send(200, []);
     if (p.startsWith('/rest/v1/rpc/')) { if (p.includes('marketplace_counts')) return send(200, [{ available: 12, sold: 30 }]); if (p.includes('listing_stats')) return send(200, [{ listing_id: LID, views: 240, likes: 31, rank: 1 }]); return send(200, p.includes('balance') ? (RECEIPT === 'pro' ? 238 : RECEIPT ? 563 : 212) : null); }
     if (p.startsWith('/rest/v1/')) {
