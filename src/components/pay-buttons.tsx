@@ -1,7 +1,6 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import type { PayMethod, PayMethods } from "@/lib/payments/methods";
 
 /** A paper plane, for Telegram. */
 export function PlaneIcon({ className }: { className?: string }) {
@@ -23,100 +22,3 @@ export function CryptoIcon({ className }: { className?: string }) {
   );
 }
 
-const TELEGRAM_BG = "bg-gradient-to-r from-[#37aee2] to-[#1e96c8]";
-
-/** Pro checkout: Telegram (card, Apple Pay, Google Pay, renews monthly) or crypto (30 days). */
-export function ProPayButtons({
-  methods,
-  stars,
-  price,
-  busy,
-  onPay,
-}: {
-  methods: PayMethods;
-  stars: number;
-  price: string;
-  busy: PayMethod | null;
-  onPay: (m: PayMethod) => void;
-}) {
-  const card = "flex flex-col items-center gap-1 rounded-2xl px-5 py-3.5 text-center transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";
-  methods = shown(methods);
-  return (
-    <div className={cn("grid w-full max-w-xl gap-3", methods.telegram && methods.crypto && "sm:grid-cols-2")}>
-      {methods.telegram && (
-        <button type="button" disabled={busy !== null} onClick={() => onPay("telegram")} className={cn(card, TELEGRAM_BG, "text-white shadow-[0_12px_32px_-12px_rgb(42_171_238/0.8)]")}>
-          <span className="flex items-center gap-2 text-base font-semibold"><PlaneIcon className="h-5 w-5" /> {busy === "telegram" ? "Opening Telegram..." : "Pay with Telegram"}</span>
-          <span className="text-sm font-semibold tabular-nums">⭐ {stars.toLocaleString()} / month</span>
-          <span className="text-xs text-white/80">Card, Apple Pay or Google Pay · renews monthly</span>
-        </button>
-      )}
-      {methods.crypto && (
-        <button type="button" disabled={busy !== null} onClick={() => onPay("crypto")} className={cn(card, "border border-neutral-700 bg-neutral-900 text-neutral-100 hover:border-neutral-500")}>
-          <span className="flex items-center gap-2 text-base font-semibold"><CryptoIcon className="h-5 w-5 text-[#f7b23b]" /> {busy === "crypto" ? "Opening..." : "Pay with crypto"}</span>
-          <span className="text-sm font-semibold tabular-nums">{price} for 30 days</span>
-          <span className="text-xs text-neutral-400">USDC, BTC, ETH and more · renew when you like</span>
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** A token pack's checkout buttons. */
-export function PackPayButtons({
-  methods,
-  stars,
-  price,
-  featured,
-  busy,
-  disabled = false,
-  onPay,
-}: {
-  methods: PayMethods;
-  stars: number;
-  price: string;
-  featured?: boolean;
-  busy: PayMethod | null;
-  disabled?: boolean;
-  onPay: (m: PayMethod) => void;
-}) {
-  methods = shown(methods);
-  return (
-    <div className="mt-auto flex flex-col gap-2">
-      {methods.telegram && (
-        <button
-          type="button"
-          disabled={busy !== null || disabled}
-          onClick={() => onPay("telegram")}
-          aria-label={`Pay ${stars} Stars with Telegram`}
-          className={cn("flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60", TELEGRAM_BG, featured && "shadow-[0_10px_24px_-10px_rgb(42_171_238/0.8)]")}
-        >
-          <PlaneIcon className="h-4 w-4 shrink-0" />
-          {busy === "telegram" ? (
-            <span>Opening...</span>
-          ) : (
-            <>
-              <span className="whitespace-nowrap tabular-nums">⭐ {stars.toLocaleString()}</span>
-              <span className="hidden whitespace-nowrap sm:inline">· Telegram</span>
-            </>
-          )}
-        </button>
-      )}
-      {methods.crypto && (
-        <button
-          type="button"
-          disabled={busy !== null || disabled}
-          onClick={() => onPay("crypto")}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-900 py-1.5 text-xs font-semibold text-neutral-200 transition hover:border-neutral-500 disabled:opacity-60"
-        >
-          <CryptoIcon className="h-3.5 w-3.5 text-[#f7b23b]" /> {busy === "crypto" ? "Opening..." : `${price} · Crypto`}
-        </button>
-      )}
-    </div>
-  );
-}
-
-/**
- * Which buttons to show. With neither way to pay set up, both still show (owner, November 19: so checkout can always
- * be tried); pressing one then says that way isn't available yet (billing/actions.ts).
- */
-const shown = (m: PayMethods): PayMethods => (m.telegram || m.crypto ? m : { telegram: true, crypto: true });

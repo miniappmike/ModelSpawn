@@ -24,7 +24,7 @@ export interface AdminOrder {
   paid_at: string | null;
 }
 
-const PROVIDER_LABEL: Record<string, string> = { telegram: "Telegram", nowpayments: "crypto", manual: "manual", admin: "admin" };
+const PROVIDER_LABEL: Record<string, string> = { telegram: "Telegram", nowpayments: "crypto", base: "Base Pay", manual: "manual", admin: "admin" };
 const when = (iso: string | null | undefined) => <LocalTime iso={iso} o={{ month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }} />;
 const TONE: Record<AdminOrder["status"], string> = {
   pending: "bg-amber-400/15 text-amber-300 ring-amber-400/40",

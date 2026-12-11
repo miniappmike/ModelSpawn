@@ -54,7 +54,7 @@ export type OrderInput = { kind: "pro" } | { kind: "pack"; packId: string } | { 
 export type OrderKind = "pro" | "pack" | "persona";
 
 /** How an order is paid: Telegram Stars, crypto through NOWPayments, or by hand (Admin → Mark paid). */
-export type PaymentProvider = "telegram" | "nowpayments" | "manual";
+export type PaymentProvider = "telegram" | "nowpayments" | "base" | "manual";
 
 export interface CreatedOrder {
   orderId: string;

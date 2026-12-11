@@ -1,50 +1,22 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
-import { startCheckout } from "@/app/(app)/billing/actions";
+import { useRouter } from "next/navigation";
+import { CheckoutButton } from "@/components/checkout-button";
+import { MethodIcons, payOptions } from "@/components/pay-options";
 import { bonusPercent, dollars, perCredit, type CreditPack } from "@/lib/plans";
-import { deviceId } from "@/lib/device-id";
+import { basePayEnabled } from "@/lib/payments/base-config";
 import { TokenIcon } from "@/components/token-icon";
 import { cn } from "@/lib/utils";
-import { PackPayButtons } from "@/components/pay-buttons";
-import { closeTab, openPayment, reserveTab } from "@/lib/payment-tab";
-import { TelegramPayDialog } from "@/components/telegram-pay-dialog";
-import type { PayMethod, PayMethods } from "@/lib/payments/methods";
+import type { PayMethods } from "@/lib/payments/methods";
 
-/** The four token packs, each with its ways to pay (Telegram Stars, crypto). Paying opens the provider's page. */
-export function BuyPacks({ packs, methods }: { packs: CreditPack[]; methods: PayMethods }) {
-  const [busy, setBusy] = useState<{ pack: string; method: PayMethod } | null>(null);
-  const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
-  const [, start] = useTransition();
-
-  // Telegram first shows a short pop-up (with the guide), whose Continue to payment makes the link.
-  const [telegramPack, setTelegramPack] = useState<CreditPack | null>(null);
-  const closeTelegram = useCallback(() => setTelegramPack(null), []);
-  const telegramLink = async (): Promise<{ url: string } | { error: string }> => {
-    if (!telegramPack) return { error: "Choose a pack first." };
-    const r = await startCheckout({ kind: "pack", packId: telegramPack.id }, deviceId(), "telegram");
-    return r.ok && r.order.checkoutUrl ? { url: r.order.checkoutUrl } : { error: r.ok ? "Couldn't open the payment. Try again." : r.error };
-  };
-
-  function pay(p: CreditPack, method: PayMethod) {
-    if (method === "telegram") return setTelegramPack(p);
-    setBusy({ pack: p.id, method });
-    setMsg(undefined);
-    // Crypto opens in a new tab, so the site stays open here.
-    const tab = reserveTab();
-    start(async () => {
-      const r = await startCheckout({ kind: "pack", packId: p.id }, deviceId(), method);
-      if (!r.ok || !r.order.checkoutUrl) {
-        closeTab(tab);
-        setBusy(null);
-        return setMsg({ text: r.ok ? "Couldn't open the payment. Try again." : r.error, ok: false });
-      }
-      if (openPayment(tab, r.order.checkoutUrl) === "tab") {
-        setBusy(null);
-        setMsg({ text: `The payment opened in a new tab. Your ${p.credits.toLocaleString()} tokens are added as soon as it confirms (usually a few minutes): refresh this page to see them.`, ok: true });
-      }
-    });
-  }
+/**
+ * The four token packs, each with one Buy button that opens the ways to pay (USDC on Base, Telegram Stars, other
+ * crypto, "Pay by card · Soon"): a dialog on wider screens (the cards are narrow), a bottom sheet on phones. One row of
+ * method icons under the grid shows the ways to pay without opening anything.
+ */
+export function BuyPacks({ packs }: { packs: CreditPack[]; methods?: PayMethods }) {
+  const router = useRouter();
+  const icons = payOptions({ priceCents: packs[0]?.priceCents ?? 0, stars: packs[0]?.stars ?? 0, base: basePayEnabled() });
 
   return (
     <div className="flex flex-col gap-3">
@@ -52,6 +24,7 @@ export function BuyPacks({ packs, methods }: { packs: CreditPack[]; methods: Pay
         {packs.map((p) => {
           const extra = bonusPercent(p);
           const featured = p.tag === "Popular";
+          const price = dollars(p.priceCents);
           return (
             <div
               key={p.id}
@@ -71,27 +44,26 @@ export function BuyPacks({ packs, methods }: { packs: CreditPack[]; methods: Pay
                 {perCredit(p)} per token
                 {extra > 0 && <span className="ml-1.5 font-semibold text-emerald-300">+{extra}% more</span>}
               </div>
-              <PackPayButtons
-                methods={methods}
+              <CheckoutButton
+                input={{ kind: "pack", packId: p.id }}
+                priceCents={p.priceCents}
                 stars={p.stars}
-                price={dollars(p.priceCents)}
-                featured={featured}
-                busy={busy?.pack === p.id ? busy.method : null}
-                disabled={busy !== null}
-                onPay={(m) => pay(p, m)}
+                title={`Buy ${p.credits.toLocaleString()} tokens`}
+                subtitle={`${price} · tokens you buy never expire`}
+                label={<>Buy · {price}</>}
+                ariaLabel={`Buy ${p.credits.toLocaleString()} tokens for ${price}`}
+                look={featured ? "pill" : "soft"}
+                inline={false}
+                success={{ title: "Tokens added", body: `${p.credits.toLocaleString()} tokens are in your balance. They never expire.` }}
+                onPaid={() => router.refresh()}
+                className="mt-auto"
+                buttonClassName="!h-11 !text-sm"
               />
             </div>
           );
         })}
       </div>
-      {msg && <p role="status" className={cn("text-sm", msg.ok ? "text-emerald-300" : "text-red-400")}>{msg.text}</p>}
-      <TelegramPayDialog
-        open={!!telegramPack}
-        what={telegramPack ? `${telegramPack.credits.toLocaleString()} tokens` : ""}
-        stars={telegramPack?.stars ?? 0}
-        onClose={closeTelegram}
-        makeLink={telegramLink}
-      />
+      <MethodIcons options={icons} className="justify-start" />
     </div>
   );
 }

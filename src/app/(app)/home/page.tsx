@@ -84,7 +84,6 @@ export default async function HomePage() {
               priceCents={d.trending.priceCents}
               signedIn
               look="glow"
-              menuClassName="!w-[15rem]"
               className="absolute bottom-[3.15rem] right-4 z-10 hidden translate-y-3 opacity-0 transition duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100 focus-within:translate-y-0 focus-within:opacity-100 has-[[aria-expanded=true]]:translate-y-0 has-[[aria-expanded=true]]:opacity-100 lg:block [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
             />
             </div>
@@ -111,7 +110,6 @@ export default async function HomePage() {
               look="glow"
               className="absolute bottom-3 right-3 z-10 lg:hidden"
               buttonClassName="!px-3 !py-1.5 !text-xs"
-              sheet
             />
           )}
         </section>
