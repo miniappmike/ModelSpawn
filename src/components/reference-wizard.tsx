@@ -100,49 +100,52 @@ function Stepper({ step, reached, onGo, face }: { step: number; reached: number;
               aria-current={on ? "step" : undefined}
               className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 disabled:cursor-default"
             >
-              {thumb ? (
+              {/* Every step sits in a row as tall as the face thumbnail (once there is one), so circles, lines and labels line up. */}
+              <span className={cn("flex items-center justify-center", face ? "h-12 sm:h-14" : "h-9")}>
+                {thumb ? (
+                  <span
+                    className={cn(
+                      "relative h-12 w-12 shrink-0 rounded-full border-2 transition-all duration-300 sm:h-14 sm:w-14",
+                      on ? "glow-brand scale-110 border-brand-500" : "border-emerald-400/70",
+                      can && "group-hover:border-neutral-300",
+                    )}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a local blob preview of her upload */}
+                    <img src={thumb} alt="" className="h-full w-full rounded-full object-cover" />
+                    {done && (
+                      <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-neutral-950 bg-emerald-500 text-white">
+                        <svg viewBox="0 0 20 20" className="h-3 w-3 fill-none stroke-current" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                        </svg>
+                      </span>
+                    )}
+                  </span>
+                ) : (
                 <span
                   className={cn(
-                    "relative h-9 w-9 shrink-0 rounded-full border-2 transition-all duration-300",
-                    on ? "glow-brand scale-110 border-brand-500" : "border-emerald-400/70",
-                    can && "group-hover:border-neutral-300",
+                    "flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold transition-all duration-300",
+                    on && "glow-brand scale-110 border-brand-500 bg-brand-500 text-white",
+                    done && "border-emerald-400/60 bg-emerald-500/20 text-emerald-300",
+                    !on && !done && "border-neutral-700 bg-neutral-900 text-neutral-500",
+                    can && "group-hover:border-neutral-500",
                   )}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a local blob preview of her upload */}
-                  <img src={thumb} alt="" className="h-full w-full rounded-full object-cover" />
-                  {done && (
-                    <span aria-hidden="true" className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-neutral-950 bg-emerald-500 text-white">
-                      <svg viewBox="0 0 20 20" className="h-2.5 w-2.5 fill-none stroke-current" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="m4.5 10.5 3.5 3.5 7.5-8" />
-                      </svg>
-                    </span>
+                  {done ? (
+                    <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                    </svg>
+                  ) : (
+                    s.id
                   )}
                 </span>
-              ) : (
-              <span
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold transition-all duration-300",
-                  on && "glow-brand scale-110 border-brand-500 bg-brand-500 text-white",
-                  done && "border-emerald-400/60 bg-emerald-500/20 text-emerald-300",
-                  !on && !done && "border-neutral-700 bg-neutral-900 text-neutral-500",
-                  can && "group-hover:border-neutral-500",
-                )}
-              >
-                {done ? (
-                  <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m4.5 10.5 3.5 3.5 7.5-8" />
-                  </svg>
-                ) : (
-                  s.id
                 )}
               </span>
-              )}
               <span className={cn("max-w-full truncate px-1 text-center text-[11px] font-semibold leading-tight sm:text-xs", on ? "text-neutral-50" : done ? "text-neutral-300" : "text-neutral-500")}>
                 <span className="sm:hidden">{s.short}</span>
                 <span className="max-sm:hidden">{s.label}</span>
               </span>
             </button>
-            {i < STEPS.length - 1 && <span aria-hidden="true" className={cn("mt-[17px] h-0.5 w-4 shrink-0 rounded-full transition-colors duration-500 sm:w-10", s.id < step ? "bg-emerald-400/50" : "bg-neutral-800")} />}
+            {i < STEPS.length - 1 && <span aria-hidden="true" className={cn(face ? "mt-[23px] sm:mt-[27px]" : "mt-[17px]", "h-0.5 w-4 shrink-0 rounded-full transition-colors duration-500 sm:w-10", s.id < step ? "bg-emerald-400/50" : "bg-neutral-800")} />}
           </li>
         );
       })}
