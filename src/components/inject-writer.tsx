@@ -16,7 +16,7 @@ import { CopyOpen } from "@/components/copy-open";
 import { useApp, useGeneration } from "@/components/app-context";
 import { InfoTip } from "@/components/info-tip";
 import { uploadImage } from "@/components/image-slot";
-import { ImageDrop } from "@/components/image-drop";
+import { ImageDrop, RemoveButton } from "@/components/image-drop";
 import { useToast } from "@/components/toast";
 import { clipboardImages, usePasteTarget } from "@/components/paste-router";
 import { deleteOutfit, extractOutfit, recoverInjectPrompts, saveOutfit, warmSheetPack, writeInjectStandalone } from "@/app/(app)/inject/actions";
@@ -678,12 +678,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
                   </span>
                 )}
                 {!running && (
-                  <button
-                    type="button"
-                    aria-label="Remove image"
-                    onClick={() => setTargets((x) => x.filter((y) => y.id !== t.id))}
-                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-neutral-100 text-xs text-neutral-900"
-                  >×</button>
+                  <RemoveButton label="Remove image" onClick={() => setTargets((x) => x.filter((y) => y.id !== t.id))} small />
                 )}
               </div>
             ))}
@@ -736,6 +731,10 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
               preview={outfitPhoto}
               disabled={extracting || running}
               onPick={(file) => void readOutfit(file)}
+              onClear={() => {
+                setOutfitPhoto(undefined);
+                setO((x) => ({ ...x, exText: "" }));
+              }}
             />
             {describeOutfit || o.exText ? (
               <>

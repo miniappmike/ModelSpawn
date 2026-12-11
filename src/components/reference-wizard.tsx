@@ -8,6 +8,7 @@ import { CopyOpen } from "@/components/copy-open";
 import { GenerateImage } from "@/components/generate-image";
 import { ImageDrop } from "@/components/image-drop";
 import { uploadImage } from "@/components/image-slot";
+import { removeCharacterImage } from "@/app/(app)/characters/media-actions";
 import { Button } from "@/components/ui/button";
 import { MenuSelect } from "@/components/menu-select";
 import { Input } from "@/components/ui/input";
@@ -54,10 +55,10 @@ function usePhoto(slot: UploadSlot = "target") {
   return [photo, pick, setPhoto] as const;
 }
 
-function PhotoDrop({ title, hint, photo, onPick, layout }: { title: string; hint: string; photo: Photo | null; onPick: (f: File) => void; layout?: "row" | "tile" }) {
+function PhotoDrop({ title, hint, photo, onPick, onClear, layout }: { title: string; hint: string; photo: Photo | null; onPick: (f: File) => void; onClear: () => void; layout?: "row" | "tile" }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <ImageDrop title={title} hint={hint} preview={photo?.preview} disabled={photo?.busy} onPick={onPick} layout={layout} />
+      <ImageDrop title={title} hint={hint} preview={photo?.preview} disabled={photo?.busy} onPick={onPick} onClear={onClear} layout={layout} />
       {photo?.busy && <p className="text-xs text-neutral-500">Uploading...</p>}
       {photo?.error && <p role="alert" className="text-sm text-red-400">{photo.error}</p>}
     </div>
@@ -241,14 +242,14 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const [attested, setAttested] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [facePhoto, pickFacePhoto] = usePhoto();
+  const [facePhoto, pickFacePhoto, setFacePhoto] = usePhoto();
   const [faceSheetUpload, pickFaceSheetFile, setFaceSheetUpload] = usePhoto("face_sheet");
-  const [bodySheetUpload, pickBodySheetFile] = usePhoto("body_sheet");
-  const [body1, pickBody1] = usePhoto();
-  const [body2, pickBody2] = usePhoto();
-  const [body3, pickBody3] = usePhoto();
-  // Sheets saved or made during this visit.
-  const [saved, setSaved] = useState<Record<string, { face?: SheetImage; body?: SheetImage }>>({});
+  const [bodySheetUpload, pickBodySheetFile, setBodySheetUpload] = usePhoto("body_sheet");
+  const [body1, pickBody1, setBody1] = usePhoto();
+  const [body2, pickBody2, setBody2] = usePhoto();
+  const [body3, pickBody3, setBody3] = usePhoto();
+  // Sheets saved or made during this visit (null: removed during this visit).
+  const [saved, setSaved] = useState<Record<string, { face?: SheetImage | null; body?: SheetImage | null }>>({});
   const [madeFace, setMadeFace] = useState<{ id: string; url: string } | null>(null);
   const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", gluteSize: "match", gluteShape: "match", cup: "match", blend: false });
 
@@ -261,8 +262,17 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
     requestAnimationFrame(() => document.getElementById("wz-top")?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
 
-  const savedFace = character ? (saved[character.id]?.face ?? character.faceSheet) : null;
-  const savedBody = character ? (saved[character.id]?.body ?? character.bodySheet) : null;
+  const savedFace = character ? (saved[character.id]?.face !== undefined ? (saved[character.id].face ?? null) : character.faceSheet) : null;
+  const savedBody = character ? (saved[character.id]?.body !== undefined ? (saved[character.id].body ?? null) : character.bodySheet) : null;
+
+  /** The ✕ on a sheet added here: it was saved onto her straight away, so it comes off her too. */
+  function removeSheet(kind: "face" | "body") {
+    if (!character) return;
+    const upload = kind === "face" ? faceSheetUpload : bodySheetUpload;
+    (kind === "face" ? setFaceSheetUpload : setBodySheetUpload)(null);
+    setSaved((s) => ({ ...s, [character.id]: { ...s[character.id], [kind]: null } }));
+    if (upload?.path) void removeCharacterImage(character.id, kind === "face" ? "face_sheet" : "body_sheet", upload.path);
+  }
   // The face used for the body sheet: one she added, else the one made in step 2, else her saved sheet, else the photo.
   const face: { path?: string; generation?: string; preview?: string; isSheet: boolean } | null = faceSheetUpload?.path
     ? { path: faceSheetUpload.path, preview: faceSheetUpload.preview, isSheet: true }
@@ -348,6 +358,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
             hint={isNew ? "A clear, front-facing photo. Click, drop, or paste." : `Optional: ${character?.name} already has ${savedFace ? "a saved face sheet" : "no face sheet"}. Add a photo to make a new one.`}
             photo={facePhoto}
             onPick={(f) => void pickFacePhoto(f)}
+            onClear={() => setFacePhoto(null)}
           />
 
           {!facePhoto && (
@@ -412,6 +423,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               hint="It's saved as her face sheet, and used for her body sheet."
               photo={faceSheetUpload}
               onPick={(f) => void pickFaceSheetFile(f, character.id)}
+              onClear={() => removeSheet("face")}
             />
           </div>
 
@@ -429,9 +441,9 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
       {step === 3 && character && (
         <StepCard n={3} title="Add her body" intro={`Add one, two or three full-body photos of the body you want ${character.name} to have: the same body from other angles, or different bodies to blend into one.`}>
           <div className="grid grid-cols-3 gap-2 sm:gap-3 [&>*]:min-w-0">
-            <PhotoDrop layout="tile" title="Body photo 1" hint="Full body, any angle." photo={body1} onPick={(f) => void pickBody1(f)} />
-            <PhotoDrop layout="tile" title="Body photo 2" hint="Optional." photo={body2} onPick={(f) => void pickBody2(f)} />
-            <PhotoDrop layout="tile" title="Body photo 3" hint="Optional." photo={body3} onPick={(f) => void pickBody3(f)} />
+            <PhotoDrop layout="tile" title="Body photo 1" hint="Full body, any angle." photo={body1} onPick={(f) => void pickBody1(f)} onClear={() => setBody1(null)} />
+            <PhotoDrop layout="tile" title="Body photo 2" hint="Optional." photo={body2} onPick={(f) => void pickBody2(f)} onClear={() => setBody2(null)} />
+            <PhotoDrop layout="tile" title="Body photo 3" hint="Optional." photo={body3} onPick={(f) => void pickBody3(f)} onClear={() => setBody3(null)} />
           </div>
           <p className="-mt-1 text-xs text-neutral-500">Up to {MAX_BODY_PHOTOS} photos. Her face comes from {face?.isSheet ? "her face sheet" : "her face photo"}.</p>
           {bodies.length > 1 && (
@@ -529,6 +541,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
                   hint={`It's saved as ${character.name}'s body sheet.`}
                   photo={bodySheetUpload}
                   onPick={(f) => void pickBodySheetFile(f, character.id)}
+                  onClear={() => removeSheet("body")}
                 />
               </div>
             </>

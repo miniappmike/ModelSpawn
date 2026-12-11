@@ -9,7 +9,7 @@ import { CharacterPicker } from "@/components/character-picker";
 import { GenerateImage } from "@/components/generate-image";
 import { GroupAdd } from "@/components/group-add";
 import { useGeneration } from "@/components/app-context";
-import { ImageDrop } from "@/components/image-drop";
+import { ImageDrop, RemoveButton } from "@/components/image-drop";
 import { uploadImage } from "@/components/image-slot";
 import { Button } from "@/components/ui/button";
 import { tokenGate } from "@/components/out-of-tokens";
@@ -177,7 +177,7 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.preview} alt="" className={`h-20 w-16 rounded-lg object-cover ring-1 ${p.error ? "ring-red-500" : "ring-white/10"} ${p.busy ? "opacity-50" : ""}`} />
                         <span className="absolute bottom-1 left-1 rounded bg-brand-500/90 px-1 font-mono text-[10px] text-white">@image{i + 1}</span>
-                        <button type="button" aria-label={`Remove @image${i + 1}`} onClick={(e) => (e.stopPropagation(), removePhoto(p.preview))} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-neutral-900 text-xs text-neutral-200 ring-1 ring-white/20">×</button>
+                        <RemoveButton label={`Remove @image${i + 1}`} onClick={() => removePhoto(p.preview)} small />
                       </div>
                     ))}
                   </div>

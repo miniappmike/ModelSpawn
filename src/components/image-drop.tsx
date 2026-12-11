@@ -16,6 +16,35 @@ function AddMark({ className = "h-7 w-7" }: { className?: string }) {
   );
 }
 
+/** The ✕ in the corner of a picture that empties its box. Sits inside a `relative` wrapper. */
+export function RemoveButton({
+  label,
+  onClick,
+  small = false,
+}: {
+  label: string;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Small thumbnails: a smaller button hung off the corner, so the picture stays visible. */
+  small?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title="Remove"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e);
+      }}
+      className={`absolute z-10 flex items-center justify-center rounded-full bg-neutral-950/85 text-white ring-1 ring-white/20 backdrop-blur-sm transition-all hover:bg-brand-500 hover:ring-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-90 ${small ? "-right-2 -top-2 h-7 w-7 shadow-md sm:h-6 sm:w-6" : "right-1 top-1 h-8 w-8 sm:h-7 sm:w-7"}`}
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true" className={`fill-none stroke-current ${small ? "h-3.5 w-3.5" : "h-4 w-4"}`} strokeWidth="2.2" strokeLinecap="round">
+        <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
+      </svg>
+    </button>
+  );
+}
+
 // One image: click anywhere on it, drop, or paste (Ctrl+V while focused). The parent decides what to do with the file.
 // "row" (the default) is one compact line: picture, title, button. "tile" stacks them, for a row of several side by side.
 export function ImageDrop({
@@ -28,6 +57,7 @@ export function ImageDrop({
   multiple = false,
   gallery,
   full = false,
+  onClear,
 }: {
   title: string;
   hint?: string;
@@ -41,6 +71,8 @@ export function ImageDrop({
   gallery?: React.ReactNode;
   /** The box is at its limit: it stays on screen but no longer takes images. */
   full?: boolean;
+  /** Shows a remove (×) button on the picture: the parent empties the box. */
+  onClear?: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pasteError, setPasteError] = useState<string>();
@@ -55,9 +87,23 @@ export function ImageDrop({
     if (!disabled && !full) input.current?.click();
   };
   const tile = layout === "tile";
+  const clearable = !!preview && !!onClear && !disabled;
+  const clear = () => {
+    onClear?.();
+    setPasteError(undefined);
+    box.current?.focus();
+  };
   const picture = preview ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={preview} alt="" className={`animate-pop-in object-cover ring-1 ring-white/10 ${tile ? "h-full w-full rounded-lg" : "h-20 w-20 rounded-lg"}`} />
+    <div className={`relative ${tile ? "h-full w-full" : "h-20 w-20"}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={preview} alt="" className="h-full w-full animate-pop-in rounded-lg object-cover ring-1 ring-white/10" />
+      {clearable && (
+        <RemoveButton
+          label={`Remove ${title.toLowerCase()}`}
+          onClick={clear}
+        />
+      )}
+    </div>
   ) : (
     <div className={`flex items-center justify-center rounded-lg bg-neutral-950/50 text-neutral-500 transition-colors group-hover:text-brand-400 ${tile ? "h-full w-full" : "h-20 w-20"}`}>
       <AddMark className={tile ? "h-9 w-9" : "h-7 w-7"} />
@@ -70,9 +116,13 @@ export function ImageDrop({
       tabIndex={0}
       onClick={open}
       onKeyDown={(e) => {
-        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           open();
+        } else if (clearable && (e.key === "Delete" || e.key === "Backspace")) {
+          e.preventDefault();
+          clear();
         }
       }}
       onPaste={(e) => take(clipboardImages(e.clipboardData))}
