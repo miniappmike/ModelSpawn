@@ -5,6 +5,7 @@ import { ModelRefusedToast, PageModelBox } from "@/components/page-model";
 import { GenerationTray } from "@/components/generation-tray";
 import { ImageViewer } from "@/components/image-viewer";
 import { OutOfTokens } from "@/components/out-of-tokens";
+import { PaymentConfirmed } from "@/components/payment-confirmed";
 import { PasteRouter } from "@/components/paste-router";
 import { MobileDock } from "@/components/mobile-nav";
 import { HistoryLauncher } from "@/components/history-launcher";
@@ -50,6 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ImageViewer />
         <PasteRouter />
         <OutOfTokens />
+        <PaymentConfirmed />
       </div>
     </AppProvider>
   );

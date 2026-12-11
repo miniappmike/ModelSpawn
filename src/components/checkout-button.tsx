@@ -12,6 +12,7 @@ import { TELEGRAM_GUIDE_PATH } from "@/lib/links";
 import type { OrderInput } from "@/lib/orders";
 import { closeTab, openPayment, reserveTab } from "@/lib/payment-tab";
 import { useBasePay } from "@/lib/payments/use-base-pay";
+import { checkPaymentsNow, watchPayments } from "@/lib/payment-watch";
 import { PERSONA_HOLD_MINUTES } from "@/lib/plans";
 import type { PayMethod } from "@/lib/payments/methods";
 import { useSheetDrag } from "@/lib/sheet-drag";
@@ -183,8 +184,14 @@ export function CheckoutButton({
       const r = await basePay.run({ input, cents: priceCents, what: title, onStage: (t) => setBusy({ id: "base", text: t }) });
       setBusy(null);
       if (!r.ok) return setError(r.error);
-      setDone(true);
       onPaid?.();
+      // Tokens and Pro are announced by the Payment confirmed pop-up; a persona keeps its own message here.
+      if (input.kind !== "persona") {
+        setOpen(false);
+        checkPaymentsNow();
+        return;
+      }
+      setDone(true);
       return;
     }
     setBusy({ id: method, text: method === "telegram" ? "Opening Telegram..." : "Opening..." });
@@ -199,6 +206,8 @@ export function CheckoutButton({
     const until = hold ? (r.order.heldUntil ?? new Date(Date.now() + PERSONA_HOLD_MINUTES * 60_000).toISOString()) : null;
     setOpened({ url: r.order.checkoutUrl, method, until });
     openPayment(tab, r.order.checkoutUrl);
+    // The pop-up looks for the payment while it is made in the other tab (tokens and Pro only).
+    if (input.kind !== "persona") watchPayments();
   }
 
   async function cancelHold() {
@@ -259,7 +268,7 @@ export function CheckoutButton({
       )}
       {!hold && opened && (
         <p role="status" className="mx-2 mb-2 rounded-lg bg-emerald-400/10 px-2.5 py-2 text-xs leading-relaxed text-emerald-200">
-          The payment opened in a new tab. It&apos;s added as soon as it confirms (crypto can take a few minutes): refresh this page to see it.{" "}
+          The payment opened in a new tab. It&apos;s added as soon as it confirms (crypto can take a few minutes), and a confirmation pops up here when it does.{" "}
           <a href={opened.url} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
             Open it again
           </a>

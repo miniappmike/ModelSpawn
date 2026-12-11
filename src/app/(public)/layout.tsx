@@ -3,6 +3,7 @@ import { AppProvider } from "@/components/app-context";
 import { GenerationTray } from "@/components/generation-tray";
 import { ImageViewer } from "@/components/image-viewer";
 import { OutOfTokens } from "@/components/out-of-tokens";
+import { PaymentConfirmed } from "@/components/payment-confirmed";
 import { SiteHeader } from "@/components/front/site-header";
 import { MobileDock } from "@/components/mobile-nav";
 import { HistoryLauncher } from "@/components/history-launcher";
@@ -42,6 +43,7 @@ export default async function PublicLayout({ children }: { children: React.React
         {generation && <GenerationTray />}
         <ImageViewer />
         <OutOfTokens />
+        <PaymentConfirmed />
       </div>
     </AppProvider>
   );

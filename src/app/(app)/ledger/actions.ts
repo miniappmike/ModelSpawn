@@ -8,6 +8,8 @@ import { settlePendingLedger } from "@/lib/ledger-sweep";
 import { adminClient } from "@/lib/supabase/admin";
 import { getLedgerEntries, getLedgerSummary, rangeStart, spendWindows } from "@/lib/ledger";
 import type { LedgerEntry, PlatformSpend } from "@/lib/ledger-types";
+import { getActivity } from "@/lib/activity";
+import type { ActivityItem } from "@/lib/receipts";
 
 const input = z.object({
   // The browser's own offset, so "today" and "this month" mean the person's today and month.
@@ -65,5 +67,24 @@ export async function settleMyLedger(): Promise<{ ok: true; settled: number; hel
     return { ok: true, settled: r.settled, held: r.held };
   } catch (e) {
     return { ok: false, error: e instanceof RateLimitError ? `You can refresh again in ${Math.ceil(e.retryAfterSeconds / 60)} min.` : "Couldn't check with SpicyAPI. Try again." };
+  }
+}
+
+const activityInput = z.object({
+  kind: z.enum(["purchase", "tokens", "api"]).optional(),
+  /** Only items older than this time: "Load more". */
+  before: z.string().datetime({ offset: true }).optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+
+/** A page of the Activity feed (purchases, tokens, AI calls) for the person signed in. Null if it could not be read. */
+export async function getActivityPage(raw: unknown): Promise<{ items: ActivityItem[]; hasMore: boolean } | null> {
+  try {
+    const { supabase, user } = await requireUser();
+    const q = activityInput.parse(raw);
+    return await getActivity(supabase, user.id, q);
+  } catch (e) {
+    console.error("activity read failed", e instanceof Error ? e.message : e);
+    return null;
   }
 }
