@@ -69,13 +69,14 @@ export function PersonaActions({
 
   return (
     <>
-      <div className="flex items-center gap-2.5">
+      {/* items-start: the Buy panel opens under the button and the round buttons stay beside it. */}
+      <div className="flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
           {listing.state === "sold" ? (
             <BuyButton listingId={listing.id} sold signedIn={signedIn} label="Sold" onBuy={() => {}} />
           ) : (
-            // Telegram Stars or crypto, with her held for 15 minutes (and a countdown) while they pay.
-            <PersonaCheckout listingId={listing.id} name={listing.name} priceCents={listing.priceCents} signedIn={signedIn} align="left" />
+            // The branded Buy button: the ways to pay open under it (a bottom sheet on phones), with her held for 15 minutes (and a countdown) while they pay.
+            <PersonaCheckout listingId={listing.id} name={listing.name} priceCents={listing.priceCents} signedIn={signedIn} />
           )}
         </div>
         <HeartButton listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} variant="solid" className="!h-12 !min-w-12" />

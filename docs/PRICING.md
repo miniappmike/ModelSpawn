@@ -72,7 +72,8 @@ After adding the Telegram token, press **Connect Telegram bot** once in Admin â†
 
 ## Marketplace personas
 
-Bought with Telegram Stars or crypto from her page or the dashboard's trending card. Checkout holds her for the buyer
+Bought with Telegram Stars or crypto from her page or the dashboard's trending card: one Buy button opens the list of
+ways to pay (`payOptions` in `src/components/pay-options.tsx`; a "Pay by card Â· Soon" row waits for a card provider). Checkout holds her for the buyer
 for 15 minutes (`reserve_persona`) with a countdown. Her Stars price is `personaStars(price)`: enough Stars that
 Telegram's payout (about $0.013 a Star) covers the dollar price, rounded up to 50 ($29 is 2,250 Stars). A paid order
 sells her through `purchase_persona`; if she was already sold, Stars are refunded automatically and crypto is flagged
