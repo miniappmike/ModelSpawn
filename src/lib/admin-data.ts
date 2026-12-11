@@ -2,21 +2,15 @@ import { zoneDayAgo } from "@/lib/zone";
 import { viewerTz } from "@/lib/tz-server";
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
-import { parseAccountType, type AccountType } from "@/lib/account-type";
 import { effectiveRole, readRoles } from "@/lib/ai/roles";
 import { STAR_PAYOUT_USD, type PaidOrder } from "@/lib/admin-revenue";
-import { finances, summarize, type FinanceRow, type LedgerRow, type UsageRow, type UserRow } from "@/lib/admin-stats";
+import { finances, summarize, type AdminPlan, type FinanceRow, type LedgerRow, type UsageRow, type UserRow } from "@/lib/admin-stats";
 
 const DAY = 86_400_000;
 
-/** Everyone's account type, read on its own so the rest still loads before migration 0041 (then everyone is standard). */
-async function readAccountTypes(id?: string): Promise<Map<string, AccountType>> {
-  let q = adminClient().from("profiles").select("id, account_type");
-  q = id ? q.eq("id", id) : q.neq("account_type", "standard").limit(5000);
-  const { data, error } = await q;
-  if (error) return new Map();
-  return new Map((data ?? []).map((r) => [r.id as string, parseAccountType(r.account_type)]));
-}
+/** Pro set by hand, or a Pro pass that hasn't ended; otherwise the stored plan (free or beta). */
+const planOf = (plan: unknown, proUntil: string | null | undefined): AdminPlan =>
+  plan === "pro" || (!!proUntil && Date.parse(proUntil) > Date.now()) ? "pro" : plan === "beta" ? "beta" : "free";
 
 /** Everything the admin console shows, read with the service role (the page checks the viewer is an admin first). */
 export async function loadAdminStats() {
@@ -30,14 +24,13 @@ export async function loadAdminStats() {
     const full = await db.from("api_ledger").select(`${cols}, cost_settled`).gte("created_at", since30).order("id").limit(50000);
     return full.error ? db.from("api_ledger").select(cols).gte("created_at", since30).order("id").limit(50000) : full;
   };
-  const [ledger, usage, profiles, settings, auth, types] = await Promise.all([
+  const [ledger, usage, profiles, settings, auth] = await Promise.all([
     readLedger(),
     // Missing before migration 0012: the console still shows spend.
     db.from("daily_usage").select("user_id, day, key, count").gte("day", since7).limit(50000),
     db.from("profiles").select("id, plan, is_admin, created_at, pro_until").limit(5000),
     db.from("user_settings").select("user_id, prefs").limit(5000),
     db.auth.admin.listUsers({ perPage: 1000 }),
-    readAccountTypes(),
   ]);
   const emails = new Map((auth.data?.users ?? []).map((u) => [u.id, u.email ?? null]));
   const ownKey = new Set((settings.data ?? []).filter((s) => !!effectiveRole(readRoles(s.prefs), "vision")).map((s) => s.user_id as string));
@@ -45,12 +38,10 @@ export async function loadAdminStats() {
     id: p.id as string,
     email: emails.get(p.id as string) ?? null,
     created_at: p.created_at as string,
-    // Pro set by hand, or a Pro pass that hasn't ended.
-    plan: p.plan === "pro" || (!!p.pro_until && Date.parse(p.pro_until as string) > Date.now()) ? "pro" : "free",
+    plan: planOf(p.plan, p.pro_until as string | null),
     is_admin: p.is_admin === true,
     ownKey: ownKey.has(p.id as string),
     proUntil: (p.pro_until as string | null) ?? null,
-    accountType: types.get(p.id as string) ?? "standard",
   }));
   const rows = (ledger.data ?? []) as unknown as FinanceRow[];
   // Image sizes come from each generation's settings.
@@ -105,10 +96,9 @@ export interface PersonDetail {
   email: string | null;
   createdAt: string | null;
   lastSignIn: string | null;
-  plan: "free" | "pro";
+  plan: AdminPlan;
   isAdmin: boolean;
   proUntil: string | null;
-  accountType: AccountType;
   tokens: { total: number; monthly: number; bought: number; free: number; added: number };
   orders: { id: string; created_at: string; kind: string; credits: number; amount_cents: number; amount_stars: number | null; status: string; provider: string | null }[];
   activity: { at: string; delta: number; label: string }[];
@@ -123,14 +113,13 @@ export async function loadPerson(id: string): Promise<PersonDetail | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const db = adminClient();
   const since30 = new Date(Date.now() - 30 * DAY).toISOString();
-  const [{ data: auth }, { data: profile }, lots, spends, orders, ledger, types] = await Promise.all([
+  const [{ data: auth }, { data: profile }, lots, spends, orders, ledger] = await Promise.all([
     db.auth.admin.getUserById(id),
     db.from("profiles").select("plan, is_admin, pro_until").eq("id", id).maybeSingle(),
     db.from("credit_lots").select("source, amount, remaining, expires_at, created_at, note").eq("user_id", id).order("created_at", { ascending: false }).limit(200),
     db.from("credit_spends").select("amount, reason, created_at, refunded_at").eq("user_id", id).order("created_at", { ascending: false }).limit(100),
     db.from("orders").select("id, created_at, kind, credits, amount_cents, amount_stars, status, provider").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
     db.from("api_ledger").select("created_at, feature, model, status, cost_usd, cost_settled").eq("user_id", id).eq("key_source", "server").order("created_at", { ascending: false }).limit(100),
-    readAccountTypes(id),
   ]);
   if (!auth?.user || !profile) return null;
   const now = new Date().toISOString();
@@ -160,10 +149,9 @@ export async function loadPerson(id: string): Promise<PersonDetail | null> {
     email: auth.user.email ?? null,
     createdAt: auth.user.created_at ?? null,
     lastSignIn: auth.user.last_sign_in_at ?? null,
-    plan: profile.plan === "pro" || (!!proUntil && Date.parse(proUntil) > Date.now()) ? "pro" : "free",
+    plan: planOf(profile.plan, proUntil),
     isAdmin: profile.is_admin === true,
     proUntil,
-    accountType: types.get(id) ?? "standard",
     tokens: { total: live.reduce((n, l) => n + (l.remaining as number), 0), monthly: sum("pro"), bought: sum("topup"), free: sum("signup"), added: sum("admin") },
     orders: (orders.data ?? []) as PersonDetail["orders"],
     activity,

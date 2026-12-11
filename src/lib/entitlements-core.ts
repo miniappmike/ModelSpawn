@@ -1,9 +1,9 @@
 import { FREE_LIMITS, type AllowanceKey, type ProFeature } from "./limits";
 import { LimitReachedError } from "./errors";
-import type { AccountType } from "./account-type";
 
 export interface EntitlementDeps {
-  getProfile(userId: string): Promise<{ plan: "free" | "pro"; is_admin: boolean; account_type?: AccountType } | null>;
+  /** plan "beta" is the Beta Tester plan: unlimited characters, otherwise treated as Free. */
+  getProfile(userId: string): Promise<{ plan: "free" | "pro" | "beta"; is_admin: boolean } | null>;
   /** Atomically uses one unit. Returns false when the limit is reached. */
   consume(userId: string, key: AllowanceKey, limit: number): Promise<boolean>;
   release(userId: string, key: AllowanceKey): Promise<void>;
@@ -26,15 +26,15 @@ export function createEntitlements(deps: EntitlementDeps) {
     isUnlimited,
 
     /**
-     * No character limit: Pro, admins and Beta Tester accounts. Must match enforce_character_limit() (migration 0041),
+     * No character limit: Pro, admins and the Beta Tester plan. Must match enforce_character_limit() (migration 0042),
      * which is what actually stops an extra character.
      */
     async hasUnlimitedCharacters(userId: string): Promise<boolean> {
       const p = await deps.getProfile(userId);
-      return !!p && (p.is_admin || p.plan === "pro" || p.account_type === "beta_tester");
+      return !!p && (p.is_admin || p.plan === "pro" || p.plan === "beta");
     },
 
-    /** The plan for daily allowances: admins aren't counted. */
+    /** The plan for daily allowances: admins aren't counted. Beta Testers count as free here (their daily caps, no Pro features). */
     async planOf(userId: string): Promise<"free" | "pro" | "admin"> {
       const p = await deps.getProfile(userId);
       return p?.is_admin ? "admin" : p?.plan === "pro" ? "pro" : "free";

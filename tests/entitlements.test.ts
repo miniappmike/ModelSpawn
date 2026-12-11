@@ -98,18 +98,18 @@ describe("unlimited characters", () => {
   const ent = (p: Awaited<ReturnType<EntitlementDeps["getProfile"]>>) =>
     createEntitlements({ getProfile: async () => p, consume: async () => true, release: async () => {}, getUsage: async () => ({}) });
 
-  it("is for Pro, admins and Beta Testers only", async () => {
+  it("is for Pro, admins and the Beta Tester plan only", async () => {
     expect(await ent({ plan: "free", is_admin: false }).hasUnlimitedCharacters("u")).toBe(false);
-    expect(await ent({ plan: "free", is_admin: false, account_type: "standard" }).hasUnlimitedCharacters("u")).toBe(false);
-    expect(await ent({ plan: "free", is_admin: false, account_type: "beta_tester" }).hasUnlimitedCharacters("u")).toBe(true);
+    expect(await ent({ plan: "beta", is_admin: false }).hasUnlimitedCharacters("u")).toBe(true);
     expect(await ent({ plan: "pro", is_admin: false }).hasUnlimitedCharacters("u")).toBe(true);
     expect(await ent({ plan: "free", is_admin: true }).hasUnlimitedCharacters("u")).toBe(true);
     expect(await ent(null).hasUnlimitedCharacters("u")).toBe(false);
   });
 
-  it("doesn't make a Beta Tester Pro for anything else", async () => {
-    const e = ent({ plan: "free", is_admin: false, account_type: "beta_tester" });
+  it("treats the Beta Tester plan as Free for everything else", async () => {
+    const e = ent({ plan: "beta", is_admin: false });
     expect(await e.isUnlimited("u")).toBe(false);
+    expect(await e.planOf("u")).toBe("free");
     await expect(e.requirePro("u", "variants")).rejects.toBeInstanceOf(LimitReachedError);
   });
 });
