@@ -1,6 +1,7 @@
 "use client";
 
 import { RemoveButton } from "@/components/image-drop";
+import { PhotoCropper } from "@/components/photo-cropper";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clipboardImages, usePasteTarget } from "@/components/paste-router";
@@ -11,9 +12,10 @@ import type { UploadSlot } from "@/lib/images";
 import { viewImage } from "@/lib/panel-events";
 
 const MAX_BYTES = 15 * 1024 * 1024;
+const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export async function uploadImage(file: File, slot: UploadSlot, characterId?: string): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Use a JPEG, PNG or WebP image");
+  if (!TYPES.includes(file.type)) throw new Error("Use a JPEG, PNG or WebP image");
   if (file.size > MAX_BYTES) throw new Error("Image is over 15 MB");
   const ticket = await requestUpload();
   if ("error" in ticket) throw new Error(ticket.error);
@@ -92,8 +94,23 @@ export function ImageSlot({
     }
   }
 
-  async function add(files: FileList | File[] | null) {
+  // Her profile photo is cropped and zoomed first (owner, Dec 2026); the cropped square is what's uploaded.
+  const [cropping, setCropping] = useState<File | null>(null);
+
+  function add(files: FileList | File[] | null) {
     if (!files?.length) return;
+    if (slot === "profile_photo") {
+      const file = Array.from(files)[0];
+      if (!TYPES.includes(file.type)) return setError("Use a JPEG, PNG or WebP image");
+      setError(undefined);
+      setCropping(file);
+      if (input.current) input.current.value = "";
+      return;
+    }
+    void upload(files);
+  }
+
+  async function upload(files: FileList | File[]) {
     setBusy(true);
     setError(undefined);
     try {
@@ -136,7 +153,7 @@ export function ImageSlot({
 
   const full = max > 1 && current.length >= max;
   const box = useRef<HTMLDivElement>(null);
-  usePasteTarget(box, (f) => void add(f), full || busy);
+  usePasteTarget(box, (f) => add(f), full || busy || !!cropping);
   return (
     <div
       ref={box}
@@ -239,6 +256,17 @@ export function ImageSlot({
         </div>
       )}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+      {cropping && (
+        <PhotoCropper
+          file={cropping}
+          title={`Crop ${label.toLowerCase()}`}
+          onCancel={() => setCropping(null)}
+          onDone={(f) => {
+            setCropping(null);
+            void upload([f]);
+          }}
+        />
+      )}
     </div>
   );
 }
