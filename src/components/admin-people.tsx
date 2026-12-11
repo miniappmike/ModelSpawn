@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { PlanSwitch } from "@/components/admin-console";
 import { AccountTypeSwitch, BetaBadge } from "@/components/admin-account-type";
 import { ProBadge } from "@/components/pro-badge";
-import { TokenIcon } from "@/components/token-icon";
+import { QuickTokens } from "@/components/admin-quick-tokens";
 import { Input } from "@/components/ui/input";
 import type { UserStats } from "@/lib/admin-stats";
 import { cn } from "@/lib/utils";
@@ -76,7 +76,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
         <div>
           <h2 id="people-title" className="font-display text-lg font-bold text-neutral-50">People</h2>
           <p className="text-xs text-neutral-400 sm:text-sm">
-            {totals.people} people · {totals.pro} on Pro · {totals.beta} Beta {totals.beta === 1 ? "Tester" : "Testers"} · {totals.paying} have paid. Tap someone to see their activity and manage their tokens.
+            {totals.people} people · {totals.pro} on Pro · {totals.beta} Beta {totals.beta === 1 ? "Tester" : "Testers"} · {totals.paying} have paid. Press + beside someone's tokens to add some, or tap them to see their activity.
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
@@ -116,7 +116,6 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                   {u.accountType === "beta_tester" && <BetaBadge className="shrink-0" />}
                 </span>
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-400">
-                  <span className="inline-flex items-center gap-1 tabular-nums text-neutral-200"><TokenIcon className="h-3 w-3" />{e.tokens.toLocaleString()}</span>
                   {e.paidUsd > 0 && <span className="font-semibold tabular-nums text-emerald-300">${e.paidUsd.toFixed(2)} paid</span>}
                   <span>active {ago(u.lastActive)}</span>
                   {u.ownKey && <span className="text-emerald-300">Own AI key</span>}
@@ -126,6 +125,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
               <span className="flex shrink-0 flex-col items-end gap-1.5">
                 <PlanSwitch user={u} />
                 <AccountTypeSwitch user={u} />
+                <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} className="text-xs" />
               </span>
             </li>
           );
@@ -170,7 +170,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                   <td className="py-2 pr-3"><PlanSwitch user={u} /></td>
                   <td className="py-2 pr-3"><AccountTypeSwitch user={u} /></td>
                   <td className="py-2 pr-3 text-right">
-                    <span className="inline-flex items-center gap-1 tabular-nums text-neutral-100"><TokenIcon className="h-3.5 w-3.5" />{e.tokens.toLocaleString()}</span>
+                    <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} />
                   </td>
                   <td className={cn("py-2 pr-3 text-right tabular-nums", e.paidUsd > 0 ? "font-semibold text-emerald-300" : "text-neutral-500")}>
                     {e.paidUsd > 0 ? `$${e.paidUsd.toFixed(2)}` : "—"}

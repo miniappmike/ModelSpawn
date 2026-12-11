@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 /** Small "Beta" tag beside a person's email in Admin. */
 export function BetaBadge({ className }: { className?: string }) {
   return (
-    <span title="Beta Tester: no character limit" className={cn("rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300 ring-1 ring-amber-400/40", className)}>
+    <span title="Beta Tester: no character limit" className={cn("rounded-full bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-purple-200 ring-1 ring-purple-400/60", className)}>
       Beta
     </span>
   );
@@ -36,7 +36,7 @@ export function AccountTypeSwitch({ user }: { user: { id: string; email: string 
           router.refresh();
         });
       }}
-      className={cn("h-8 rounded-md border bg-neutral-950/60 px-2 text-xs", value === "beta_tester" ? "border-amber-400/50 text-amber-200" : "border-neutral-700")}
+      className={cn("h-8 rounded-md border bg-neutral-950/60 px-2 text-xs", value === "beta_tester" ? "border-purple-400/70 bg-purple-500/15 text-purple-100" : "border-neutral-700")}
     >
       {ACCOUNT_TYPES.map((t) => (
         <option key={t} value={t}>{ACCOUNT_TYPE_LABELS[t]}</option>
