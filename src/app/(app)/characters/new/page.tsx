@@ -16,7 +16,7 @@ export const maxDuration = 60;
 export default async function NewCharacterPage() {
   const { supabase, user } = await requireUser();
   const { count } = await supabase.from("characters").select("id", { count: "exact", head: true });
-  const atLimit = !(await entitlements.isUnlimited(user.id)) && (count ?? 0) >= FREE_LIMITS.characters;
+  const atLimit = !(await entitlements.hasUnlimitedCharacters(user.id)) && (count ?? 0) >= FREE_LIMITS.characters;
 
   if (atLimit) {
     return (

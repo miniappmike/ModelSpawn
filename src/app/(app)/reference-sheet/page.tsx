@@ -18,7 +18,7 @@ export default async function ReferenceSheetPage({ searchParams }: { searchParam
   const characters = rows.map((c) => ({ id: c.id, name: c.name, faceSheet: image(c.face_sheet_path), bodySheet: image(c.body_sheet_path), photo: photos.get(c.id) ?? null }));
 
   // The free plan allows one character, so a second persona can't be started from here.
-  const atLimit = !(await entitlements.isUnlimited(user.id)) && rows.length >= FREE_LIMITS.characters;
+  const atLimit = !(await entitlements.hasUnlimitedCharacters(user.id)) && rows.length >= FREE_LIMITS.characters;
 
   return (
     <div className="mx-auto max-w-4xl">

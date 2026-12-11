@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { entitlements } from "@/lib/entitlements";
 import { appConfigSchema, saveAppConfig, type AppConfigInput } from "@/lib/app-config";
 import { adminClient } from "@/lib/supabase/admin";
+import { isAccountType, type AccountType } from "@/lib/account-type";
 import { fulfillOrder, getOrder } from "@/lib/orders";
 import { fulfilPersonaOrder } from "@/lib/marketplace/persona-orders";
 import { connectTelegramBot, telegramEnabled, telegramStatus } from "@/lib/payments/telegram";
@@ -45,6 +46,22 @@ export async function setUserPlan(input: { userId: string; plan: "free" | "pro" 
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Couldn't change the plan." };
+  }
+}
+
+/** Switches someone's account type (Standard or Beta Tester). Beta Testers have no character limit. */
+export async function setAccountType(input: { userId: string; accountType: AccountType }): Promise<Result> {
+  try {
+    await requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(String(input?.userId)) || !isAccountType(input?.accountType)) return { ok: false, error: "That user couldn't be changed." };
+    const { data, error } = await adminClient().from("profiles").update({ account_type: input.accountType }).eq("id", input.userId).select("id");
+    if (error) return { ok: false, error: /account_type/.test(error.message) ? "Run migration 0041 in Supabase first." : "Couldn't change the account type. Try again." };
+    if (!data?.length) return { ok: false, error: "That user couldn't be found." };
+    revalidatePath("/admin");
+    revalidatePath(`/admin/people/${input.userId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't change the account type." };
   }
 }
 

@@ -22,8 +22,9 @@ export default async function CharactersPage() {
   }
 
   // The free-plan limit counts every character she has, listed or not.
-  const unlimited = await entitlements.isUnlimited(user.id);
-  const atLimit = !unlimited && (allCharacters?.length ?? 0) >= FREE_LIMITS.characters;
+  // Beta Testers have no character limit too, but duplicating stays a Pro feature.
+  const [unlimited, unlimitedCharacters] = await Promise.all([entitlements.isUnlimited(user.id), entitlements.hasUnlimitedCharacters(user.id)]);
+  const atLimit = !unlimitedCharacters && (allCharacters?.length ?? 0) >= FREE_LIMITS.characters;
   // An admin's characters that are on the marketplace (live, mid-checkout or sold) live there, not in this grid.
   let characters = allCharacters;
   const isAdmin = (await entitlements.planOf(user.id)) === "admin";
