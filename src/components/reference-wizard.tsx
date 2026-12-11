@@ -80,14 +80,18 @@ const FACE_MAKERS = [
   { name: "ChatGPT", href: "https://chatgpt.com/" },
 ];
 
-/** The progress line across the top: numbered steps, done ones ticked and tappable to go back. */
-function Stepper({ step, reached, onGo }: { step: number; reached: number; onGo: (n: number) => void }) {
+/**
+ * The progress line across the top: numbered steps, done ones ticked and tappable to go back. Once a face photo is
+ * added, the Face photo step shows it in place of its circle, so her face stays in view through every step.
+ */
+function Stepper({ step, reached, onGo, face }: { step: number; reached: number; onGo: (n: number) => void; face?: string }) {
   return (
     <ol aria-label="Steps" className="flex items-start">
       {STEPS.map((s, i) => {
         const done = s.id < step;
         const on = s.id === step;
         const can = s.id <= reached && !on;
+        const thumb = s.id === 1 ? face : undefined;
         return (
           <li key={s.id} className="flex min-w-0 flex-1 items-start">
             <button
@@ -97,21 +101,44 @@ function Stepper({ step, reached, onGo }: { step: number; reached: number; onGo:
               aria-current={on ? "step" : undefined}
               className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 disabled:cursor-default"
             >
-              <span
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold transition-all duration-300",
-                  on && "glow-brand scale-110 border-brand-500 bg-brand-500 text-white",
-                  done && "border-emerald-400/60 bg-emerald-500/20 text-emerald-300",
-                  !on && !done && "border-neutral-700 bg-neutral-900 text-neutral-500",
-                  can && "group-hover:border-neutral-500",
-                )}
-              >
-                {done ? (
-                  <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m4.5 10.5 3.5 3.5 7.5-8" />
-                  </svg>
+              {/* Every step sits in a row as tall as the face thumbnail (once there is one), so circles, lines and labels line up. */}
+              <span className={cn("flex items-center justify-center", face ? "h-12 sm:h-14" : "h-9")}>
+                {thumb ? (
+                  <span
+                    className={cn(
+                      "relative h-12 w-12 shrink-0 rounded-full border-2 transition-all duration-300 sm:h-14 sm:w-14",
+                      on ? "glow-brand scale-110 border-brand-500" : "border-emerald-400/70",
+                      can && "group-hover:border-neutral-300",
+                    )}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a local blob preview of her upload */}
+                    <img src={thumb} alt="" className="h-full w-full rounded-full object-cover" />
+                    {done && (
+                      <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-neutral-950 bg-emerald-500 text-white">
+                        <svg viewBox="0 0 20 20" className="h-3 w-3 fill-none stroke-current" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                        </svg>
+                      </span>
+                    )}
+                  </span>
                 ) : (
-                  s.id
+                <span
+                  className={cn(
+                    "flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold transition-all duration-300",
+                    on && "glow-brand scale-110 border-brand-500 bg-brand-500 text-white",
+                    done && "border-emerald-400/60 bg-emerald-500/20 text-emerald-300",
+                    !on && !done && "border-neutral-700 bg-neutral-900 text-neutral-500",
+                    can && "group-hover:border-neutral-500",
+                  )}
+                >
+                  {done ? (
+                    <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 fill-none stroke-current" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                    </svg>
+                  ) : (
+                    s.id
+                  )}
+                </span>
                 )}
               </span>
               <span className={cn("max-w-full truncate px-1 text-center text-[11px] font-semibold leading-tight sm:text-xs", on ? "text-neutral-50" : done ? "text-neutral-300" : "text-neutral-500")}>
@@ -119,7 +146,7 @@ function Stepper({ step, reached, onGo }: { step: number; reached: number; onGo:
                 <span className="max-sm:hidden">{s.label}</span>
               </span>
             </button>
-            {i < STEPS.length - 1 && <span aria-hidden="true" className={cn("mt-[17px] h-0.5 w-4 shrink-0 rounded-full transition-colors duration-500 sm:w-10", s.id < step ? "bg-emerald-400/50" : "bg-neutral-800")} />}
+            {i < STEPS.length - 1 && <span aria-hidden="true" className={cn(face ? "mt-[23px] sm:mt-[27px]" : "mt-[17px]", "h-0.5 w-4 shrink-0 rounded-full transition-colors duration-500 sm:w-10", s.id < step ? "bg-emerald-400/50" : "bg-neutral-800")} />}
           </li>
         );
       })}
@@ -318,7 +345,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   return (
     <div id="wz-top" className="mt-5 flex scroll-mt-20 flex-col gap-5 max-sm:mt-3 max-sm:gap-4">
       <div className="panel p-4 pb-3 max-sm:rounded-3xl max-sm:p-3">
-        <Stepper step={step} reached={character && (savedFace || faceSheetUpload?.path || madeFace) ? STEPS.length : reached} onGo={go} />
+        <Stepper step={step} reached={character && (savedFace || faceSheetUpload?.path || madeFace) ? STEPS.length : reached} onGo={go} face={facePhoto?.error ? undefined : facePhoto?.preview} />
       </div>
 
       {step === 1 && (
