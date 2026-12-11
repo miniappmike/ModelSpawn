@@ -1,8 +1,9 @@
 import { FREE_LIMITS, type AllowanceKey, type ProFeature } from "./limits";
 import { LimitReachedError } from "./errors";
+import type { AccountType } from "./account-type";
 
 export interface EntitlementDeps {
-  getProfile(userId: string): Promise<{ plan: "free" | "pro"; is_admin: boolean } | null>;
+  getProfile(userId: string): Promise<{ plan: "free" | "pro"; is_admin: boolean; account_type?: AccountType } | null>;
   /** Atomically uses one unit. Returns false when the limit is reached. */
   consume(userId: string, key: AllowanceKey, limit: number): Promise<boolean>;
   release(userId: string, key: AllowanceKey): Promise<void>;
@@ -23,6 +24,15 @@ export function createEntitlements(deps: EntitlementDeps) {
 
   return {
     isUnlimited,
+
+    /**
+     * No character limit: Pro, admins and Beta Tester accounts. Must match enforce_character_limit() (migration 0041),
+     * which is what actually stops an extra character.
+     */
+    async hasUnlimitedCharacters(userId: string): Promise<boolean> {
+      const p = await deps.getProfile(userId);
+      return !!p && (p.is_admin || p.plan === "pro" || p.account_type === "beta_tester");
+    },
 
     /** The plan for daily allowances: admins aren't counted. */
     async planOf(userId: string): Promise<"free" | "pro" | "admin"> {

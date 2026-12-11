@@ -4,6 +4,7 @@ import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PlanSwitch } from "@/components/admin-console";
+import { AccountTypeSwitch, BetaBadge } from "@/components/admin-account-type";
 import { ProBadge } from "@/components/pro-badge";
 import { TokenIcon } from "@/components/token-icon";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import type { UserStats } from "@/lib/admin-stats";
 import { cn } from "@/lib/utils";
 
 type Extras = Record<string, { tokens: number; paidUsd: number; paidOrders: number }>;
-type Show = "all" | "free" | "pro" | "admin" | "paying" | "active7" | "ownkey" | "limit";
+type Show = "all" | "free" | "pro" | "beta" | "admin" | "paying" | "active7" | "ownkey" | "limit";
 type Sort = "active" | "newest" | "tokens" | "paid" | "cost" | "prompts";
 
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`);
@@ -37,6 +38,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
       switch (show) {
         case "free": return !u.is_admin && u.plan === "free";
         case "pro": return !u.is_admin && u.plan === "pro";
+        case "beta": return u.accountType === "beta_tester";
         case "admin": return u.is_admin;
         case "paying": return ex(u.id).paidOrders > 0;
         case "active7": return !!u.lastActive && Date.parse(u.lastActive) >= week;
@@ -62,7 +64,8 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
   const totals = useMemo(() => {
     const paying = users.filter((u) => ex(u.id).paidOrders > 0).length;
     const pro = users.filter((u) => !u.is_admin && u.plan === "pro").length;
-    return { people: users.length, paying, pro };
+    const beta = users.filter((u) => u.accountType === "beta_tester").length;
+    return { people: users.length, paying, pro, beta };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [users, extras]);
 
@@ -73,7 +76,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
         <div>
           <h2 id="people-title" className="font-display text-lg font-bold text-neutral-50">People</h2>
           <p className="text-xs text-neutral-400 sm:text-sm">
-            {totals.people} people · {totals.pro} on Pro · {totals.paying} have paid. Tap someone to see their activity and manage their tokens.
+            {totals.people} people · {totals.pro} on Pro · {totals.beta} Beta {totals.beta === 1 ? "Tester" : "Testers"} · {totals.paying} have paid. Tap someone to see their activity and manage their tokens.
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
@@ -82,6 +85,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
             <option value="all">Everyone</option>
             <option value="free">Free plan</option>
             <option value="pro">Pro</option>
+            <option value="beta">Beta Testers</option>
             <option value="admin">Admins</option>
             <option value="paying">Have paid</option>
             <option value="active7">Active in 7 days</option>
@@ -109,6 +113,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate text-sm font-semibold text-neutral-50">{u.email ?? u.id.slice(0, 8)}</span>
                   {u.plan === "pro" && !u.is_admin && <ProBadge className="shrink-0" />}
+                  {u.accountType === "beta_tester" && <BetaBadge className="shrink-0" />}
                 </span>
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-400">
                   <span className="inline-flex items-center gap-1 tabular-nums text-neutral-200"><TokenIcon className="h-3 w-3" />{e.tokens.toLocaleString()}</span>
@@ -118,18 +123,22 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                   {proPass && <span className="text-[#ff8fc0]">Pro until {day(u.proUntil)}</span>}
                 </span>
               </Link>
-              <span className="shrink-0"><PlanSwitch user={u} /></span>
+              <span className="flex shrink-0 flex-col items-end gap-1.5">
+                <PlanSwitch user={u} />
+                <AccountTypeSwitch user={u} />
+              </span>
             </li>
           );
         })}
         {!list.length && <li className="py-6 text-center text-sm text-neutral-500">Nobody matches.</li>}
       </ul>
       <div className="-mx-5 hidden overflow-x-auto px-5 sm:block">
-        <table className="w-full min-w-[880px] text-sm">
+        <table className="w-full min-w-[1000px] text-sm">
           <thead>
             <tr className="border-b border-neutral-800 text-left text-xs text-neutral-400">
               <th className="py-2 pr-3 font-medium">Person</th>
               <th className="py-2 pr-3 font-medium">Plan</th>
+              <th className="py-2 pr-3 font-medium">Account type</th>
               <th className="py-2 pr-3 text-right font-medium">Tokens</th>
               <th className="py-2 pr-3 text-right font-medium">Paid</th>
               <th className="py-2 pr-3 text-right font-medium">Your cost 30d</th>
@@ -151,6 +160,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                         {u.email ?? u.id.slice(0, 8)}
                       </Link>
                       {u.plan === "pro" && !u.is_admin && <ProBadge className="shrink-0" />}
+                  {u.accountType === "beta_tester" && <BetaBadge className="shrink-0" />}
                     </span>
                     <span className="flex gap-2 text-[11px]">
                       {u.ownKey && <span className="text-emerald-300">Own AI key</span>}
@@ -158,6 +168,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                     </span>
                   </td>
                   <td className="py-2 pr-3"><PlanSwitch user={u} /></td>
+                  <td className="py-2 pr-3"><AccountTypeSwitch user={u} /></td>
                   <td className="py-2 pr-3 text-right">
                     <span className="inline-flex items-center gap-1 tabular-nums text-neutral-100"><TokenIcon className="h-3.5 w-3.5" />{e.tokens.toLocaleString()}</span>
                   </td>
@@ -174,7 +185,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
             })}
             {!list.length && (
               <tr>
-                <td colSpan={8} className="py-6 text-center text-neutral-500">Nobody matches.</td>
+                <td colSpan={9} className="py-6 text-center text-neutral-500">Nobody matches.</td>
               </tr>
             )}
           </tbody>
