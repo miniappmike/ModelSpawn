@@ -72,7 +72,7 @@ export async function loadPeopleExtras(): Promise<Record<string, { tokens: numbe
   const row = (id: string) => (out[id] ??= { tokens: 0, paidUsd: 0, paidOrders: 0 });
   for (const l of lots.data ?? []) if (!l.expires_at || (l.expires_at as string) > now) row(l.user_id as string).tokens += l.remaining as number;
   for (const o of orders.data ?? []) {
-    if (!o.user_id || (o.provider !== "telegram" && o.provider !== "nowpayments")) continue;
+    if (!o.user_id || (o.provider !== "telegram" && o.provider !== "nowpayments" && o.provider !== "base")) continue;
     const r = row(o.user_id as string);
     r.paidOrders++;
     r.paidUsd += o.provider === "telegram" ? ((o.amount_stars as number | null) ?? 0) * STAR_PAYOUT_USD : (o.amount_cents as number) / 100;

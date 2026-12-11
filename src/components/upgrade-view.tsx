@@ -14,6 +14,7 @@ import { closeTab, openPayment, reserveTab } from "@/lib/payment-tab";
 import { TelegramPayDialog } from "@/components/telegram-pay-dialog";
 import type { PayMethod, PayMethods } from "@/lib/payments/methods";
 import { TokenIcon } from "@/components/token-icon";
+import { useBasePay } from "@/lib/payments/use-base-pay";
 
 type Choice = "free" | "pro";
 
@@ -48,6 +49,8 @@ export function UpgradeView({
   const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
   const [, start] = useTransition();
   const [busy, setBusy] = useState<PayMethod | null>(null);
+  const [baseText, setBaseText] = useState<string>();
+  const basePay = useBasePay({ eager: methods.base });
   const firstMonth = !bonusNote && !isPro;
   const credits = firstMonth ? PRO.firstMonthCredits : PRO.monthlyCredits;
 
@@ -62,6 +65,16 @@ export function UpgradeView({
   function pay(method: PayMethod) {
     setMsg(undefined);
     if (method === "telegram") return setTelegramOpen(true);
+    if (method === "base") {
+      // Base Pay: a popup on this page, then Pro is switched on here once the payment is checked on Base.
+      setBusy("base");
+      void basePay.run({ input: { kind: "pro" }, cents: PRO.priceCents, what: "Pro (30 days)", onStage: setBaseText }).then((r) => {
+        setBusy(null);
+        setMsg(r.ok ? { text: `Paid with Base. Pro is on and your ${credits} tokens are added.`, ok: true } : { text: r.error, ok: false });
+        if (r.ok) router.refresh();
+      });
+      return;
+    }
     setBusy(method);
     // Crypto opens in a new tab, so the site stays open here.
     const tab = reserveTab();
@@ -155,7 +168,7 @@ export function UpgradeView({
           <span className="border-t border-white/10" />
           <span>
             <span className="block font-semibold text-neutral-50">{dollars(PRO.priceCents)} / month</span>
-            <span className="mt-0.5 block text-sm text-neutral-400">{credits} tokens · Telegram or crypto</span>
+            <span className="mt-0.5 block text-sm text-neutral-400">{credits} tokens · {methods.base ? "Base, Telegram or crypto" : "Telegram or crypto"}</span>
           </span>
         </button>
       </div>
@@ -179,7 +192,7 @@ export function UpgradeView({
       <div className="mt-8 flex flex-col items-center gap-3">
         {choice === "pro" ? (
           <>
-            <ProPayButtons methods={methods} stars={PRO.stars} price={dollars(PRO.priceCents)} busy={busy} onPay={pay} />
+            <ProPayButtons methods={methods} stars={PRO.stars} price={dollars(PRO.priceCents)} busy={busy} baseText={baseText} onPay={pay} />
             <TelegramPayDialog open={telegramOpen} what="ModelSpawn Pro" stars={PRO.stars} onClose={closeTelegram} makeLink={telegramLink} />
           </>
         ) : (
@@ -194,7 +207,7 @@ export function UpgradeView({
         {msg && <p role="status" className={cn("max-w-md text-center text-sm", msg.ok ? "text-emerald-300" : "text-red-400")}>{msg.text}</p>}
         {bonusNote && !isPro && choice === "pro" && <p className="max-w-md text-center text-xs text-amber-300/90">{bonusNote}</p>}
         <p className="max-w-md text-center text-xs leading-relaxed text-neutral-500">
-          Paid with Telegram, Pro renews every 30 days until you cancel it in Telegram. Paid with crypto, it lasts 30 days and we remind you before it ends. Monthly tokens expire at the end of each 30 days; tokens you buy never expire.{" "}
+          Paid with Telegram, Pro renews every 30 days until you cancel it in Telegram. Paid with Base or crypto, it lasts 30 days and we remind you before it ends. Monthly tokens expire at the end of each 30 days; tokens you buy never expire.{" "}
           <Link href="/tokens" className="font-semibold text-neutral-300 underline-offset-4 hover:underline">Need more tokens?</Link>
         </p>
       </div>

@@ -10,12 +10,17 @@ import { PackPayButtons } from "@/components/pay-buttons";
 import { closeTab, openPayment, reserveTab } from "@/lib/payment-tab";
 import { TelegramPayDialog } from "@/components/telegram-pay-dialog";
 import type { PayMethod, PayMethods } from "@/lib/payments/methods";
+import { useBasePay } from "@/lib/payments/use-base-pay";
+import { useRouter } from "next/navigation";
 
-/** The four token packs, each with its ways to pay (Telegram Stars, crypto). Paying opens the provider's page. */
+/** The four token packs, each with its ways to pay (Base Pay, Telegram Stars, crypto). Base pays in a popup here; the others open the provider's page. */
 export function BuyPacks({ packs, methods }: { packs: CreditPack[]; methods: PayMethods }) {
   const [busy, setBusy] = useState<{ pack: string; method: PayMethod } | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
   const [, start] = useTransition();
+  const router = useRouter();
+  const [baseText, setBaseText] = useState<string>();
+  const basePay = useBasePay({ eager: methods.base });
 
   // Telegram first shows a short pop-up (with the guide), whose Continue to payment makes the link.
   const [telegramPack, setTelegramPack] = useState<CreditPack | null>(null);
@@ -28,6 +33,16 @@ export function BuyPacks({ packs, methods }: { packs: CreditPack[]; methods: Pay
 
   function pay(p: CreditPack, method: PayMethod) {
     if (method === "telegram") return setTelegramPack(p);
+    if (method === "base") {
+      setBusy({ pack: p.id, method });
+      setMsg(undefined);
+      void basePay.run({ input: { kind: "pack", packId: p.id }, cents: p.priceCents, what: `${p.credits} tokens`, onStage: setBaseText }).then((r) => {
+        setBusy(null);
+        setMsg(r.ok ? { text: `Paid with Base. Your ${p.credits.toLocaleString()} tokens are added.`, ok: true } : { text: r.error, ok: false });
+        if (r.ok) router.refresh();
+      });
+      return;
+    }
     setBusy({ pack: p.id, method });
     setMsg(undefined);
     // Crypto opens in a new tab, so the site stays open here.
@@ -78,6 +93,7 @@ export function BuyPacks({ packs, methods }: { packs: CreditPack[]; methods: Pay
                 featured={featured}
                 busy={busy?.pack === p.id ? busy.method : null}
                 disabled={busy !== null}
+                baseText={baseText}
                 onPay={(m) => pay(p, m)}
               />
             </div>

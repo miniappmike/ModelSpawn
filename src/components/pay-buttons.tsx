@@ -24,25 +24,48 @@ export function CryptoIcon({ className }: { className?: string }) {
 }
 
 const TELEGRAM_BG = "bg-gradient-to-r from-[#37aee2] to-[#1e96c8]";
+const BASE_BG = "bg-[#0000ff] text-white shadow-[0_12px_30px_-12px_rgb(40_60_255/0.9)]";
 
-/** Pro checkout: Telegram (card, Apple Pay, Google Pay, renews monthly) or crypto (30 days). */
+/** Base's mark: a rounded square. */
+export function BaseMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn("h-4 w-4 fill-current", className)}>
+      <rect x="4" y="4" width="16" height="16" rx="3.5" />
+    </svg>
+  );
+}
+
+/** Pro checkout: Base Pay (USDC, 30 days), Telegram (card, Apple Pay, Google Pay, renews monthly) or crypto (30 days). */
 export function ProPayButtons({
   methods,
   stars,
   price,
   busy,
+  baseText,
   onPay,
 }: {
   methods: PayMethods;
   stars: number;
   price: string;
   busy: PayMethod | null;
+  /** What to say on the Base button while it's paying. */
+  baseText?: string;
   onPay: (m: PayMethod) => void;
 }) {
   const card = "flex flex-col items-center gap-1 rounded-2xl px-5 py-3.5 text-center transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";
   methods = shown(methods);
   return (
     <div className={cn("grid w-full max-w-xl gap-3", methods.telegram && methods.crypto && "sm:grid-cols-2")}>
+      {methods.base && (
+        <button type="button" disabled={busy !== null} onClick={() => onPay("base")} className={cn(card, BASE_BG, "sm:col-span-2")}>
+          <span className="flex items-center gap-2 text-base font-semibold">
+            <BaseMark className="h-[18px] w-[18px]" /> {busy === "base" ? baseText ?? "Paying..." : "Pay with Base"}
+            <span className="rounded-full bg-white/20 px-1.5 py-px text-[10px] font-extrabold uppercase tracking-wide">Fastest</span>
+          </span>
+          <span className="text-sm font-semibold tabular-nums">{price} USDC for 30 days</span>
+          <span className="text-xs text-white/80">One tap from a Base or Coinbase account · no fees · renew when you like</span>
+        </button>
+      )}
       {methods.telegram && (
         <button type="button" disabled={busy !== null} onClick={() => onPay("telegram")} className={cn(card, TELEGRAM_BG, "text-white shadow-[0_12px_32px_-12px_rgb(42_171_238/0.8)]")}>
           <span className="flex items-center gap-2 text-base font-semibold"><PlaneIcon className="h-5 w-5" /> {busy === "telegram" ? "Opening Telegram..." : "Pay with Telegram"}</span>
@@ -69,6 +92,7 @@ export function PackPayButtons({
   featured,
   busy,
   disabled = false,
+  baseText,
   onPay,
 }: {
   methods: PayMethods;
@@ -77,11 +101,25 @@ export function PackPayButtons({
   featured?: boolean;
   busy: PayMethod | null;
   disabled?: boolean;
+  /** What to say on the Base button while it's paying. */
+  baseText?: string;
   onPay: (m: PayMethod) => void;
 }) {
   methods = shown(methods);
   return (
     <div className="mt-auto flex flex-col gap-2">
+      {methods.base && (
+        <button
+          type="button"
+          disabled={busy !== null || disabled}
+          onClick={() => onPay("base")}
+          title="One tap with USDC from a Base or Coinbase account. No fees; tokens are added in seconds."
+          className={cn("flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold transition hover:brightness-110 disabled:opacity-60", BASE_BG)}
+        >
+          <BaseMark className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{busy === "base" ? baseText ?? "Paying..." : `${price} · Base`}</span>
+        </button>
+      )}
       {methods.telegram && (
         <button
           type="button"

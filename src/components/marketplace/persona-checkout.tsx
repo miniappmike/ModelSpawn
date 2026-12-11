@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
-import { confirmBasePay, releaseCheckoutHold, reportBasePayWithoutOrder, startCheckout } from "@/app/(app)/billing/actions";
+import { releaseCheckoutHold, startCheckout } from "@/app/(app)/billing/actions";
 import { PayOptionList, payOptions, type PayOptionId } from "@/components/pay-options";
 import { MARK } from "@/lib/brand-mark";
 import { deviceId } from "@/lib/device-id";
 import { TELEGRAM_GUIDE_PATH } from "@/lib/links";
 import { formatPrice } from "@/lib/marketplace/view";
 import { closeTab, openPayment, reserveTab } from "@/lib/payment-tab";
-import { basePayAddress, basePayEnabled, basePayTestnet, usdcAmount } from "@/lib/payments/base-config";
+import { useBasePay } from "@/lib/payments/use-base-pay";
 import { PERSONA_HOLD_MINUTES, personaStars } from "@/lib/plans";
 import type { PayMethod } from "@/lib/payments/methods";
 import { useSheetDrag } from "@/lib/sheet-drag";
@@ -96,9 +96,9 @@ export function PersonaCheckout({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<{ id: PayOptionId; text: string } | null>(null);
   const [bought, setBought] = useState(false);
-  // Base's SDK, loaded when the panel opens so its popup can open straight from the tap (browsers block late popups).
-  const baseSdk = useRef<typeof import("@base-org/account") | null>(null);
-  const baseOn = basePayEnabled();
+  // Base Pay: its SDK is loaded when the panel opens, so the popup can open straight from the tap.
+  const basePay = useBasePay();
+  const baseOn = basePay.enabled;
   const [error, setError] = useState<string>();
   const [held, setHeld] = useState<{ until: string; url: string; method: PayMethod } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -128,9 +128,10 @@ export function PersonaCheckout({
     };
   }, [open]);
 
+  const { preload } = basePay;
   useEffect(() => {
-    if (open && baseOn && !baseSdk.current) import("@base-org/account").then((m) => (baseSdk.current = m)).catch(() => {});
-  }, [open, baseOn]);
+    if (open) preload();
+  }, [open, preload]);
 
   // While the sheet is up the page behind stays put, and the dock steps aside (see MobileDock).
   useEffect(() => {
@@ -165,43 +166,11 @@ export function PersonaCheckout({
    * the server checks the payment on Base and gives her to the buyer; this asks again every few seconds until it has.
    */
   async function payBase() {
-    const to = basePayAddress();
-    if (!to) return;
     setError(undefined);
-    setBusy({ id: "base", text: "Confirm in the Base popup..." });
-    const sdk = baseSdk.current ?? (await import("@base-org/account"));
-    const paying = sdk.pay({ amount: usdcAmount(priceCents), to, testnet: basePayTestnet(), telemetry: false });
-    const ordering = startCheckout({ kind: "persona", listingId }, deviceId(), "base");
-    let paymentId: string;
-    try {
-      paymentId = (await paying).id;
-    } catch {
-      const r = await ordering;
-      if (r.ok) void releaseCheckoutHold(listingId);
-      setBusy(null);
-      return setError(r.ok ? "Payment cancelled. Nothing was charged." : r.error);
-    }
-    const r = await ordering;
-    if (!r.ok) {
-      setBusy(null);
-      void reportBasePayWithoutOrder(paymentId, `${name} (${price})`);
-      return setError(`${r.error} Your payment went through, so the team has been told and will refund it.`);
-    }
-    setBusy({ id: "base", text: "Confirming on Base..." });
-    for (let i = 0; i < 20; i++) {
-      const c = await confirmBasePay(r.order.orderId, paymentId);
-      if (c.state === "paid") {
-        setBusy(null);
-        return setBought(true);
-      }
-      if (c.state === "failed") {
-        setBusy(null);
-        return setError(c.message);
-      }
-      await new Promise((ok) => setTimeout(ok, 3000));
-    }
+    const r = await basePay.run({ input: { kind: "persona", listingId }, cents: priceCents, what: `${name} (${price})`, onStage: (text) => setBusy({ id: "base", text }) });
     setBusy(null);
-    setError("Your payment is still confirming on Base. She'll be on your Characters page once it does; if not in a few minutes, contact support.");
+    if (r.ok) setBought(true);
+    else setError(r.error);
   }
 
   async function cancel() {
