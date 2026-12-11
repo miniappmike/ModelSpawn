@@ -10,6 +10,16 @@
  */
 export const INVITE_REWARD_TOKENS: number | null = null;
 
+/**
+ * Whether invites are open. While false, every invite button and menu row on the site (and the Telegram /invite reply)
+ * shows a "Soon" badge and leads nowhere, and the Tokens page card says "Coming soon" without the link. Links already
+ * shared still record sign-ups. Set to true once the reward is decided and paid.
+ */
+export const INVITES_LIVE = false;
+
+/** Tooltip and screen-reader text on the invite entry points while they are not live. */
+export const INVITES_SOON_TEXT = "Invite friends and earn free tokens. Coming soon.";
+
 /** Where the invite buttons lead: the card on the Tokens page. */
 export const INVITE_PATH = "/tokens#invite";
 

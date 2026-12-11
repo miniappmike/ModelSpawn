@@ -8,7 +8,8 @@ import { useApp } from "@/components/app-context";
 import { toggleGeneration } from "@/app/(app)/settings/api-keys/actions";
 import { cn } from "@/lib/utils";
 import { GET_KEY_PATH } from "@/lib/links";
-import { INVITE_PATH, INVITE_REWARD_TOKENS } from "@/lib/invites";
+import { INVITE_PATH, INVITE_REWARD_TOKENS, INVITES_LIVE, INVITES_SOON_TEXT } from "@/lib/invites";
+import { SoonBadge } from "@/components/soon-badge";
 import { Gift } from "lucide-react";
 
 const item =
@@ -163,15 +164,26 @@ export function ProfileMenu({ email, admin = false }: { email: string; admin?: b
               </button>
               <div role="separator" className="my-1 border-t border-neutral-800" />
               <Link href="/tokens" role="menuitem" onClick={close} className={item}>Tokens</Link>
-              <Link href={INVITE_PATH} role="menuitem" onClick={close} className={cn(item, "flex items-center justify-between gap-3 bg-iris-500/10 text-indigo-100 hover:bg-iris-500/20")}>
-                <span className="flex items-center gap-2">
-                  <Gift aria-hidden="true" className="h-4 w-4" />
-                  Invite friends
-                </span>
-                {INVITE_REWARD_TOKENS && (
-                  <span className="rounded-full border border-iris-400/50 bg-iris-500/30 px-2 text-xs font-semibold">+{INVITE_REWARD_TOKENS}</span>
-                )}
-              </Link>
+              {INVITES_LIVE ? (
+                <Link href={INVITE_PATH} role="menuitem" onClick={close} className={cn(item, "flex items-center justify-between gap-3 bg-iris-500/10 text-indigo-100 hover:bg-iris-500/20")}>
+                  <span className="flex items-center gap-2">
+                    <Gift aria-hidden="true" className="h-4 w-4" />
+                    Invite friends
+                  </span>
+                  {INVITE_REWARD_TOKENS && (
+                    <span className="rounded-full border border-iris-400/50 bg-iris-500/30 px-2 text-xs font-semibold">+{INVITE_REWARD_TOKENS}</span>
+                  )}
+                </Link>
+              ) : (
+                // Shown so people know it's coming, but not a link yet.
+                <div role="menuitem" aria-disabled="true" title={INVITES_SOON_TEXT} aria-label={INVITES_SOON_TEXT} className={cn(item, "flex cursor-default items-center justify-between gap-3 bg-iris-500/5 text-indigo-100/70 hover:bg-iris-500/5")}>
+                  <span className="flex items-center gap-2">
+                    <Gift aria-hidden="true" className="h-4 w-4" />
+                    Invite friends
+                  </span>
+                  <SoonBadge />
+                </div>
+              )}
               <Link href="/ledger" role="menuitem" onClick={close} className={item}>Ledger</Link>
               <Link href="/settings/api-keys" role="menuitem" onClick={close} className={item}>Settings</Link>
               {/* Only until they have a key; after that the guide stays in the footer. */}
