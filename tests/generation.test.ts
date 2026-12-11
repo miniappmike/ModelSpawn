@@ -86,7 +86,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { collectGeneration, parseGenerationRequest, quoteGeneration, startGeneration } from "@/lib/generation";
+import { collectGeneration, parseGenerationRequest, quoteGeneration, regenerateGeneration, startGeneration } from "@/lib/generation";
 import { ApiKeyRequiredError, LimitReachedError, UserFacingError } from "@/lib/errors";
 
 const U = "3f2b8c1e-4d5a-4e6f-8a7b-9c0d1e2f3a4b";
@@ -169,6 +169,35 @@ describe("one-off image model (the page's model box)", () => {
     await startGeneration(userClient(), verified, request({ model: "bytedance/seedream-5.5/edit" }));
     expect(h.submit.mock.calls[0][0]).toMatchObject({ apiKey: "sk-spicy-theirs", model: "bytedance/seedream-5.5/edit" });
     expect(db.rows[0]).toMatchObject({ model: "bytedance/seedream-5.5/edit" });
+  });
+});
+
+describe("Regenerate (the image viewer)", () => {
+  it("keeps the request on the row and runs it again as a new image, charged like the first, leaving the original", async () => {
+    h.own.mockResolvedValue(false); // tokens
+    const ref = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
+    await startGeneration(userClient(), verified, request({ clientRef: ref, meta: { target: `${U}/targets/t.jpg`, edit: "New pose: sitting" } }));
+    const first = db.rows[0];
+    expect(first.params.request).toMatchObject({ kind: "inject", characterId: C, resolution: "2k", meta: { target: `${U}/targets/t.jpg` } });
+    expect(first.params.request.clientRef).toBeUndefined();
+    first.status = "complete";
+
+    const r = await regenerateGeneration(userClient(), verified, first.id);
+    expect(r.generationId).toBe("g2");
+    expect(db.rows).toHaveLength(2);
+    expect(db.rows[0].status).toBe("complete"); // the original is untouched
+    expect(db.rows[1].params).toMatchObject({ regenerated_from: "g1", credits: 4, request: first.params.request });
+    expect(h.spend).toHaveBeenCalledTimes(2);
+    expect(h.spend).toHaveBeenLastCalledWith(U, 4, "image:inject");
+    expect(h.submit.mock.calls[1][0].input).toEqual(h.submit.mock.calls[0][0].input);
+  });
+
+  it("refuses images made before rows kept their request, and other people's images", async () => {
+    db.rows.push({ id: "old", user_id: U, status: "complete", params: { key_source: "server" } });
+    await expect(regenerateGeneration(userClient(), verified, "old")).rejects.toThrow(/made before Regenerate/);
+    db.rows.push({ id: "theirs", user_id: "someone-else", status: "complete", params: { request: request() } });
+    await expect(regenerateGeneration(userClient(), verified, "theirs")).rejects.toThrow(/couldn't be found/);
+    expect(h.submit).not.toHaveBeenCalled();
   });
 });
 

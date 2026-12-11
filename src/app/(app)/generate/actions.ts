@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { collectGeneration, quoteGeneration, startGeneration, type CollectResult } from "@/lib/generation";
+import { collectGeneration, quoteGeneration, regenerateGeneration, startGeneration, type CollectResult } from "@/lib/generation";
 import { toFailure, type AiFailure } from "@/lib/ai/failure";
 
 // The browser starts a generation, then asks about it every few seconds until it is done. Polling from here (instead of
@@ -49,5 +49,37 @@ export async function findGenerationByRef(clientRef: string): Promise<{ ok: true
     return { ok: true, generationId: (data?.id as string | undefined) ?? null };
   } catch {
     return { ok: true, generationId: null };
+  }
+}
+
+/** The viewer's Regenerate: runs this image's generation again as a new image (tokens are charged as for any run). */
+export async function regenerateImage(generationId: string, clientRef?: string): Promise<({ ok: true; generationId: string; free: boolean } | AiFailure)> {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(generationId)) return { ok: false, error: "That image couldn't be found." };
+    if (clientRef && !/^[0-9a-f-]{36}$/i.test(clientRef)) clientRef = undefined;
+    const { supabase, user } = await requireUser();
+    return { ok: true, ...(await regenerateGeneration(supabase, user, generationId, clientRef)) };
+  } catch (e) {
+    return toFailure(e);
+  }
+}
+
+/**
+ * What the viewer can offer for a generated image: the character it can be pinned to (not reference sheets), and
+ * whether it can be regenerated (its row kept the request) with the tokens the last run cost (null on own keys).
+ */
+export async function getImageInfo(generationId: string): Promise<{ pin: string | null; regen: boolean; tokens: number | null }> {
+  try {
+    const { supabase } = await requireUser();
+    const { data } = await supabase.from("generations").select("character_id, kind, status, params").eq("id", generationId).maybeSingle();
+    if (!data || data.status !== "complete") return { pin: null, regen: false, tokens: null };
+    const params = (data.params ?? {}) as { request?: unknown; credits?: number; key_source?: string };
+    return {
+      pin: data.character_id && data.kind !== "reference_sheet" ? (data.character_id as string) : null,
+      regen: !!params.request,
+      tokens: params.key_source === "server" && typeof params.credits === "number" ? params.credits : null,
+    };
+  } catch {
+    return { pin: null, regen: false, tokens: null };
   }
 }

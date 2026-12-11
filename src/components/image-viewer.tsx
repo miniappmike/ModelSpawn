@@ -7,14 +7,23 @@ import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/info-tip";
 import { EyeIcon } from "@/components/icons";
+import { RefreshCw } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { tokenGate } from "@/components/out-of-tokens";
 import { useToast } from "@/components/toast";
 import { PinToReferences } from "@/components/pin-to-references";
-import { getPinTarget } from "@/app/(app)/characters/pin-actions";
+import { getImageInfo, regenerateImage } from "@/app/(app)/generate/actions";
+import { checkGeneration, POLL_MS } from "@/lib/generation-check";
+import { rememberGeneration, forgetGeneration, waitOrWake } from "@/lib/pending-generations";
 import { deleteGeneration } from "@/app/(app)/history/actions";
-import { generationDeleted, SEND_TO_VARIANTS_EVENT, SEND_TO_VARIANTS_KEY, VIEW_IMAGE_EVENT, type ViewableImage } from "@/lib/panel-events";
+import { generationDeleted, reportGeneration, SEND_TO_VARIANTS_EVENT, SEND_TO_VARIANTS_KEY, VIEW_IMAGE_EVENT, type ViewableImage } from "@/lib/panel-events";
 
-// Which character each generated image can be pinned to, remembered so stepping between images shows Pin It at once.
-const pinCache = new Map<string, string | null>();
+// For each generated image: the character it can be pinned to and whether it can be regenerated (and for how many
+// tokens), remembered so stepping between images shows Pin It and Regenerate at once.
+type ImageInfo = Awaited<ReturnType<typeof getImageInfo>>;
+const infoCache = new Map<string, ImageInfo>();
+// How long Regenerate keeps checking a job from the viewer (about 10 minutes); the tray keeps checking after that.
+const REGEN_MAX_POLLS = 75;
 
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 8;
@@ -122,7 +131,7 @@ export function ImageViewer() {
     setDeleting(false);
     if (!r.ok) return show(r.error);
     generationDeleted(img.generationId);
-    pinCache.delete(img.generationId);
+    infoCache.delete(img.generationId);
     const list = img.gallery ?? [];
     const at = list.findIndex((x) => x.url === img.url);
     const rest = list.filter((x) => x.url !== img.url);
@@ -223,13 +232,12 @@ export function ImageViewer() {
   const [, pinTick] = useState(0);
   const galleryIds = (image?.gallery ?? []).map((x) => (x.generated ? x.generationId : null)).filter((x): x is string => !!x).join(",");
   useEffect(() => {
-    const ids = [...new Set([generationId, ...galleryIds.split(",")].filter((x): x is string => !!x && !pinCache.has(x)))];
+    const ids = [...new Set([generationId, ...galleryIds.split(",")].filter((x): x is string => !!x && !infoCache.has(x)))];
     if (!ids.length) return;
     let alive = true;
     void (async () => {
       for (const id of ids) {
-        const characterId = await getPinTarget(id);
-        pinCache.set(id, characterId);
+        infoCache.set(id, await getImageInfo(id));
         if (alive) pinTick((n) => n + 1);
       }
     })();
@@ -237,8 +245,80 @@ export function ImageViewer() {
       alive = false;
     };
   }, [generationId, galleryIds]);
-  const pinKnown = !!generationId && pinCache.has(generationId);
-  const pinCharacter = generationId ? pinCache.get(generationId) ?? null : null;
+  const pinKnown = !!generationId && infoCache.has(generationId);
+  const info = generationId ? infoCache.get(generationId) ?? null : null;
+  const pinCharacter = info?.pin ?? null;
+
+  // Regenerate: runs this image's generation again (same prompt, character, pictures and settings) as a new image
+  // beside it. The images being regenerated, by the original's generation id, so their button shows it's working.
+  const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
+  const setRegen = (id: string, on: boolean) =>
+    setRegenerating((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  async function regenerate(img: ViewableImage) {
+    const original = img.generationId;
+    if (!original || regenerating.has(original)) return;
+    setRegen(original, true);
+    const tray = { key: crypto.randomUUID(), label: img.title ? `${img.title} (again)` : "Regenerated", prompt: img.prompt ?? "" };
+    const started = await regenerateImage(original, crypto.randomUUID()).catch(
+      (): Awaited<ReturnType<typeof regenerateImage>> => ({ ok: false, error: "Couldn't start the image. Try again." }),
+    );
+    if (!started.ok) {
+      setRegen(original, false);
+      // Out of tokens opens the Out of Tokens pop-up (over the viewer); the message shows here either way.
+      return show(tokenGate(started.error));
+    }
+    const newId = started.generationId;
+    // The tray shows it generating (and keeps checking if this gives up), and a reload of the page picks it back up.
+    reportGeneration({ ...tray, state: "generating", generationId: newId });
+    rememberGeneration({ generationId: newId, key: tray.key, request: `regen:${original}`, path: location.pathname, label: tray.label, prompt: tray.prompt, startedAt: Date.now() });
+    for (let polls = 0, errors = 0; polls < REGEN_MAX_POLLS; polls++) {
+      await waitOrWake(POLL_MS);
+      const status = await checkGeneration(newId).catch(() => null);
+      if (!status) continue;
+      if (!status.ok) {
+        if (++errors < 3) continue;
+        forgetGeneration(newId);
+        reportGeneration({ ...tray, state: "failed", error: status.error });
+        setRegen(original, false);
+        return show(status.error);
+      }
+      errors = 0;
+      if (status.state === "failed") {
+        forgetGeneration(newId);
+        reportGeneration({ ...tray, state: "failed", error: status.error });
+        setRegen(original, false);
+        return show(status.error ?? "The new image failed. Nothing more was charged.");
+      }
+      if (status.state !== "complete") continue;
+      reportGeneration({ ...tray, state: "ready", url: status.url, downloadUrl: status.downloadUrl });
+      setRegen(original, false);
+      const made: ViewableImage = { url: status.url, downloadUrl: status.downloadUrl, prompt: img.prompt, title: img.title, generated: true, generationId: newId };
+      // Added to the gallery just after the original (which stays); shown at once if the original is still on screen.
+      setImage((cur) => {
+        if (!cur) return cur;
+        const list = cur.gallery?.length ? cur.gallery : [cur];
+        const at = list.findIndex((x) => x.generationId === original);
+        const gallery = at === -1 ? [...list, made] : [...list.slice(0, at + 1), made, ...list.slice(at + 1)];
+        if (cur.generationId === original) {
+          setNatural(null);
+          return { ...made, gallery };
+        }
+        return { ...cur, gallery };
+      });
+      show("New image added");
+      router.refresh();
+      return;
+    }
+    // Still running: the tray keeps checking and shows it when it's ready.
+    reportGeneration({ ...tray, state: "generating", generationId: newId, detached: true });
+    setRegen(original, false);
+    show("Still working on it. It will show up in the tray and in History when it's ready.");
+  }
 
   const close = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -603,6 +683,22 @@ export function ImageViewer() {
         {generationId && (
           <Button type="button" size="sm" variant="secondary" className={`text-red-300 ${action}`} disabled={deleting} onClick={() => void deleteCurrent(image)}>
             {deleting ? "Deleting…" : "Delete"}
+          </Button>
+        )}
+        {generationId && info?.regen && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            // Not `disabled` while working: it stays bright so the spinner reads as progress (clicks are ignored).
+            className={`gap-1.5 ${regenerating.has(generationId) ? "cursor-progress text-brand-200 ring-1 ring-brand-500/50" : ""} ${action}`}
+            aria-disabled={regenerating.has(generationId)}
+            aria-busy={regenerating.has(generationId)}
+            title={`Run the same prompt and settings again as a new image${info.tokens ? ` (${info.tokens} tokens)` : ""}. This one stays.`}
+            onClick={() => void regenerate(image)}
+          >
+            {regenerating.has(generationId) ? <Spinner className="h-4 w-4 text-brand-400" /> : <RefreshCw aria-hidden="true" className="h-4 w-4" />}
+            {regenerating.has(generationId) ? "Regenerating…" : "Regenerate"}
           </Button>
         )}
         {image.generated && (
