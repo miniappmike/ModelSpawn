@@ -527,3 +527,45 @@ main input:-webkit-autofill {
   height: 28px;
   border: 0;
 }
+
+/* Photo cropper zoom slider: pink fill up to the thumb (--fill), white thumb with a 44px touch area from the input's height. */
+.crop-zoom {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.crop-zoom::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--color-brand-500) var(--fill, 0%), rgb(64 64 64) var(--fill, 0%));
+}
+.crop-zoom::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgb(64 64 64);
+}
+.crop-zoom::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-brand-500);
+}
+.crop-zoom::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(232 38 94 / 0.35), 0 2px 6px rgb(0 0 0 / 0.5);
+}
+.crop-zoom::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(232 38 94 / 0.35), 0 2px 6px rgb(0 0 0 / 0.5);
+}
+.crop-zoom:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgb(232 38 94 / 0.8);
+}
