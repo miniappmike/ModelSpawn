@@ -57,8 +57,9 @@ const TILE: Record<PayOptionId, { className: string; icon: React.ReactNode }> = 
  * The ways to pay, in the order they're listed. To add a method (or take one away), add or remove its entry here and
  * its tile above; the Buy menus pick it up. The first usable method is the recommended one (highlighted).
  * `base`: whether Base Pay is set up (its wallet address is in the environment); its row is left out until it is.
+ * `pro`: Pro's wording (Telegram renews monthly; Base and crypto are 30-day passes renewed by hand).
  */
-export function payOptions({ priceCents, stars, base }: { priceCents: number; stars: number; base: boolean }): PayOption[] {
+export function payOptions({ priceCents, stars, base, pro = false }: { priceCents: number; stars: number; base: boolean; pro?: boolean }): PayOption[] {
   const usd = `$${(priceCents / 100).toLocaleString("en-US", { minimumFractionDigits: priceCents % 100 ? 2 : 0 })}`;
   const list: PayOption[] = [
     ...(base
@@ -66,25 +67,25 @@ export function payOptions({ priceCents, stars, base }: { priceCents: number; st
           {
             id: "base" as const,
             title: "USDC on Base",
-            detail: "One tap from a Base or Coinbase account",
+            detail: pro ? "One tap · 30 days, renew when you like" : "One tap from a Base or Coinbase account",
             price: usd,
             badges: ["Fastest", "No fees"],
-            tip: "Pays in a Base popup, right here: sign in with a passkey (or make a free Base account) and confirm. Uses USDC, a digital dollar, from your Base or Coinbase account. No fees or gas for you, and she's yours in seconds.",
+            tip: "Pays in a Base popup, right here: sign in with a passkey (or make a free Base account) and confirm. Uses USDC, a digital dollar, from your Base or Coinbase account. No fees or gas for you, and it's yours in seconds.",
           },
         ]
       : []),
     {
       id: "telegram",
       title: "Telegram Stars",
-      detail: "Card, Apple Pay or Google Pay in Telegram",
-      price: `⭐ ${stars.toLocaleString()}`,
+      detail: pro ? "Card, Apple Pay or Google Pay · renews monthly" : "Card, Apple Pay or Google Pay in Telegram",
+      price: `⭐ ${stars.toLocaleString()}${pro ? "/mo" : ""}`,
       badges: ["Apple Pay"],
       tip: "Opens Telegram (the app or web.telegram.org) to pay in Stars. Buy Stars there with a card, Apple Pay or Google Pay; Telegram's Star prices include its own fee.",
     },
     {
       id: "crypto",
       title: "Other crypto",
-      detail: "BTC, ETH, SOL, USDC and 100+ coins",
+      detail: pro ? "100+ coins · 30 days, renew when you like" : "BTC, ETH, SOL, USDC and 100+ coins",
       price: usd,
       tip: "Opens a NOWPayments page in a new tab. Pick a coin and send it from any wallet or exchange. Your wallet's network fee applies, and it takes a few minutes to confirm.",
     },
@@ -101,6 +102,22 @@ export function payOptions({ priceCents, stars, base }: { priceCents: number; st
   if (first) first.recommended = true;
   return list;
 }
+
+/** A small row of the methods' icons (under a Buy button), so buyers see the ways to pay before opening it. */
+export function MethodIcons({ options, className }: { options: PayOption[]; className?: string }) {
+  return (
+    <div className={cn("flex items-center justify-center gap-1.5 text-[11px] text-neutral-500", className)}>
+      {options.map((o) => (
+        <span key={o.id} title={o.soon ? `${o.title} (soon)` : o.title} className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] [&_svg]:h-3 [&_svg]:w-3", TILE[o.id].className, o.soon && "opacity-45")}>
+          {TILE[o.id].icon}
+        </span>
+      ))}
+      <span className="ml-1 truncate">{options.map((o) => SHORT[o.id]).join(" · ")}</span>
+    </div>
+  );
+}
+
+const SHORT: Record<PayOptionId, string> = { base: "USDC", telegram: "Stars", crypto: "crypto", card: "card soon" };
 
 /** An (i) that shows a short note on hover, focus or tap. */
 function InfoTip({ text, label }: { text: string; label: string }) {

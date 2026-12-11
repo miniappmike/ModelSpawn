@@ -3,18 +3,13 @@
 import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useState, useTransition } from "react";
-import { startCheckout } from "@/app/(app)/billing/actions";
+import { useState } from "react";
 import { ProGem, ProWord } from "@/components/pro-badge";
 import { FREE_CREDITS, PRO, dollars } from "@/lib/plans";
-import { deviceId } from "@/lib/device-id";
 import { cn } from "@/lib/utils";
-import { ProPayButtons } from "@/components/pay-buttons";
-import { closeTab, openPayment, reserveTab } from "@/lib/payment-tab";
-import { TelegramPayDialog } from "@/components/telegram-pay-dialog";
-import type { PayMethod, PayMethods } from "@/lib/payments/methods";
+import { CheckoutButton } from "@/components/checkout-button";
+import type { PayMethods } from "@/lib/payments/methods";
 import { TokenIcon } from "@/components/token-icon";
-import { useBasePay } from "@/lib/payments/use-base-pay";
 
 type Choice = "free" | "pro";
 
@@ -46,51 +41,8 @@ export function UpgradeView({
   const router = useRouter();
   const isPro = plan !== "free";
   const [choice, setChoice] = useState<Choice>("pro");
-  const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
-  const [, start] = useTransition();
-  const [busy, setBusy] = useState<PayMethod | null>(null);
-  const [baseText, setBaseText] = useState<string>();
-  const basePay = useBasePay({ eager: methods.base });
   const firstMonth = !bonusNote && !isPro;
   const credits = firstMonth ? PRO.firstMonthCredits : PRO.monthlyCredits;
-
-  // Opens the chosen payment page: Telegram (Stars) or NOWPayments (crypto). The order is delivered when they pay.
-  // Telegram first shows a short pop-up (with the guide), whose Continue to payment makes the link.
-  const [telegramOpen, setTelegramOpen] = useState(false);
-  const closeTelegram = useCallback(() => setTelegramOpen(false), []);
-  const telegramLink = async (): Promise<{ url: string } | { error: string }> => {
-    const r = await startCheckout({ kind: "pro" }, deviceId(), "telegram");
-    return r.ok && r.order.checkoutUrl ? { url: r.order.checkoutUrl } : { error: r.ok ? "Couldn't open the payment. Try again." : r.error };
-  };
-  function pay(method: PayMethod) {
-    setMsg(undefined);
-    if (method === "telegram") return setTelegramOpen(true);
-    if (method === "base") {
-      // Base Pay: a popup on this page, then Pro is switched on here once the payment is checked on Base.
-      setBusy("base");
-      void basePay.run({ input: { kind: "pro" }, cents: PRO.priceCents, what: "Pro (30 days)", onStage: setBaseText }).then((r) => {
-        setBusy(null);
-        setMsg(r.ok ? { text: `Paid with Base. Pro is on and your ${credits} tokens are added.`, ok: true } : { text: r.error, ok: false });
-        if (r.ok) router.refresh();
-      });
-      return;
-    }
-    setBusy(method);
-    // Crypto opens in a new tab, so the site stays open here.
-    const tab = reserveTab();
-    start(async () => {
-      const r = await startCheckout({ kind: "pro" }, deviceId(), method);
-      if (!r.ok || !r.order.checkoutUrl) {
-        closeTab(tab);
-        setBusy(null);
-        return setMsg({ text: r.ok ? "Couldn't open the payment. Try again." : r.error, ok: false });
-      }
-      if (openPayment(tab, r.order.checkoutUrl) === "tab") {
-        setBusy(null);
-        setMsg({ text: "The payment opened in a new tab. Pro and your tokens are added as soon as it confirms (usually a few minutes): refresh to see them.", ok: true });
-      }
-    });
-  }
 
   const card = "relative flex flex-col gap-3 rounded-2xl p-5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70";
   const radio = (on: boolean) => (
@@ -192,8 +144,22 @@ export function UpgradeView({
       <div className="mt-8 flex flex-col items-center gap-3">
         {choice === "pro" ? (
           <>
-            <ProPayButtons methods={methods} stars={PRO.stars} price={dollars(PRO.priceCents)} busy={busy} baseText={baseText} onPay={pay} />
-            <TelegramPayDialog open={telegramOpen} what="ModelSpawn Pro" stars={PRO.stars} onClose={closeTelegram} makeLink={telegramLink} />
+            {/* One branded button; the ways to pay open under it (a bottom sheet on phones). */}
+            <CheckoutButton
+              input={{ kind: "pro" }}
+              priceCents={PRO.priceCents}
+              stars={PRO.stars}
+              pro
+              title="Get ModelSpawn Pro"
+              subtitle={`${dollars(PRO.priceCents)} a month · ${credits} tokens`}
+              note="Cancel or renew any time"
+              label={<>Get Pro · {dollars(PRO.priceCents)}</>}
+              ariaLabel={`Get Pro for ${dollars(PRO.priceCents)}`}
+              icons
+              success={{ title: "Pro is on", body: `Your own keys, no daily limits, and ${credits} tokens are added.`, href: "/characters", hrefLabel: "Continue to app" }}
+              onPaid={() => router.refresh()}
+              className="w-full max-w-md"
+            />
           </>
         ) : (
           <button
@@ -204,7 +170,6 @@ export function UpgradeView({
             Continue to app
           </button>
         )}
-        {msg && <p role="status" className={cn("max-w-md text-center text-sm", msg.ok ? "text-emerald-300" : "text-red-400")}>{msg.text}</p>}
         {bonusNote && !isPro && choice === "pro" && <p className="max-w-md text-center text-xs text-amber-300/90">{bonusNote}</p>}
         <p className="max-w-md text-center text-xs leading-relaxed text-neutral-500">
           Paid with Telegram, Pro renews every 30 days until you cancel it in Telegram. Paid with Base or crypto, it lasts 30 days and we remind you before it ends. Monthly tokens expire at the end of each 30 days; tokens you buy never expire.{" "}
