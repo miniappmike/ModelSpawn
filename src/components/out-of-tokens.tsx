@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Gift, X } from "lucide-react";
+import { ArrowRight, Gift, X } from "lucide-react";
 import { INVITE_PATH, INVITES_LIVE, INVITES_SOON_TEXT, inviteLabel } from "@/lib/invites";
 import { SoonBadge } from "@/components/soon-badge";
 import { useApp } from "@/components/app-context";
@@ -101,8 +101,10 @@ export function OutOfTokens() {
           </div>
         )}
         {!pro && (
-          <Link href="/upgrade" onClick={close} className="relative mt-4 rounded-md text-sm text-neutral-400 underline-offset-4 transition-colors hover:text-neutral-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
+          // Looks like a link (pink, underlined, arrow) so it's clear it opens the Upgrade page.
+          <Link href="/upgrade" onClick={close} className="group relative mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-brand-300 underline decoration-brand-300/50 underline-offset-4 transition-colors hover:text-white hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
             Or go Pro for {PRO.monthlyCredits} tokens a month
+            <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         )}
       </div>
