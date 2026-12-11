@@ -6,7 +6,7 @@ import { useGeneration } from "@/components/app-context";
 import { CharacterPicker } from "@/components/character-picker";
 import { CopyOpen } from "@/components/copy-open";
 import { GenerateImage } from "@/components/generate-image";
-import { ImageDrop } from "@/components/image-drop";
+import { ImageDrop, RemoveButton } from "@/components/image-drop";
 import { uploadImage } from "@/components/image-slot";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -152,17 +152,7 @@ export function UgcTool({ characters, initialCharacterId }: { characters: UgcCha
                     <img src={p.preview} alt={`Product photo ${i + 1}`} className={`h-full w-full object-cover ${p.busy ? "opacity-50" : ""}`} />
                     {p.busy && <span className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold text-white">Uploading...</span>}
                     {p.error && <span className="absolute inset-x-0 bottom-0 bg-red-950/90 px-1 py-0.5 text-center text-[10px] text-red-200">{p.error}</span>}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        remove(p.id);
-                      }}
-                      aria-label={`Remove product photo ${i + 1}`}
-                      className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-sm leading-none text-white transition-colors hover:bg-black"
-                    >
-                      ×
-                    </button>
+                    <RemoveButton label={`Remove product photo ${i + 1}`} onClick={() => remove(p.id)} />
                   </li>
                 ))}
                 {Array.from({ length: MAX_PRODUCT_PHOTOS - products.length }, (_, i) => (

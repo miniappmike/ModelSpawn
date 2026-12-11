@@ -418,6 +418,10 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
               setImage({ file, preview: URL.createObjectURL(file) });
               setResult(null);
             }}
+            onClear={() => {
+              setImage(null);
+              setResult(null);
+            }}
           />
           {extras.map((x, i) => (
             <div key={i} className="flex flex-col gap-1">
@@ -431,22 +435,11 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
                   setExtras((list) => list.map((old, j) => (j === i ? { file, preview: URL.createObjectURL(file) } : old)));
                   setResult(null);
                 }}
+                onClear={() => {
+                  setExtras((list) => list.map((old, j) => (j === i ? null : old)));
+                  setResult(null);
+                }}
               />
-              {x && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="self-start"
-                  disabled={busy}
-                  onClick={() => {
-                    setExtras((list) => list.map((old, j) => (j === i ? null : old)));
-                    setResult(null);
-                  }}
-                >
-                  Remove
-                </Button>
-              )}
             </div>
           ))}
         </div>

@@ -14,6 +14,7 @@ import { clipboardImages, usePasteTarget } from "@/components/paste-router";
 import { FixRun, type ImageRef } from "@/components/likeness-panel";
 import { useGeneration } from "@/components/app-context";
 import { CopyOpen } from "@/components/copy-open";
+import { RemoveButton } from "@/components/image-drop";
 import { PasteIcon } from "@/components/icons";
 import { readClipboardImages } from "@/lib/clipboard";
 import { ScoreBar, ScoreRing } from "@/components/score-ring";
@@ -172,8 +173,11 @@ export function LikenessChecker({
         >
           <div className={`w-full ${picked ? "aspect-[4/3] max-sm:aspect-[4/5] max-sm:max-h-[55dvh]" : "aspect-[4/3] max-sm:aspect-[2/1]"}`}>
             {picked ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={picked.preview} alt="Image to check" className="h-full w-full animate-pop-in rounded-lg object-cover ring-1 ring-white/10" />
+              <div className="relative h-full w-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={picked.preview} alt="Image to check" className="h-full w-full animate-pop-in rounded-lg object-cover ring-1 ring-white/10" />
+                {!busy && <RemoveButton label="Remove the image to check" onClick={() => setPicked(null)} />}
+              </div>
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg bg-neutral-950/50 text-neutral-500 transition-colors group-hover:text-brand-400">
                 <span className="text-3xl font-light leading-none">+</span>

@@ -150,6 +150,7 @@ export function QuickGenerate({ mode, characters }: { mode: "edit"; characters: 
         preview={photo?.preview}
         disabled={photo?.busy}
         onPick={(f) => upload(f, setPhoto)}
+        onClear={() => setPhoto(null)}
         hint={mode === "edit" ? "The photo to edit, sent as @image1. Leave it empty to make an image from her references alone." : generation ? "The photo to put your character into. Click, drop, or paste with Ctrl+V." : "Only to show it in the list of images to attach. The prompt is the same either way."}
       />
       {photo?.busy && <p className="-mt-4 text-xs text-neutral-500">Uploading...</p>}
@@ -185,7 +186,7 @@ export function QuickGenerate({ mode, characters }: { mode: "edit"; characters: 
             <h2 className="text-sm font-medium">More images <span className="text-xs font-normal text-neutral-500">optional, up to {MAX_EDIT_EXTRAS}, sent after her references</span></h2>
             <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
               {extras.map((x, i) => (
-                <ImageDrop key={i} title={`Extra image ${i + 1}`} preview={x?.preview} disabled={x?.busy} onPick={(f) => upload(f, (p) => setExtras((l) => l.map((o, j) => (j === i ? p : o))))} />
+                <ImageDrop key={i} title={`Extra image ${i + 1}`} preview={x?.preview} disabled={x?.busy} onPick={(f) => upload(f, (p) => setExtras((l) => l.map((o, j) => (j === i ? p : o))))} onClear={() => setExtras((l) => l.map((o, j) => (j === i ? null : o)))} />
               ))}
             </div>
           </section>

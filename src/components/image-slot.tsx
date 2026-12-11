@@ -1,5 +1,6 @@
 "use client";
 
+import { RemoveButton } from "@/components/image-drop";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clipboardImages, usePasteTarget } from "@/components/paste-router";
@@ -232,15 +233,7 @@ export function ImageSlot({
               {slot === "reference" && idx === 0 && (
                 <span className="pointer-events-none absolute inset-x-1 top-1 rounded-md bg-brand-500/90 px-1 py-0.5 text-center text-[10px] font-semibold uppercase tracking-wide text-white">Cover</span>
               )}
-              <button
-                type="button"
-                aria-label="Remove image"
-                disabled={busy}
-                onClick={() => remove(img.path)}
-                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-neutral-100 text-xs text-neutral-900 shadow transition-colors hover:bg-brand-500 hover:text-white"
-              >
-                ×
-              </button>
+              {!busy && <RemoveButton label={`Remove ${label.toLowerCase()}${current.length > 1 ? ` ${idx + 1}` : ""}`} onClick={() => void remove(img.path)} small />}
             </div>
           ))}
         </div>
