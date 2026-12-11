@@ -5,6 +5,7 @@ import { clipboardImages, usePasteTarget } from "@/components/paste-router";
 import { readClipboardImages } from "@/lib/clipboard";
 import { PasteIcon, UploadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { useCropQueue } from "@/components/photo-cropper";
 
 /** The empty-picture mark: a framed plus. */
 function AddMark({ className = "h-7 w-7" }: { className?: string }) {
@@ -58,6 +59,7 @@ export function ImageDrop({
   gallery,
   full = false,
   onClear,
+  crop,
 }: {
   title: string;
   hint?: string;
@@ -73,15 +75,20 @@ export function ImageDrop({
   full?: boolean;
   /** Shows a remove (×) button on the picture: the parent empties the box. */
   onClear?: () => void;
+  /** Offers an optional crop (with Skip) before `onPick`; the value is the cropper's title. */
+  crop?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pasteError, setPasteError] = useState<string>();
   const box = useRef<HTMLElement>(null);
-  usePasteTarget(box, (f) => take(f), disabled);
+  const queue = useCropQueue((files) => files.forEach((f) => onPick(f)), crop);
+  usePasteTarget(box, (f) => take(f), disabled || queue.active);
   const take = (files: FileList | File[] | null) => {
     if (full) return;
     const images = files ? Array.from(files).filter((x) => x.type.startsWith("image/")) : [];
-    for (const f of multiple ? images : images.slice(0, 1)) onPick(f);
+    const picked = multiple ? images : images.slice(0, 1);
+    if (crop) queue.start(picked);
+    else for (const f of picked) onPick(f);
   };
   const open = () => {
     if (!disabled && !full) input.current?.click();
@@ -149,7 +156,7 @@ export function ImageDrop({
             onClick={async (e) => {
               e.stopPropagation();
               try {
-                onPick((await readClipboardImages())[0]);
+                take((await readClipboardImages()).slice(0, 1));
                 setPasteError(undefined);
               } catch (err) {
                 setPasteError(err instanceof Error ? err.message : "Couldn't paste.");
@@ -180,6 +187,7 @@ export function ImageDrop({
           </Button>
         </div>
       </div>
+      {queue.cropper}
       <input
         ref={input}
         type="file"

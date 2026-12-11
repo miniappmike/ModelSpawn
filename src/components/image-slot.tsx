@@ -1,7 +1,7 @@
 "use client";
 
 import { RemoveButton } from "@/components/image-drop";
-import { PhotoCropper } from "@/components/photo-cropper";
+import { PhotoCropper, useCropQueue } from "@/components/photo-cropper";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clipboardImages, usePasteTarget } from "@/components/paste-router";
@@ -96,6 +96,7 @@ export function ImageSlot({
 
   // Her profile photo is cropped and zoomed first (owner, Dec 2026); the cropped square is what's uploaded.
   const [cropping, setCropping] = useState<File | null>(null);
+  const queue = useCropQueue((files) => void upload(files), "Crop reference photo");
 
   function add(files: FileList | File[] | null) {
     if (!files?.length) return;
@@ -106,6 +107,15 @@ export function ImageSlot({
       setCropping(file);
       if (input.current) input.current.value = "";
       return;
+    }
+    if (slot === "reference") {
+      // Optional crop for each photo first (owner, Dec 2026); Skip keeps a photo whole.
+      const room = max === 1 ? 1 : max - current.length;
+      const picked = Array.from(files).filter((f) => TYPES.includes(f.type)).slice(0, room);
+      if (input.current) input.current.value = "";
+      if (!picked.length) return setError("Use a JPEG, PNG or WebP image");
+      setError(undefined);
+      return queue.start(picked);
     }
     void upload(files);
   }
@@ -153,7 +163,7 @@ export function ImageSlot({
 
   const full = max > 1 && current.length >= max;
   const box = useRef<HTMLDivElement>(null);
-  usePasteTarget(box, (f) => add(f), full || busy || !!cropping);
+  usePasteTarget(box, (f) => add(f), full || busy || !!cropping || queue.active);
   return (
     <div
       ref={box}
@@ -256,6 +266,7 @@ export function ImageSlot({
         </div>
       )}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+      {queue.cropper}
       {cropping && (
         <PhotoCropper
           file={cropping}

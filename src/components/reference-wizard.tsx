@@ -55,10 +55,10 @@ function usePhoto(slot: UploadSlot = "target") {
   return [photo, pick, setPhoto] as const;
 }
 
-function PhotoDrop({ title, hint, photo, onPick, onClear, layout }: { title: string; hint: string; photo: Photo | null; onPick: (f: File) => void; onClear: () => void; layout?: "row" | "tile" }) {
+function PhotoDrop({ title, hint, photo, onPick, onClear, layout, crop }: { title: string; hint: string; photo: Photo | null; onPick: (f: File) => void; onClear: () => void; layout?: "row" | "tile"; crop?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <ImageDrop title={title} hint={hint} preview={photo?.preview} disabled={photo?.busy} onPick={onPick} onClear={onClear} layout={layout} />
+      <ImageDrop title={title} hint={hint} preview={photo?.preview} disabled={photo?.busy} onPick={onPick} onClear={onClear} layout={layout} crop={crop} />
       {photo?.busy && <p className="text-xs text-neutral-500">Uploading...</p>}
       {photo?.error && <p role="alert" className="text-sm text-red-400">{photo.error}</p>}
     </div>
@@ -384,6 +384,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
             title="Face photo"
             hint={isNew ? "A clear, front-facing photo. Click, drop, or paste." : `Optional: ${character?.name} already has ${savedFace ? "a saved face sheet" : "no face sheet"}. Add a photo to make a new one.`}
             photo={facePhoto}
+            crop="Crop face photo"
             onPick={(f) => void pickFacePhoto(f)}
             onClear={() => setFacePhoto(null)}
           />
@@ -468,9 +469,9 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
       {step === 3 && character && (
         <StepCard n={3} title="Add her body" intro={`Add one, two or three full-body photos of the body you want ${character.name} to have: the same body from other angles, or different bodies to blend into one.`}>
           <div className="grid grid-cols-3 gap-2 sm:gap-3 [&>*]:min-w-0">
-            <PhotoDrop layout="tile" title="Body photo 1" hint="Full body, any angle." photo={body1} onPick={(f) => void pickBody1(f)} onClear={() => setBody1(null)} />
-            <PhotoDrop layout="tile" title="Body photo 2" hint="Optional." photo={body2} onPick={(f) => void pickBody2(f)} onClear={() => setBody2(null)} />
-            <PhotoDrop layout="tile" title="Body photo 3" hint="Optional." photo={body3} onPick={(f) => void pickBody3(f)} onClear={() => setBody3(null)} />
+            <PhotoDrop layout="tile" title="Body photo 1" crop="Crop body photo" hint="Full body, any angle." photo={body1} onPick={(f) => void pickBody1(f)} onClear={() => setBody1(null)} />
+            <PhotoDrop layout="tile" title="Body photo 2" crop="Crop body photo" hint="Optional." photo={body2} onPick={(f) => void pickBody2(f)} onClear={() => setBody2(null)} />
+            <PhotoDrop layout="tile" title="Body photo 3" crop="Crop body photo" hint="Optional." photo={body3} onPick={(f) => void pickBody3(f)} onClear={() => setBody3(null)} />
           </div>
           <p className="-mt-1 text-xs text-neutral-500">Up to {MAX_BODY_PHOTOS} photos. Her face comes from {face?.isSheet ? "her face sheet" : "her face photo"}.</p>
           {bodies.length > 1 && (
