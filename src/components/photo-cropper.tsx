@@ -1,31 +1,53 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { clampView, clampZoom, coverScale, cropRect, outputSize, zoomAround, MAX_ZOOM, MIN_ZOOM, type CropView } from "@/lib/crop";
+import { segItem, segTrack } from "@/components/ui/segmented";
+import { clampView, clampZoom, coverScale, cropRect, fitFrame, outputSize, zoomAround, MAX_ZOOM, MIN_ZOOM, OUTPUT_MAX, REFERENCE_OUTPUT_MAX, type CropView, type Frame } from "@/lib/crop";
+
+/** Shapes offered for reference photos. `null` is the photo's own shape. */
+const SHAPES: { label: string; aspect: number | null }[] = [
+  { label: "Original", aspect: null },
+  { label: "Square", aspect: 1 },
+  { label: "3:4", aspect: 3 / 4 },
+  { label: "9:16", aspect: 9 / 16 },
+];
 
 /**
- * Crop and zoom a photo before it is uploaded (her profile photo). Drag to move; pinch, the
- * slider, the buttons or the mouse wheel to zoom; arrow keys and +/- work too. The saved image is
- * the square inside the frame; the circle shows how it looks as her round avatar.
+ * Crop and zoom a photo before it is uploaded. Drag to move; pinch, the slider, the buttons or
+ * the mouse wheel to zoom; arrow keys and +/- work too. The saved image is what's inside the frame.
+ * "avatar" (her profile photo): a square frame with a circle guide, as her round avatar shows it.
+ * "photo" (reference photos): optional, with a choice of shape and a Skip that keeps the photo as it is.
  * A centred dialog on wider screens, a bottom sheet on phones.
  */
 export function PhotoCropper({
   file,
   title = "Crop profile photo",
+  mode = "avatar",
+  progress,
   onCancel,
   onDone,
+  onSkip,
 }: {
   file: File;
   title?: string;
+  mode?: "avatar" | "photo";
+  /** e.g. "Photo 2 of 3" when several were picked at once. */
+  progress?: string;
+  /** Closes without this photo. */
   onCancel: () => void;
   onDone: (cropped: File) => void;
+  /** Shows a Skip button that uses the photo uncropped. */
+  onSkip?: () => void;
 }) {
+  const avatar = mode === "avatar";
+  const [shape, setShape] = useState(0);
   const [src, setSrc] = useState<string>();
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
-  const [frame, setFrame] = useState(0);
+  // The space the frame can use: the dialog's width, and (for tall shapes) part of the screen's height.
+  const [space, setSpace] = useState<{ w: number; h: number } | null>(null);
   const [view, setView] = useState<CropView>({ zoom: 1, x: 0, y: 0 });
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -34,7 +56,7 @@ export function PhotoCropper({
   const img = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ dist: number; zoom: number; mid: { x: number; y: number }; view: CropView } | null>(null);
-  const frameRef = useRef(0);
+  const lastFrame = useRef<Frame | null>(null);
   const [moving, setMoving] = useState(false);
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -48,21 +70,35 @@ export function PhotoCropper({
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  // The frame's size follows the screen; keep the same part of the photo in it when it changes.
+  const area = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = stage.current;
+    const el = area.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const next = el.clientWidth;
-      const old = frameRef.current;
-      if (!next || old === next) return;
-      if (old) setView((v) => ({ ...v, x: (v.x * next) / old, y: (v.y * next) / old }));
-      frameRef.current = next;
-      setFrame(next);
-    });
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w) setSpace({ w, h: avatar ? w : Math.min(w * 1.3, window.innerHeight * 0.5) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [avatar]);
+
+  const aspect = avatar ? 1 : (SHAPES[shape].aspect ?? (natural ? natural.w / natural.h : 1));
+  const frame = useMemo<Frame | null>(() => (space ? fitFrame(aspect, space.w, space.h) : null), [space, aspect]);
+
+  // A new shape starts again from the whole photo; a resize keeps the same part of it in the frame.
+  useLayoutEffect(() => {
+    const old = lastFrame.current;
+    lastFrame.current = frame;
+    if (!old || !frame) return;
+    if (Math.abs(old.fw / old.fh - frame.fw / frame.fh) > 0.001) setView({ zoom: 1, x: 0, y: 0 });
+    else if (old.fw !== frame.fw) setView((v) => ({ ...v, x: (v.x * frame.fw) / old.fw, y: (v.y * frame.fh) / old.fh }));
+  }, [frame]);
 
   const set = useCallback(
     (v: CropView) => {
@@ -176,14 +212,14 @@ export function PhotoCropper({
     setSaving(true);
     try {
       const r = cropRect(view, natural.w, natural.h, frame);
-      const size = outputSize(r.size);
+      const out = outputSize(r.sw, r.sh, avatar ? OUTPUT_MAX : REFERENCE_OUTPUT_MAX);
       const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
+      canvas.width = out.width;
+      canvas.height = out.height;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("no canvas");
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img.current, r.sx, r.sy, r.size, r.size, 0, 0, size, size);
+      ctx.drawImage(img.current, r.sx, r.sy, r.sw, r.sh, 0, 0, out.width, out.height);
       // PNG keeps a transparent background; anything else saves as a JPEG.
       const type = file.type === "image/png" ? "image/png" : "image/jpeg";
       const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, 0.92));
@@ -200,7 +236,18 @@ export function PhotoCropper({
   const pct = Math.round(((view.zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100);
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex flex-col justify-end sm:items-center sm:justify-center sm:p-6">
+    // The dialog is portalled to <body>, but React still bubbles its events to the upload box that opened it: stop them here so a click doesn't reopen the file picker.
+    <div
+      className="fixed inset-0 z-[80] flex flex-col justify-end sm:items-center sm:justify-center sm:p-6"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      onPaste={(e) => e.stopPropagation()}
+      onDragOver={(e) => e.stopPropagation()}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
       <div aria-hidden="true" onClick={onCancel} className="absolute inset-0 animate-fade-in bg-black/75 backdrop-blur-sm" />
       <div
         ref={panel}
@@ -213,19 +260,32 @@ export function PhotoCropper({
         <button
           type="button"
           onClick={onCancel}
-          aria-label="Cancel"
+          aria-label={onSkip ? "Don't add this photo" : "Cancel"}
           className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-neutral-700/80 bg-neutral-800/80 text-neutral-300 transition-colors hover:bg-neutral-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
         >
           <X aria-hidden="true" className="h-[18px] w-[18px]" />
         </button>
         <div className="mb-4 pr-12">
+          {progress && <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-300">{progress}</p>}
           <h2 id="crop-title" className="font-display text-[19px] font-extrabold leading-tight text-neutral-50">{title}</h2>
           <p className="mt-0.5 text-[13px] text-neutral-400">
             <span className="[@media(pointer:coarse)]:hidden">Drag to move. Scroll or use the slider to zoom.</span>
             <span className="hidden [@media(pointer:coarse)]:inline">Drag to move. Pinch or use the slider to zoom.</span>
+            {onSkip && <> Optional: Skip keeps the whole photo.</>}
           </p>
         </div>
 
+        {!avatar && (
+          <div role="radiogroup" aria-label="Shape" className={`${segTrack} mb-3`}>
+            {SHAPES.map((s, i) => (
+              <button key={s.label} type="button" role="radio" aria-checked={shape === i} onClick={() => setShape(i)} className={segItem(shape === i)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div ref={area} className="flex w-full items-center justify-center" style={{ height: frame ? frame.fh : avatar ? undefined : 240 }}>
         <div
           ref={stage}
           role="application"
@@ -236,7 +296,8 @@ export function PhotoCropper({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onKeyDown={onKeyDown}
-          className={`relative aspect-square w-full touch-none select-none overflow-hidden rounded-2xl bg-neutral-950 ring-1 ring-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${moving ? "cursor-grabbing" : "cursor-grab"}`}
+          style={frame ? { width: frame.fw, height: frame.fh } : undefined}
+          className={`relative shrink-0 ${frame ? "" : "aspect-square w-full"} touch-none select-none overflow-hidden rounded-2xl bg-neutral-950 ring-1 ring-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${moving ? "cursor-grabbing" : "cursor-grab"}`}
         >
           {src && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -259,13 +320,14 @@ export function PhotoCropper({
             />
           )}
           {/* Darkens outside the circle (her round avatar); the full square is what's saved. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_9999px_rgb(0_0_0/0.55)] ring-2 ring-white/80" />
+          {avatar && <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_9999px_rgb(0_0_0/0.55)] ring-2 ring-white/80" />}
           <div aria-hidden="true" className={`pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 transition-opacity duration-200 ${moving ? "opacity-100" : "opacity-0"}`}>
             {Array.from({ length: 9 }, (_, i) => (
               <span key={i} className="border-[0.5px] border-white/25" />
             ))}
           </div>
           {!natural && !failed && <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">Loading photo...</div>}
+        </div>
         </div>
 
         <div className="mt-4 flex items-center gap-2.5">
@@ -318,8 +380,8 @@ export function PhotoCropper({
         )}
 
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <Button type="button" variant="secondary" size="lg" onClick={onCancel}>
-            Cancel
+          <Button type="button" variant="secondary" size="lg" onClick={onSkip ?? onCancel}>
+            {onSkip ? "Skip" : "Cancel"}
           </Button>
           <Button type="button" size="lg" disabled={!natural || saving || failed} onClick={save}>
             {saving ? "Saving..." : "Use photo"}
@@ -329,4 +391,37 @@ export function PhotoCropper({
     </div>,
     document.body,
   );
+}
+
+/**
+ * Optional crop for photos that are not her profile photo (reference photos, Create Model photos).
+ * `start(files)` shows the cropper for each file in turn; once all are cropped or skipped,
+ * `onReady` gets the files to upload (a photo closed with ✕ is left out). Render `cropper`.
+ */
+export function useCropQueue(onReady: (files: File[]) => void, title = "Crop photo") {
+  const [q, setQ] = useState<{ files: File[]; i: number; out: File[] } | null>(null);
+  const start = useCallback((files: File[]) => {
+    if (files.length) setQ({ files, i: 0, out: [] });
+  }, []);
+  function step(f: File | null) {
+    if (!q) return;
+    const out = f ? [...q.out, f] : q.out;
+    if (q.i + 1 < q.files.length) setQ({ ...q, i: q.i + 1, out });
+    else {
+      setQ(null);
+      if (out.length) onReady(out);
+    }
+  }
+  const cropper = q ? (
+    <PhotoCropper
+      mode="photo"
+      file={q.files[q.i]}
+      title={title}
+      progress={q.files.length > 1 ? `Photo ${q.i + 1} of ${q.files.length}` : undefined}
+      onCancel={() => step(null)}
+      onSkip={() => step(q.files[q.i])}
+      onDone={step}
+    />
+  ) : null;
+  return { start, cropper, active: !!q };
 }
