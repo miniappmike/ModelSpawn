@@ -10,6 +10,10 @@ import { createCryptoInvoice, nowpaymentsEnabled } from "@/lib/payments/nowpayme
 import { basePayEnabled } from "@/lib/payments/base-config";
 import { confirmBasePayment, reportStrayBasePayment, validPaymentId, type BaseConfirm } from "@/lib/payments/basepay";
 import type { PayMethod } from "@/lib/payments/methods";
+import { recentReceipts } from "@/lib/activity";
+import { creditBalance } from "@/lib/credits";
+import { loadProfile } from "@/lib/entitlements";
+import type { ReceiptsResult } from "@/lib/receipts";
 
 export type CheckoutResult = { ok: true; order: CreatedOrder } | { ok: false; error: string };
 
@@ -89,5 +93,22 @@ export async function reportBasePayWithoutOrder(paymentId: string, what: string)
     if (validPaymentId(paymentId)) await reportStrayBasePayment(user.id, paymentId, String(what).slice(0, 120));
   } catch {
     // Nothing more the page can do; the payment is still on Base for the admins to find.
+  }
+}
+
+/**
+ * For the Payment confirmed pop-up: token packs and Pro paid in the last two hours, with the balance and Pro end date
+ * as they are now. The page asks only while a payment is under way (or right after one), never on its own.
+ */
+export async function getMyReceipts(): Promise<ReceiptsResult | null> {
+  try {
+    const { user, supabase } = await requireUser();
+    await enforceRateLimit(user.id, "receipts", 30, 60);
+    const receipts = await recentReceipts(supabase, user.id);
+    if (!receipts.length) return { receipts, balance: null, proUntil: null };
+    const [balance, profile] = await Promise.all([creditBalance(user.id), loadProfile(user.id)]);
+    return { receipts, balance, proUntil: profile?.proUntil ?? null };
+  } catch {
+    return null;
   }
 }

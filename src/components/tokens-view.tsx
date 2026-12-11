@@ -28,7 +28,7 @@ export function TokensView({ s, emailConfirmed, methods, invite, justPaid = fals
 
       {justPaid && (
         <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-          Thanks! Your payment is on its way. Tokens and Pro are added as soon as it&apos;s confirmed: usually within a few minutes for crypto. Refresh this page to see them.
+          Thanks! Your payment is on its way. Tokens and Pro are added as soon as it&apos;s confirmed (usually within a few minutes for crypto), and a confirmation pops up on this page when it is.
         </p>
       )}
       <section className="panel grid gap-5 p-5 sm:grid-cols-[auto_1fr] sm:items-center" aria-label="Your balance">

@@ -4,6 +4,8 @@
 // MOCK=new shows a brand-new account, MOCK=done one that has finished every first step.
 // MOCK_VIDEO=/path/to/clip.webm gives the persona a preview video that plays (without it the video fails to load and her
 // page falls back to pictures only, which is also worth seeing).
+// MOCK_ACTIVITY=1 fills the Ledger's Activity feed (purchases, tokens, AI calls). MOCK_RECEIPT=pack or pro also makes
+// that the newest payment, so the Payment confirmed pop-up shows it (open a page with ?paid=1).
 const http = require('http');
 const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'preview@example.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const ch = (i, name, sheets = true) => ({ id: `2222222${i}-2222-4222-8222-222222222222`, user_id: user.id, name, profile: { face: 'Oval face, green eyes', hair: 'Long auburn hair', body: 'Athletic' }, profile_photo_path: `u/p${i}.png`, face_sheet_path: sheets ? `u/f${i}.png` : null, body_sheet_path: sheets ? `u/b${i}.png` : null, reference_paths: [`u/r${i}a.png`, `u/r${i}b.png`], x_reference_paths: [`u/x${i}a.png`, `u/x${i}b.png`], sheet_pack: null, created_at: `2026-10-0${i}T00:00:00Z`, updated_at: `2026-11-0${4 - i}T00:00:00Z`, sort_order: null });
@@ -11,14 +13,28 @@ const MODE = process.env.MOCK || 'mid';
 const gen = (i, hours) => ({ id: `3333333${i}-3333-4333-8333-333333333333`, character_id: i % 4 === 3 ? null : `2222222${(i % 3) + 1}-2222-4222-8222-222222222222`, kind: ['inject', 'variant', 'direct_swap', 'inject', 'edit'][i % 5], status: 'complete', model: 'seedream', prompt: 'A photo', error: null, output_path: `u/g${i}.png`, created_at: new Date(Date.now() - i * 3600e3).toISOString(), expires_at: new Date(Date.now() + hours * 3600e3).toISOString(), cost_usd: null, params: {} });
 const hist = (i) => ({ id: `6666666${String(i).padStart(2, '0')}-6666-4666-8666-666666666666`.slice(0, 36), character_id: '22222221-2222-4222-8222-222222222222', kind: ['inject', 'variant', 'carousel'][i % 3], label: ['Inject: bedroom mirror selfie', 'Variants: new outfit takes', 'Carousel: weekend slides'][i % 3], prompt: 'A candid smartphone photo of the woman from @image1 sitting on a sunlit window seat in a cream knit sweater, one knee pulled up, soft morning light from the left, natural skin texture, slight film grain, shallow depth of field, relaxed expression looking just off camera, casual and unposed.', image_path: `u/t${i}.png`, extra_image_paths: [], meta: {}, created_at: new Date(Date.now() - i * 5400e3).toISOString() });
 const LID = '44444444-4444-4444-8444-444444444444';
+const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
+const RECEIPT = process.env.MOCK_RECEIPT || '';
+const order = (id, kind, credits, cents, stars, provider, min, extra = {}) => ({ id, user_id: '11111111-1111-4111-8111-111111111111', kind, listing_id: null, credits, amount_cents: cents, amount_stars: stars, first_month_bonus: false, provider, status: 'paid', paid_at: ago(min), created_at: ago(min + 1), renews_order_id: null, ...extra });
+const ACTIVITY = !!process.env.MOCK_ACTIVITY || !!RECEIPT;
+const orders = !ACTIVITY ? [] : [
+  order('9f3c27a1-0000-4000-8000-000000000001', 'pack', 525, 2500, 1500, 'base', RECEIPT === 'pro' ? 300 : 3),
+  order('4b81d0e6-0000-4000-8000-000000000002', 'pro', 220, 999, 750, 'telegram', RECEIPT === 'pro' ? 2 : 26 * 60, { first_month_bonus: true }),
+  order('c07e5512-0000-4000-8000-000000000003', 'persona', 0, 14900, 11500, 'nowpayments', 3 * 24 * 60, { listing_id: LID }),
+].sort((a, b) => b.paid_at.localeCompare(a.paid_at));
+const spend = (i, amount, reason, min, refunded = false) => ({ id: `77777777-0000-4000-8000-00000000000${i}`, amount, reason, refunded_at: refunded ? ago(min - 1) : null, created_at: ago(min) });
+const call = (id, job, feature, model, cost, min, key = 'byok', status = 'succeeded') => ({ id, created_at: ago(min), platform: 'spicyapi', job, feature, model, key_source: key, status, cost_usd: cost, cost_known: true, input_tokens: 1200, output_tokens: 300, cost_source: 'provider', generation_id: null });
 const tables = {
   generations: MODE === 'new' ? [] : Array.from({ length: 30 }, (_, k) => gen(k + 1, 2 + k * 2.2)),
   prompt_history: MODE === 'new' ? [] : Array.from({ length: 13 }, (_, k) => hist(k + 1)),
   marketplace_listings: [{ id: LID, name: 'Nova', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: '2026-11-01T00:00:00Z', sold_at: null, public_profile: { tagline: 'Sunset-chasing travel creator with a film camera.', bio: '', tags: [] }, preview_video_path: `${LID}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webm` }],
   listing_images: [{ id: '55555555-5555-4555-8555-555555555555', listing_id: LID, storage_path: `${LID}/cover.png`, sort_order: 0 }],
-  api_ledger: MODE === 'done' ? [{ id: 1 }] : [],
+  api_ledger: ACTIVITY ? [call(41, 'image', 'image:inject', 'seedream-4', 0.03, 12), call(40, 'llm', 'prompt', 'deepseek/v4.1-flash/chat', 0.0007, 13), call(39, 'vision', 'likeness', 'gemini-2.5-flash', 0.0021, 70, 'server'), call(38, 'llm', 'profile', 'deepseek/v4.1-flash/chat', 0.0034, 27 * 60)] : MODE === 'done' ? [{ id: 1 }] : [],
+  orders,
+  credit_spends: ACTIVITY ? [spend(1, 4, 'image:inject', 11), spend(2, 1, 'prompt', 14), spend(3, 4, 'image:variant', 65, true), spend(4, 2, 'profile', 27 * 60 + 2)] : [],
+  credit_lots: ACTIVITY ? [{ id: '88888888-0000-4000-8000-000000000001', source: 'signup', amount: 20, note: null, created_at: ago(5 * 24 * 60), order_id: null }] : [],
   characters: MODE === 'new' ? [] : [ch(1, 'Ava Monroe'), ch(2, 'Lena'), ch(3, 'Mika Tanaka', false)].map((c, i) => (MODE === 'done' && i === 0 ? { ...c, reference_paths: [...c.reference_paths, 'u/pinned/x/p.png'] } : c)),
-  profiles: [{ id: user.id, plan: 'free', is_admin: false, pro_until: null, generation_enabled: true }],
+  profiles: [{ id: user.id, plan: 'free', is_admin: false, pro_until: RECEIPT === 'pro' ? new Date(Date.now() + 30 * 864e5).toISOString() : null, generation_enabled: true }],
 };
 const svg = (seed) => { const h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7); return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 55% 62%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360} 50% 30%)"/></linearGradient></defs><rect width="600" height="800" fill="url(#g)"/><circle cx="300" cy="300" r="120" fill="rgba(255,255,255,.35)"/><rect x="150" y="450" width="300" height="350" rx="120" fill="rgba(255,255,255,.3)"/></svg>`; };
 http.createServer((req, res) => {
@@ -38,7 +54,7 @@ http.createServer((req, res) => {
       return send(200, { signedURL: `/object/sign/${rest}?token=t` });
     }
     if (p.startsWith('/storage/v1')) return send(200, []);
-    if (p.startsWith('/rest/v1/rpc/')) { if (p.includes('marketplace_counts')) return send(200, [{ available: 12, sold: 30 }]); if (p.includes('listing_stats')) return send(200, [{ listing_id: LID, views: 240, likes: 31, rank: 1 }]); return send(200, p.includes('balance') ? 212 : null); }
+    if (p.startsWith('/rest/v1/rpc/')) { if (p.includes('marketplace_counts')) return send(200, [{ available: 12, sold: 30 }]); if (p.includes('listing_stats')) return send(200, [{ listing_id: LID, views: 240, likes: 31, rank: 1 }]); return send(200, p.includes('balance') ? (RECEIPT === 'pro' ? 238 : RECEIPT ? 563 : 212) : null); }
     if (p.startsWith('/rest/v1/')) {
       const t = p.slice('/rest/v1/'.length); let rows = tables[t] ?? [];
       const id = u.searchParams.get('id'); if (id && id.startsWith('eq.')) rows = rows.filter((r) => r.id === id.slice(3)); const kq = u.searchParams.get('kind'); if (kq && kq.startsWith('in.(')) { const ks = kq.slice(4, -1).split(','); rows = rows.filter((r) => ks.includes(r.kind)); } const cq = u.searchParams.get('character_id'); if (cq === 'is.null') rows = rows.filter((r) => !r.character_id); else if (cq && cq.startsWith('eq.')) rows = rows.filter((r) => r.character_id === cq.slice(3));
