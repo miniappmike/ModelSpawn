@@ -131,7 +131,10 @@ const toInput = (request: GenerationRequest, prepared: { prompt: string; imageUr
 
 export type StartResult = { generationId: string; free: boolean };
 
-export async function startGeneration(supabase: SupabaseClient, user: Actor, raw: unknown): Promise<StartResult> {
+/** What a generation's row keeps of its request, so the viewer's Regenerate can run it again as it was. */
+export const replayable = ({ clientRef: _ref, ...rest }: GenerationRequest) => rest;
+
+export async function startGeneration(supabase: SupabaseClient, user: Actor, raw: unknown, opts: { regenOf?: string } = {}): Promise<StartResult> {
   const request = parseGenerationRequest(raw);
   // 12 a minute leaves room for "Generate all" on the largest carousel (7 slides) or variant set (8).
   await enforceRateLimit(user.id, "image", 12, 60);
@@ -180,6 +183,9 @@ export async function startGeneration(supabase: SupabaseClient, user: Actor, raw
           ...(request.historyId ? { history_id: request.historyId } : {}),
           ...(request.kind === "group_photo" && request.meta?.group ? { group_ids: request.meta.group } : {}),
           ...(request.clientRef ? { client_ref: request.clientRef } : {}),
+          // The whole request (prompt, character, pictures, options), so Regenerate can run the same job again.
+          request: replayable(request),
+          ...(opts.regenOf ? { regenerated_from: opts.regenOf } : {}),
         },
       })
       .select("id")
@@ -229,6 +235,19 @@ export async function startGeneration(supabase: SupabaseClient, user: Actor, raw
     }
     throw e;
   }
+}
+
+/**
+ * Runs a finished generation again: the same request (prompt, character, pictures, options) as a new job and a new
+ * image, charged the way any generation is (the original is untouched). Images made before rows kept their request
+ * can't be run again.
+ */
+export async function regenerateGeneration(supabase: SupabaseClient, user: Actor, generationId: string, clientRef?: string): Promise<StartResult> {
+  const { data } = await supabase.from("generations").select("id, user_id, params").eq("id", generationId).maybeSingle();
+  const request = (data?.params as { request?: Record<string, unknown> } | null)?.request;
+  if (!data || data.user_id !== user.id) throw new UserFacingError("That image couldn't be found.");
+  if (!request) throw new UserFacingError("This image can't be regenerated: it was made before Regenerate was added.");
+  return startGeneration(supabase, user, { ...request, ...(clientRef ? { clientRef } : {}) }, { regenOf: generationId });
 }
 
 /** The price of a generation, or null when none applies (the free image has no price to show). */
