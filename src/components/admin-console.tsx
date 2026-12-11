@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/info-tip";
 import { saveSettings, setUserPlan, settleCharges } from "@/app/(app)/admin/actions";
-import type { AdminStats, FinanceStats, UserStats } from "@/lib/admin-stats";
+import type { AdminPlan, AdminStats, FinanceStats, UserStats } from "@/lib/admin-stats";
 import { featureLabel } from "@/lib/ledger-types";
 import { snapshotCsv, snapshotJson, snapshotMarkdown, type AdminSnapshot } from "@/lib/admin-export";
 import type { SweepResult } from "@/lib/ledger-sweep";
@@ -188,6 +188,9 @@ export function CapsForm({ config }: { config: Config }) {
   );
 }
 
+const PLAN_LABELS: Record<AdminPlan, string> = { free: "Free", pro: "Pro", beta: "Beta Tester" };
+
+/** Free, Pro or Beta Tester (unlimited characters, otherwise Free). Admins have everything, so they get a tag. */
 export function PlanSwitch({ user }: { user: Pick<UserStats, "id" | "email" | "plan" | "is_admin"> }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -198,18 +201,20 @@ export function PlanSwitch({ user }: { user: Pick<UserStats, "id" | "email" | "p
       value={user.plan}
       disabled={pending}
       onChange={(e) => {
-        const plan = e.target.value as "free" | "pro";
-        if (!window.confirm(`Move ${user.email ?? "this user"} to ${plan === "pro" ? "Pro" : "Free"}?`)) return;
+        const plan = e.target.value as AdminPlan;
+        const what = plan === "beta" ? "Beta Tester (unlimited characters, otherwise like Free)" : PLAN_LABELS[plan];
+        if (!window.confirm(`Move ${user.email ?? "this user"} to ${what}?`)) return;
         start(async () => {
           const r = await setUserPlan({ userId: user.id, plan });
           if (!r.ok) window.alert(r.error);
           router.refresh();
         });
       }}
-      className="h-8 rounded-md border border-neutral-700 bg-neutral-950/60 px-2 text-xs"
+      className={cn("h-8 rounded-md border bg-neutral-950/60 px-2 text-xs", user.plan === "beta" ? "border-purple-400/70 bg-purple-500/15 text-purple-100" : "border-neutral-700")}
     >
-      <option value="free">Free</option>
-      <option value="pro">Pro</option>
+      {(Object.keys(PLAN_LABELS) as AdminPlan[]).map((p) => (
+        <option key={p} value={p}>{PLAN_LABELS[p]}</option>
+      ))}
     </select>
   );
 }

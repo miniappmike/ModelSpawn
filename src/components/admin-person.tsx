@@ -1,7 +1,7 @@
 import { LocalTime } from "@/components/local-time";
 import { ProBadge } from "@/components/pro-badge";
 import { PlanSwitch } from "@/components/admin-console";
-import { AccountTypeSwitch } from "@/components/admin-account-type";
+import { BetaBadge } from "@/components/beta-badge";
 import Link from "next/link";
 import type { PersonDetail } from "@/lib/admin-data";
 import { AdminTokenAdjust } from "@/components/admin-token-adjust";
@@ -29,12 +29,11 @@ export function AdminPerson({ p }: { p: PersonDetail }) {
           {(p.email ?? "?").slice(0, 1)}
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="break-all font-display text-2xl font-extrabold leading-tight text-neutral-50 sm:text-3xl">{p.email ?? "No email"}{p.plan === "pro" && !p.isAdmin && <ProBadge className="ml-2 align-middle" />}</h1>
+          <h1 className="break-all font-display text-2xl font-extrabold leading-tight text-neutral-50 sm:text-3xl">{p.email ?? "No email"}{p.plan === "pro" && !p.isAdmin && <ProBadge className="ml-2 align-middle" />}{p.plan === "beta" && !p.isAdmin && <BetaBadge className="ml-2 align-middle" />}</h1>
           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-            <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${p.isAdmin ? "bg-iris-500/15 text-iris-400 ring-iris-500/40" : p.plan === "pro" ? "bg-brand-500/15 text-[#ff8fc0] ring-brand-500/40" : "bg-neutral-800 text-neutral-300 ring-neutral-700"}`}>
-              {p.isAdmin ? "Admin" : p.plan === "pro" ? "Pro" : "Free plan"}
+            <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${p.isAdmin ? "bg-iris-500/15 text-iris-400 ring-iris-500/40" : p.plan === "pro" ? "bg-brand-500/15 text-[#ff8fc0] ring-brand-500/40" : p.plan === "beta" ? "bg-purple-500/20 text-purple-200 ring-purple-400/60" : "bg-neutral-800 text-neutral-300 ring-neutral-700"}`}>
+              {p.isAdmin ? "Admin" : p.plan === "pro" ? "Pro" : p.plan === "beta" ? "Beta Tester · unlimited characters" : "Free plan"}
             </span>
-            {p.accountType === "beta_tester" && <span className="rounded-full bg-purple-500/20 px-2 py-0.5 font-semibold text-purple-200 ring-1 ring-purple-400/60">Beta Tester · unlimited characters</span>}
             {p.proUntil && <span className="rounded-full bg-neutral-800/70 px-2 py-0.5 text-neutral-300">Pro pass {Date.parse(p.proUntil) > Date.now() ? "until" : "ended"} {day(p.proUntil)}</span>}
             <span className="rounded-full bg-neutral-800/70 px-2 py-0.5 text-neutral-300">Joined {day(p.createdAt)}</span>
             <span className="rounded-full bg-neutral-800/70 px-2 py-0.5 text-neutral-300">Last sign-in {day(p.lastSignIn)}</span>
@@ -43,10 +42,6 @@ export function AdminPerson({ p }: { p: PersonDetail }) {
         <div className="flex flex-col gap-1 text-xs text-neutral-400 sm:shrink-0">
           Plan
           <PlanSwitch user={{ id: p.id, email: p.email, plan: p.plan, is_admin: p.isAdmin }} />
-        </div>
-        <div className="flex flex-col gap-1 text-xs text-neutral-400 sm:shrink-0">
-          Account type
-          <AccountTypeSwitch user={{ id: p.id, email: p.email, accountType: p.accountType, is_admin: p.isAdmin }} />
         </div>
         {p.email && (
           <div className="flex gap-2 sm:shrink-0">

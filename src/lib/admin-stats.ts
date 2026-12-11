@@ -1,4 +1,3 @@
-import type { AccountType } from "@/lib/account-type";
 import { DEFAULT_TZ, zoneDay, zoneDayAgo } from "@/lib/zone";
 /**
  * Numbers for the admin console, worked out from raw rows so they can be tested without a database: what the platform's
@@ -19,17 +18,18 @@ export interface UsageRow {
   key: "runs" | "likeness";
   count: number;
 }
+export type AdminPlan = "free" | "pro" | "beta";
+
 export interface UserRow {
   id: string;
   email: string | null;
   created_at?: string | null;
-  plan: "free" | "pro";
+  /** "beta": the Beta Tester plan (unlimited characters, otherwise Free). */
+  plan: AdminPlan;
   is_admin: boolean;
   ownKey: boolean;
   /** When their Pro pass ends (null: none, or Pro set by hand). */
   proUntil?: string | null;
-  /** Beta Testers have no character limit. Missing: standard. */
-  accountType?: AccountType;
 }
 
 export interface UserStats extends UserRow {

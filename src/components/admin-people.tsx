@@ -4,7 +4,7 @@ import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PlanSwitch } from "@/components/admin-console";
-import { AccountTypeSwitch, BetaBadge } from "@/components/admin-account-type";
+import { BetaBadge } from "@/components/beta-badge";
 import { ProBadge } from "@/components/pro-badge";
 import { QuickTokens } from "@/components/admin-quick-tokens";
 import { Input } from "@/components/ui/input";
@@ -38,12 +38,12 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
       switch (show) {
         case "free": return !u.is_admin && u.plan === "free";
         case "pro": return !u.is_admin && u.plan === "pro";
-        case "beta": return u.accountType === "beta_tester";
+        case "beta": return !u.is_admin && u.plan === "beta";
         case "admin": return u.is_admin;
         case "paying": return ex(u.id).paidOrders > 0;
         case "active7": return !!u.lastActive && Date.parse(u.lastActive) >= week;
         case "ownkey": return u.ownKey;
-        case "limit": return !u.is_admin && u.plan === "free" && u.runsToday >= freeRunCap;
+        case "limit": return !u.is_admin && u.plan !== "pro" && u.runsToday >= freeRunCap;
         default: return true;
       }
     });
@@ -64,7 +64,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
   const totals = useMemo(() => {
     const paying = users.filter((u) => ex(u.id).paidOrders > 0).length;
     const pro = users.filter((u) => !u.is_admin && u.plan === "pro").length;
-    const beta = users.filter((u) => u.accountType === "beta_tester").length;
+    const beta = users.filter((u) => !u.is_admin && u.plan === "beta").length;
     return { people: users.length, paying, pro, beta };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [users, extras]);
@@ -113,7 +113,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate text-sm font-semibold text-neutral-50">{u.email ?? u.id.slice(0, 8)}</span>
                   {u.plan === "pro" && !u.is_admin && <ProBadge className="shrink-0" />}
-                  {u.accountType === "beta_tester" && <BetaBadge className="shrink-0" />}
+                  {u.plan === "beta" && !u.is_admin && <BetaBadge className="shrink-0" />}
                 </span>
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-400">
                   {e.paidUsd > 0 && <span className="font-semibold tabular-nums text-emerald-300">${e.paidUsd.toFixed(2)} paid</span>}
@@ -124,7 +124,6 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
               </Link>
               <span className="flex shrink-0 flex-col items-end gap-1.5">
                 <PlanSwitch user={u} />
-                <AccountTypeSwitch user={u} />
                 <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} className="text-xs" />
               </span>
             </li>
@@ -133,12 +132,11 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
         {!list.length && <li className="py-6 text-center text-sm text-neutral-500">Nobody matches.</li>}
       </ul>
       <div className="-mx-5 hidden overflow-x-auto px-5 sm:block">
-        <table className="w-full min-w-[1000px] text-sm">
+        <table className="w-full min-w-[880px] text-sm">
           <thead>
             <tr className="border-b border-neutral-800 text-left text-xs text-neutral-400">
               <th className="py-2 pr-3 font-medium">Person</th>
               <th className="py-2 pr-3 font-medium">Plan</th>
-              <th className="py-2 pr-3 font-medium">Account type</th>
               <th className="py-2 pr-3 text-right font-medium">Tokens</th>
               <th className="py-2 pr-3 text-right font-medium">Paid</th>
               <th className="py-2 pr-3 text-right font-medium">Your cost 30d</th>
@@ -160,7 +158,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                         {u.email ?? u.id.slice(0, 8)}
                       </Link>
                       {u.plan === "pro" && !u.is_admin && <ProBadge className="shrink-0" />}
-                  {u.accountType === "beta_tester" && <BetaBadge className="shrink-0" />}
+                  {u.plan === "beta" && !u.is_admin && <BetaBadge className="shrink-0" />}
                     </span>
                     <span className="flex gap-2 text-[11px]">
                       {u.ownKey && <span className="text-emerald-300">Own AI key</span>}
@@ -168,7 +166,6 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                     </span>
                   </td>
                   <td className="py-2 pr-3"><PlanSwitch user={u} /></td>
-                  <td className="py-2 pr-3"><AccountTypeSwitch user={u} /></td>
                   <td className="py-2 pr-3 text-right">
                     <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} />
                   </td>
@@ -185,7 +182,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
             })}
             {!list.length && (
               <tr>
-                <td colSpan={9} className="py-6 text-center text-neutral-500">Nobody matches.</td>
+                <td colSpan={8} className="py-6 text-center text-neutral-500">Nobody matches.</td>
               </tr>
             )}
           </tbody>
