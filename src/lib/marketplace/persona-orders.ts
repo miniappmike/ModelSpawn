@@ -22,7 +22,7 @@ export interface PersonaDelivery {
   characterId: string | null;
 }
 
-export async function fulfilPersonaOrder(order: StoredOrder, provider: "telegram" | "nowpayments" | "admin", paymentRef: string): Promise<PersonaDelivery> {
+export async function fulfilPersonaOrder(order: StoredOrder, provider: "telegram" | "nowpayments" | "base" | "admin", paymentRef: string): Promise<PersonaDelivery> {
   if (order.kind !== "persona" || !order.listing_id) throw new Error(`order ${order.id} is not a persona order`);
   // The account was deleted before the payment arrived: nobody to give her to.
   if (!order.user_id) {

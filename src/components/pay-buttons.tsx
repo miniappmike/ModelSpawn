@@ -119,4 +119,4 @@ export function PackPayButtons({
  * Which buttons to show. With neither way to pay set up, both still show (owner, November 19: so checkout can always
  * be tried); pressing one then says that way isn't available yet (billing/actions.ts).
  */
-const shown = (m: PayMethods): PayMethods => (m.telegram || m.crypto ? m : { telegram: true, crypto: true });
+const shown = (m: PayMethods): PayMethods => (m.telegram || m.crypto ? m : { ...m, telegram: true, crypto: true });

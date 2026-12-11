@@ -67,13 +67,15 @@ Both deliver through `fulfill_order` (idempotent, so a repeated notice never del
 `orders` table. Unpaid orders are deleted after 3 days and cancelled or failed ones after 24 hours, by the nightly job;
 ones a crypto payment is still moving on are kept.
 
-Env vars: `TELEGRAM_BOT_TOKEN`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`, optional `NOWPAYMENTS_SANDBOX=1`.
+Env vars: `TELEGRAM_BOT_TOKEN`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`, optional `NOWPAYMENTS_SANDBOX=1`;
+Base Pay: `NEXT_PUBLIC_BASE_PAY_ADDRESS` (receiving wallet), optional `NEXT_PUBLIC_BASE_PAY_TESTNET=1`.
 After adding the Telegram token, press **Connect Telegram bot** once in Admin → Orders → Payments.
 
 ## Marketplace personas
 
 Bought with Telegram Stars or crypto from her page or the dashboard's trending card: one Buy button opens the list of
-ways to pay (`payOptions` in `src/components/pay-options.tsx`; a "Pay by card · Soon" row waits for a card provider). Checkout holds her for the buyer
+ways to pay (`payOptions` in `src/components/pay-options.tsx`): USDC on Base (Base Pay, when
+`NEXT_PUBLIC_BASE_PAY_ADDRESS` is set), Telegram Stars, other crypto, and a "Pay by card · Soon" row waiting for a card provider. Checkout holds her for the buyer
 for 15 minutes (`reserve_persona`) with a countdown. Her Stars price is `personaStars(price)`: enough Stars that
 Telegram's payout (about $0.013 a Star) covers the dollar price, rounded up to 50 ($29 is 2,250 Stars). A paid order
 sells her through `purchase_persona`; if she was already sold, Stars are refunded automatically and crypto is flagged

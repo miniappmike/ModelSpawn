@@ -27,6 +27,10 @@ export const env = createEnv({
     NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
     NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
     NEXT_PUBLIC_APP_URL: z.string().url(),
+    // Base Pay (USDC on Base): the wallet address that receives payments. Base Pay shows on the site once it's set.
+    NEXT_PUBLIC_BASE_PAY_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/, "a 0x wallet address").optional(),
+    // "1" uses Base Sepolia, Base's test network (test USDC, no real money).
+    NEXT_PUBLIC_BASE_PAY_TESTNET: z.string().optional(),
   },
   runtimeEnv: {
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -46,6 +50,8 @@ export const env = createEnv({
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_BASE_PAY_ADDRESS: process.env.NEXT_PUBLIC_BASE_PAY_ADDRESS,
+    NEXT_PUBLIC_BASE_PAY_TESTNET: process.env.NEXT_PUBLIC_BASE_PAY_TESTNET,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });
