@@ -9,7 +9,8 @@ import { Brush, ChevronRight, Coins, Gift, Images, KeyRound, LayoutDashboard, Pa
 import { useApp } from "@/components/app-context";
 import { useSheetDrag } from "@/lib/sheet-drag";
 import { CONTACT_EMAIL, DISCORD_URL, GET_KEY_PATH } from "@/lib/links";
-import { INVITE_PATH } from "@/lib/invites";
+import { INVITE_PATH, INVITES_LIVE, INVITES_SOON_TEXT } from "@/lib/invites";
+import { SoonBadge } from "@/components/soon-badge";
 import { BackIcon, CharactersIcon, CreateModelIcon, GridIcon, InjectIcon, LikenessIcon, SparkIcon, StoreIcon, VariantsIcon } from "@/components/icons";
 import { DOCK_MORE, DOCK_NAV } from "@/lib/nav";
 
@@ -29,10 +30,10 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
 /** The tool tiles in the More sheet: the rest of the menu. */
 const SHEET_TOOLS = DOCK_MORE;
 /** The account pages, listed under the tools in the More sheet (on a computer they are in the footer and profile menu). */
-const ACCOUNT: { href: string; label: string; Icon: React.ComponentType<{ className?: string }>; freeOnly?: boolean }[] = [
+const ACCOUNT: { href: string; label: string; Icon: React.ComponentType<{ className?: string }>; freeOnly?: boolean; soon?: boolean }[] = [
   { href: "/tokens", label: "Tokens", Icon: Coins },
   { href: "/upgrade", label: "Upgrade to Pro", Icon: Sparkles, freeOnly: true },
-  { href: INVITE_PATH, label: "Invite friends", Icon: Gift },
+  { href: INVITE_PATH, label: "Invite friends", Icon: Gift, soon: !INVITES_LIVE },
   { href: "/ledger", label: "Ledger", Icon: ReceiptText },
   { href: "/settings/api-keys", label: "Settings", Icon: Settings },
   { href: GET_KEY_PATH, label: "API key guide", Icon: KeyRound },
@@ -163,13 +164,22 @@ export function MobileDock() {
             {/* Everything the page footer lists on a computer, as one list: on a phone the footer is two lines. */}
             <p className="mb-2 mt-5 font-display text-base font-bold text-neutral-50">Account</p>
             <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-800/40">
-              {ACCOUNT.filter((a) => !(a.freeOnly && pro)).map(({ href, label, Icon }) => (
+              {ACCOUNT.filter((a) => !(a.freeOnly && pro)).map(({ href, label, Icon, soon }) => (
                 <li key={href}>
+                  {soon ? (
+                    // Not live yet: a row with a Soon badge, not a link.
+                    <div aria-disabled="true" aria-label={INVITES_SOON_TEXT} className="flex min-h-12 cursor-default items-center gap-3 px-3.5 text-[15px] font-medium text-neutral-400">
+                      <Icon className="h-5 w-5 shrink-0 text-brand-300/60" />
+                      <span className="min-w-0 flex-1 truncate">{label}</span>
+                      <SoonBadge />
+                    </div>
+                  ) : (
                   <Link href={href} onClick={() => setMore(false)} className="flex min-h-12 items-center gap-3 px-3.5 text-[15px] font-medium text-neutral-100 active:bg-neutral-800">
                     <Icon className="h-5 w-5 shrink-0 text-brand-300" />
                     <span className="min-w-0 flex-1 truncate">{label}</span>
                     <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-neutral-500" />
                   </Link>
+                  )}
                 </li>
               ))}
             </ul>

@@ -1,6 +1,7 @@
 import { CONTACT_EMAIL, DISCORD_URL, GET_KEY_PATH } from "@/lib/links";
 import { CREDIT_PACKS, dollars, PRO } from "@/lib/plans";
 import { MORE_NAV, NAV } from "@/lib/nav";
+import { INVITES_LIVE } from "@/lib/invites";
 
 /**
  * What the ModelSpawn bot says to a typed command. Pure (no network, no database), so it is easy to test; the bot in
@@ -59,7 +60,7 @@ export function commandReply(command: string, site: string): Reply | null {
           "/tokens · token packs and prices",
           "/pro · what Pro includes",
           "/key · get your own API key",
-          "/invite · invite a friend",
+          `/invite · invite a friend${INVITES_LIVE ? "" : " (coming soon)"}`,
           "/discord · the community",
           "/support · help using ModelSpawn",
           "/paysupport · a payment went wrong",
@@ -106,6 +107,7 @@ export function commandReply(command: string, site: string): Reply | null {
     case "/key":
       return { text: "Pro lets you bring your own API key. This guide shows how to get one and plug it in.", buttons: [{ text: "API key guide", url: `${site}${GET_KEY_PATH}` }] };
     case "/invite":
+      if (!INVITES_LIVE) return { text: "Invites are coming soon: you'll be able to invite friends and earn free tokens." };
       return { text: "Your invite link and the friends who joined are on the Tokens page.", buttons: [{ text: "Invite a friend", url: `${site}/tokens#invite` }] };
     case "/discord":
       return { text: "Feature requests, help and show-and-tell from other users.", buttons: [{ text: "Join the Discord", url: DISCORD_URL }] };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { INVITES_LIVE } from "@/lib/invites";
 import { BOT_COMMANDS, commandReply, commandWord, NOT_A_COMMAND } from "@/lib/telegram-commands";
 
 const SITE = "https://modelspawn.test";
@@ -9,6 +10,15 @@ describe("bot commands", () => {
       const reply = commandReply(`/${command}`, SITE);
       expect(reply, command).not.toBeNull();
       for (const b of reply?.buttons ?? []) expect(b.url).toMatch(/^https:\/\/(modelspawn\.test|discord\.gg)\//);
+    }
+  });
+
+  it("/invite says coming soon, with no link, while invites aren't live", () => {
+    const reply = commandReply("/invite", SITE);
+    if (INVITES_LIVE) expect(reply?.buttons?.[0]?.url).toBe(`${SITE}/tokens#invite`);
+    else {
+      expect(reply?.text).toMatch(/coming soon/i);
+      expect(reply?.buttons ?? []).toHaveLength(0);
     }
   });
 

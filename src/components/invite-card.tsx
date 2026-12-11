@@ -2,7 +2,8 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { Gift } from "lucide-react";
-import { inviteBlurb } from "@/lib/invites";
+import { INVITES_LIVE, inviteBlurb } from "@/lib/invites";
+import { SoonBadge } from "@/components/soon-badge";
 
 const noop = () => () => {};
 
@@ -37,10 +38,16 @@ export function InviteCard({ link, joined }: { link: string; joined: number }) {
         <Gift className="h-6 w-6" />
       </span>
       <div className="min-w-0 flex-1 basis-72">
-        <h2 id="invite-title" className="font-display text-lg font-bold text-neutral-50">Earn free tokens</h2>
-        <p className="mt-1 text-sm leading-relaxed text-neutral-300">{inviteBlurb()}</p>
-        {joined > 0 && <p className="mt-2 text-xs text-neutral-400">{joined} {joined === 1 ? "friend has" : "friends have"} signed up with your link</p>}
+        <h2 id="invite-title" className="flex flex-wrap items-center gap-2 font-display text-lg font-bold text-neutral-50">
+          Earn free tokens
+          {!INVITES_LIVE && <SoonBadge label="Coming soon" />}
+        </h2>
+        <p className="mt-1 text-sm leading-relaxed text-neutral-300">
+          {INVITES_LIVE ? inviteBlurb() : "Invite friends to ModelSpawn and you both get free tokens. Invites open soon: your link will be here."}
+        </p>
+        {INVITES_LIVE && joined > 0 && <p className="mt-2 text-xs text-neutral-400">{joined} {joined === 1 ? "friend has" : "friends have"} signed up with your link</p>}
       </div>
+      {INVITES_LIVE ? (
       <div className="flex min-w-0 flex-1 basis-72 flex-col gap-2">
         <label htmlFor="invite-link" className="sr-only">Your invite link</label>
         <input
@@ -70,6 +77,19 @@ export function InviteCard({ link, joined }: { link: string; joined: number }) {
         </div>
         <p role="status" className="sr-only">{copied ? "Invite link copied" : ""}</p>
       </div>
+      ) : (
+        // Not live yet: the button is shown, branded, but does nothing.
+        <div className="flex min-w-0 flex-1 basis-72 flex-col gap-2">
+          <button
+            type="button"
+            disabled
+            className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-iris-400/30 bg-iris-500/[0.08] text-sm font-semibold text-indigo-100/60"
+          >
+            Copy invite link
+            <SoonBadge />
+          </button>
+        </div>
+      )}
     </section>
   );
 }

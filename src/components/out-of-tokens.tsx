@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Gift, X } from "lucide-react";
-import { INVITE_PATH, inviteLabel } from "@/lib/invites";
+import { ArrowRight, Gift, X } from "lucide-react";
+import { INVITE_PATH, INVITES_LIVE, INVITES_SOON_TEXT, inviteLabel } from "@/lib/invites";
+import { SoonBadge } from "@/components/soon-badge";
 import { useApp } from "@/components/app-context";
 import { TokenIcon } from "@/components/token-icon";
 import { parseCreditsMessage } from "@/lib/credits-message";
@@ -77,17 +78,33 @@ export function OutOfTokens() {
           Get Tokens
         </Link>
         {/* The free way to more tokens, under the paid one. */}
-        <Link
-          href={INVITE_PATH}
-          onClick={close}
-          className="relative mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full border border-iris-400/50 bg-iris-500/15 text-sm font-semibold text-indigo-100 transition-colors hover:bg-iris-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris-400/60"
-        >
-          <Gift aria-hidden="true" className="h-[18px] w-[18px]" />
-          {inviteLabel()}
-        </Link>
+        {INVITES_LIVE ? (
+          <Link
+            href={INVITE_PATH}
+            onClick={close}
+            className="relative mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full border border-iris-400/50 bg-iris-500/15 text-sm font-semibold text-indigo-100 transition-colors hover:bg-iris-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris-400/60"
+          >
+            <Gift aria-hidden="true" className="h-[18px] w-[18px]" />
+            {inviteLabel()}
+          </Link>
+        ) : (
+          // Shown so people know it's coming, but not clickable yet.
+          <div
+            aria-disabled="true"
+            aria-label={INVITES_SOON_TEXT}
+            title={INVITES_SOON_TEXT}
+            className="relative mt-3 flex h-12 w-full cursor-default items-center justify-center gap-2 rounded-full border border-iris-400/30 bg-iris-500/[0.07] text-sm font-semibold text-indigo-100/60"
+          >
+            <Gift aria-hidden="true" className="h-[18px] w-[18px]" />
+            {inviteLabel()}
+            <SoonBadge />
+          </div>
+        )}
         {!pro && (
-          <Link href="/upgrade" onClick={close} className="relative mt-4 rounded-md text-sm text-neutral-400 underline-offset-4 transition-colors hover:text-neutral-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
+          // Looks like a link (pink, underlined, arrow) so it's clear it opens the Upgrade page.
+          <Link href="/upgrade" onClick={close} className="group relative mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-brand-300 underline decoration-brand-300/50 underline-offset-4 transition-colors hover:text-white hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
             Or go Pro for {PRO.monthlyCredits} tokens a month
+            <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         )}
       </div>
