@@ -14,7 +14,7 @@ const day = (iso: string | null | undefined) => <LocalTime iso={iso} o={{ month:
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`);
 const amount = (o: { provider: string | null; amount_stars: number | null; amount_cents: number }) =>
   o.provider === "telegram" && o.amount_stars ? `⭐ ${o.amount_stars}` : `$${(o.amount_cents / 100).toFixed(2)}`;
-const VIA: Record<string, string> = { telegram: "Telegram", nowpayments: "crypto", base: "Base Pay", manual: "manual", admin: "admin" };
+const VIA: Record<string, string> = { telegram: "Telegram", nowpayments: "crypto", base: "Base", manual: "manual", admin: "admin" };
 
 /** Admin → People → one person: plan, tokens (with add and remove), token activity, orders, and calls on your key. */
 export function AdminPerson({ p }: { p: PersonDetail }) {

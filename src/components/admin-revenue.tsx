@@ -9,10 +9,12 @@ const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigi
 // The site's own pink and violet (the gradient under every page title).
 const CRYPTO = "bg-gradient-to-b from-[#ff5fa2] to-[#f92776]";
 const TELEGRAM = "bg-gradient-to-b from-iris-400 to-iris-500";
+// Base's own blue (the Base Pay row uses it too).
+const BASE = "bg-gradient-to-b from-[#4d7cff] to-[#0052ff]";
 
 /** Admin → Orders: verified payments received over a chosen range, with a bar for each day, week or month. */
 export function AdminRevenue({ r }: { r: Revenue }) {
-  const max = Math.max(...r.buckets.map((b) => b.crypto + b.telegram), 0);
+  const max = Math.max(...r.buckets.map((b) => b.crypto + b.base + b.telegram), 0);
   const top = max > 0 ? niceMax(max) : 10;
   const per = r.unit === "day" ? "a day" : r.unit === "week" ? "a week" : "a month";
   // With many bars, only some get a date underneath.
@@ -26,6 +28,7 @@ export function AdminRevenue({ r }: { r: Revenue }) {
           <p className="mt-1 text-xs leading-relaxed text-neutral-400 sm:text-sm">
             {r.orders} paid {r.orders === 1 ? "order" : "orders"} ·{" "}
             <span className="inline-flex items-center gap-1"><span className={cn("h-2 w-2 rounded-sm", CRYPTO)} /> Crypto {money(r.crypto)}</span> ·{" "}
+            <span className="inline-flex items-center gap-1"><span className={cn("h-2 w-2 rounded-sm", BASE)} /> Base {money(r.base)}</span> ·{" "}
             <span className="inline-flex items-center gap-1"><span className={cn("h-2 w-2 rounded-sm", TELEGRAM)} /> Telegram {money(r.telegram)}</span>{" "}
             <span className="text-neutral-500">(⭐ {r.telegramStars.toLocaleString()})</span>
           </p>
@@ -58,16 +61,17 @@ export function AdminRevenue({ r }: { r: Revenue }) {
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-neutral-800" />
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-neutral-800" />
             {r.buckets.map((b) => {
-              const total = b.crypto + b.telegram;
+              const total = b.crypto + b.base + b.telegram;
               return (
                 <div
                   key={b.start}
                   className="group relative flex h-full flex-1 flex-col justify-end"
-                  title={`${b.label}: ${money(total)} (crypto ${money(b.crypto)}, Telegram ${money(b.telegram)})`}
+                  title={`${b.label}: ${money(total)} (crypto ${money(b.crypto)}, Base ${money(b.base)}, Telegram ${money(b.telegram)})`}
                 >
                   {total > 0 && (
                     <div className="flex w-full flex-col overflow-hidden rounded-t-sm" style={{ height: `${(total / top) * 100}%` }}>
                       <div className={TELEGRAM} style={{ height: `${(b.telegram / total) * 100}%` }} />
+                      <div className={BASE} style={{ height: `${(b.base / total) * 100}%` }} />
                       <div className={cn("flex-1", CRYPTO)} />
                     </div>
                   )}
@@ -89,7 +93,7 @@ export function AdminRevenue({ r }: { r: Revenue }) {
       </div>
 
       <p className="text-[11px] leading-snug text-neutral-500 sm:text-xs">
-        One bar {per}. Crypto counts at its dollar price; Telegram at about ${STAR_PAYOUT_USD} per Star, what Telegram pays out.
+        One bar {per}. Crypto and Base (USDC) count at their dollar price; Telegram at about ${STAR_PAYOUT_USD} per Star, what Telegram pays out.
         {r.manual > 0 && <> Orders marked paid by hand ({money(r.manual)}) aren&apos;t included.</>}
       </p>
     </section>

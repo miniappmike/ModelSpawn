@@ -48,6 +48,19 @@ describe("verified revenue", () => {
     expect(m.buckets.reduce((n, b) => n + b.crypto + b.telegram, 0)).toBeCloseTo(141.5);
   });
 
+  it("shows USDC on Base as its own slice, apart from other crypto", () => {
+    const withBase = [...orders, { paid_at: at(0), provider: "base", amount_cents: 999, amount_stars: null }, { paid_at: at(2), provider: "base", amount_cents: 14900, amount_stars: null }];
+    const r = summarizeRevenue(withBase.filter((o) => Date.parse(o.paid_at) >= rangeStart("7d", NOW)!.getTime()), "7d", NOW);
+    expect(r.base).toBeCloseTo(158.99);
+    expect(r.crypto).toBe(35);
+    expect(r.total).toBeCloseTo(35 + 6.5 + 158.99);
+    expect(r.orders).toBe(5);
+    expect(r.manual).toBe(50);
+    expect(r.buckets.at(-1)?.base).toBeCloseTo(9.99);
+    expect(r.buckets.at(-1)?.crypto).toBe(10);
+    expect(r.buckets.at(-3)?.base).toBe(149);
+  });
+
   it("all time has no start; 30 days starts 29 days before today", () => {
     expect(rangeStart("all", NOW)).toBeNull();
     expect(rangeStart("30d", NOW)?.toISOString()).toBe("2026-10-14T07:00:00.000Z");
