@@ -33,14 +33,17 @@ function smooth(pts: [number, number][], floor: number): string {
 
 /**
  * Admin → Orders: one smooth line per product (and a dashed white line for all revenue) over a band for each day,
- * week or month. Hovering a band (desktop) shows a card with what sold and how it was paid; on phones a tap shows
- * the same details under the chart. Arrow keys move between bands.
+ * week or month. Hovering a band (desktop) shows a card with what sold and how it was paid; on phones a tap, or a
+ * finger dragged sideways across the chart, picks a band and shows the same details under the chart (vertical
+ * swipes still scroll the page). Arrow keys move between bands.
  */
 export function RevenueChart({ buckets, unit }: { buckets: RevenueBucket[]; unit: "day" | "week" | "month" }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const [picked, setPicked] = useState(buckets.length - 1);
+  // A finger (or pen, or a pressed mouse) dragged across the chart scrubs from band to band.
+  const [dragging, setDragging] = useState(false);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -72,10 +75,13 @@ export function RevenueChart({ buckets, unit }: { buckets: RevenueBucket[]; unit
   ];
   const per = unit === "day" ? "day" : unit === "week" ? "week" : "month";
 
-  const indexAt = (clientX: number) => {
+  /** The band under a pointer; with clamp, a pointer past either end counts as the first or last band. */
+  const indexAt = (clientX: number, clamp = false) => {
     const r = box.current?.getBoundingClientRect();
     if (!r || !bw) return null;
     const i = Math.floor((clientX - r.left) / bw);
+    if (clamp && i >= n && clientX - r.left <= r.width) return n - 1;
+    if (clamp) return Math.min(n - 1, Math.max(0, i));
     return i >= 0 && i < n ? i : null;
   };
 
@@ -88,14 +94,27 @@ export function RevenueChart({ buckets, unit }: { buckets: RevenueBucket[]; unit
         tabIndex={0}
         role="group"
         aria-label={`Revenue by product, one band a ${per}. Use the arrow keys to move between ${per}s.`}
-        onPointerMove={(e) => {
-          if (e.pointerType !== "mouse") return;
-          setHover(indexAt(e.clientX));
-        }}
-        onPointerLeave={() => setHover(null)}
-        onClick={(e) => {
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
           const i = indexAt(e.clientX);
-          if (i !== null) setPicked(i);
+          if (i === null) return;
+          setPicked(i);
+          if (e.pointerType !== "mouse") {
+            // Keep getting moves while the finger slides sideways, even past the chart's edges.
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDragging(true);
+          }
+        }}
+        onPointerMove={(e) => {
+          const i = indexAt(e.clientX, true);
+          if (e.pointerType === "mouse") setHover(i);
+          else if (dragging && i !== null) setPicked(i);
+        }}
+        onPointerUp={() => setDragging(false)}
+        onPointerCancel={() => setDragging(false)}
+        onLostPointerCapture={() => setDragging(false)}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") setHover(null);
         }}
         onKeyDown={(e) => {
           if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
@@ -163,6 +182,14 @@ export function RevenueChart({ buckets, unit }: { buckets: RevenueBucket[]; unit
               ) : null,
             )}
           </svg>
+        )}
+        {phone && dragging && buckets[picked] && (
+          <div
+            className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-full border border-neutral-700 bg-neutral-800 px-2.5 py-1 text-xs font-semibold tabular-nums text-neutral-50 shadow-lg"
+            style={{ left: Math.min(Math.max(cx(picked), 60), pw - 60) }}
+          >
+            {unit === "week" ? `Week of ${buckets[picked].label}` : buckets[picked].label} · {money(buckets[picked].total)}
+          </div>
         )}
         {hover !== null && buckets[hover] && !phone && (
           <div

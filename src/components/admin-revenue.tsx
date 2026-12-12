@@ -59,8 +59,8 @@ export function AdminRevenue({ r }: { r: Revenue }) {
             <line x1="0" y1="2" x2="18" y2="2" stroke="#fafafc" strokeWidth="2" strokeDasharray="5 4" />
           </svg>
           <span>
-            All revenue. One band a {per}: <span className="hidden sm:inline">hover</span>
-            <span className="sm:hidden">tap</span> one to see what sold and how it was paid.
+            All revenue. One band a {per}: <span className="hidden sm:inline">hover one</span>
+            <span className="sm:hidden">tap or drag along the bands</span> to see what sold and how it was paid.
           </span>
         </p>
         <p>
