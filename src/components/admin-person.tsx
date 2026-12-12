@@ -2,6 +2,7 @@ import { LocalTime } from "@/components/local-time";
 import { ProBadge } from "@/components/pro-badge";
 import { PlanSwitch } from "@/components/admin-console";
 import { BetaBadge } from "@/components/beta-badge";
+import { DeleteAccountButton } from "@/components/admin-delete-account";
 import Link from "next/link";
 import type { PersonDetail } from "@/lib/admin-data";
 import { AdminTokenAdjust } from "@/components/admin-token-adjust";
@@ -163,6 +164,15 @@ export function AdminPerson({ p }: { p: PersonDetail }) {
           <p className="mt-3 text-sm text-neutral-500">No calls on your key.</p>
         )}
       </section>
+      {!p.isAdmin && (
+        <section className="panel flex flex-col gap-3 border-red-500/20 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-labelledby="danger-title">
+          <div>
+            <h2 id="danger-title" className="font-display text-base font-bold text-neutral-50">Delete account</h2>
+            <p className="text-sm text-neutral-400">Removes their login and everything they made, for good.</p>
+          </div>
+          <DeleteAccountButton user={{ id: p.id, email: p.email }} variant="button" afterHref="/admin?tab=people" />
+        </section>
+      )}
     </div>
   );
 }
