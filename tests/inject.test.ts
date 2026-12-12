@@ -236,6 +236,18 @@ describe("runInject", () => {
     expect(prefs.roles).toBeTruthy();
   });
 
+  it("gives the same model one more go when it declines, and only shows the declined message if both tries do", async () => {
+    h.complete.mockResolvedValueOnce({ text: "I'm not able to write this prompt.", truncated: false }).mockResolvedValueOnce({ text: reply(1), truncated: false });
+    const r = await runInject(db().client, U, { characterId: "c1", targetPath: `${U}/targets/t.jpg`, options: { count: 1 } });
+    expect(h.complete).toHaveBeenCalledTimes(2);
+    expect(r.versions[0]?.text).toContain("Photo 1 of a young woman.");
+
+    h.complete.mockReset();
+    h.complete.mockResolvedValue({ text: "I can't help with recreating this photo.", truncated: false });
+    await expect(runInject(db().client, U, { characterId: "c1", targetPath: `${U}/targets/t.jpg`, options: { count: 1 } })).rejects.toThrow(/declined to write a prompt/);
+    expect(h.complete).toHaveBeenCalledTimes(2);
+  });
+
   it("marks a version that wasn't written, reports a cut-off reply, and keeps the pose without memory", async () => {
     h.complete.mockResolvedValue({ text: reply(1, " Aspect ratio 4:5."), truncated: true });
     const { client, writes } = db();

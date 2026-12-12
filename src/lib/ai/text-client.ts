@@ -58,9 +58,9 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
 }
 
 /**
- * Runs `work` with the primary client; if the model declines, the person's other model (the Vision or Text one, whichever
- * the primary isn't) tries the same work. Skipped when both are the same model. The original refusal is the error when
- * the second model can't help either.
+ * Runs `work` with the primary client; if the model declines, it gets one more go, then the person's other model (the
+ * Vision or Text one, whichever the primary isn't) tries the same work. The other model is skipped when both are the same
+ * model. The original refusal is the error when the second model can't help either.
  */
 export async function withDeclineFallback<T>(
   supabase: SupabaseClient,
@@ -74,6 +74,12 @@ export async function withDeclineFallback<T>(
     return await work(primary.client);
   } catch (e) {
     if (!(e instanceof ModelDeclinedError)) throw e;
+    // A model's wording changes from run to run, so the same model gets one more go before the other one is asked.
+    try {
+      return await work(primary.client);
+    } catch (again) {
+      if (!(again instanceof ModelDeclinedError)) throw again;
+    }
     let alt: Awaited<ReturnType<typeof getUserTextClient>> | null = null;
     try {
       alt = await getUserTextClient(supabase, userId, altRole, feature);
