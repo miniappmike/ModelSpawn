@@ -6,9 +6,10 @@ import { cn } from "@/lib/utils";
 const axis = (n: number) => (n >= 1000 ? `$${(n / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k` : `$${n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0 })}`);
 const SHORT: Record<string, string> = { "7d": "7D", "14d": "14D", "30d": "30D", "6m": "6M", all: "All" };
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-// The site's own pink and violet (the gradient under every page title).
+// The site's own pink (the start of the gradient under every page title).
 const CRYPTO = "bg-gradient-to-b from-[#ff5fa2] to-[#f92776]";
-const TELEGRAM = "bg-gradient-to-b from-iris-400 to-iris-500";
+// Telegram's own logo blue (#2AABEE to #229ED9).
+const TELEGRAM = "bg-gradient-to-b from-[#2aabee] to-[#229ed9]";
 // Base's own blue (the Base Pay row uses it too).
 const BASE = "bg-gradient-to-b from-[#4d7cff] to-[#0052ff]";
 
