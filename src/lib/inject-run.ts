@@ -147,6 +147,18 @@ export async function runInject(
   let parsedVersions = readReply(reply.text);
   let truncated = reply.truncated;
   let declined = looksLikeRefusal(reply.text);
+  if (!parsedVersions.some((v) => v.text)) {
+    // Nothing usable (a refusal or an empty answer): the same model gets one more go first. Its wording changes from
+    // run to run, and a second try usually works (owner, December 12). Not streamed: the card shows the result when done.
+    try {
+      const again = client.complete ? await client.complete(task, { stopOnRefusal: true }) : { text: await client.run(task), truncated: false };
+      parsedVersions = readReply(again.text);
+      truncated = again.truncated;
+      declined = !parsedVersions.some((v) => v.text) && looksLikeRefusal(again.text);
+    } catch {
+      // The retry failed outright; the other model below, or the message, takes over.
+    }
+  }
   if (!parsedVersions.some((v) => v.text) && declined) {
     // The reading model declined: the person's other (Text) model writes it from the same photo and instructions, so the
     // outfit, pose and scene come from a model that will, instead of from nothing. Skipped when it is the same model.
