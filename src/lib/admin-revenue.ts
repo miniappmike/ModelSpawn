@@ -1,6 +1,6 @@
 /**
- * Money received, for Admin → Orders. "Verified" means a payment provider confirmed it (Telegram Stars or
- * NOWPayments); orders marked paid by hand are counted separately. Pure functions, so they can be tested.
+ * Money received, for Admin → Orders. "Verified" means a payment provider confirmed it (Telegram Stars, NOWPayments
+ * crypto, or USDC on Base checked on-chain); orders marked paid by hand are counted separately. Pure functions, so they can be tested.
  */
 import { DEFAULT_TZ, nextZoneMonth, zoneDay, zoneMonthStart, zoneStartAgo } from "@/lib/zone";
 
@@ -28,15 +28,21 @@ export interface RevenueBucket {
   /** The bucket's first day (YYYY-MM-DD). */
   start: string;
   label: string;
+  /** NOWPayments (any coin). */
   crypto: number;
+  /** USDC on Base (Base Pay). */
+  base: number;
   telegram: number;
 }
 
 export interface Revenue {
   range: RevenueRange;
-  /** Verified total in US dollars: crypto at its price, Telegram at the Stars payout. */
+  /** Verified total in US dollars: crypto and Base at their price, Telegram at the Stars payout. */
   total: number;
+  /** NOWPayments (any coin). */
   crypto: number;
+  /** USDC on Base (Base Pay). */
+  base: number;
   telegram: number;
   telegramStars: number;
   /** Paid by hand (Admin → Mark paid), not counted in the total. */
@@ -47,6 +53,9 @@ export interface Revenue {
 }
 
 
+/** Providers whose payments were confirmed by the provider itself (not marked paid by hand). */
+const VERIFIED = new Set(["nowpayments", "base", "telegram"]);
+
 /** When the range begins, or null for all time. */
 export function rangeStart(range: RevenueRange, now = Date.now(), tz = DEFAULT_TZ): Date | null {
   const days = REVENUE_RANGES.find((r) => r.id === range)?.days ?? null;
@@ -55,14 +64,15 @@ export function rangeStart(range: RevenueRange, now = Date.now(), tz = DEFAULT_T
 
 /** Totals and bar-chart buckets (days up to 30 days, weeks for 6 months, months for all time). */
 export function summarizeRevenue(orders: PaidOrder[], range: RevenueRange, now = Date.now(), tz = DEFAULT_TZ): Revenue {
-  // Base Pay counts as crypto (USDC, checked on Base before delivery).
-  const isCrypto = (o: PaidOrder) => o.provider === "nowpayments" || o.provider === "base";
-  const verified = orders.filter((o) => o.provider === "telegram" || isCrypto(o));
+  // Base Pay (USDC, checked on Base before delivery) is its own slice, apart from NOWPayments crypto.
+  const verified = orders.filter((o) => VERIFIED.has(o.provider ?? ""));
   const value = (o: PaidOrder) => (o.provider === "telegram" ? (o.amount_stars ?? 0) * STAR_PAYOUT_USD : o.amount_cents / 100);
-  const crypto = verified.filter(isCrypto).reduce((n, o) => n + value(o), 0);
-  const telegram = verified.filter((o) => o.provider === "telegram").reduce((n, o) => n + value(o), 0);
+  const sum = (p: string) => verified.filter((o) => o.provider === p).reduce((n, o) => n + value(o), 0);
+  const crypto = sum("nowpayments");
+  const base = sum("base");
+  const telegram = sum("telegram");
   const telegramStars = verified.filter((o) => o.provider === "telegram").reduce((n, o) => n + (o.amount_stars ?? 0), 0);
-  const manual = orders.filter((o) => o.provider !== "telegram" && !isCrypto(o)).reduce((n, o) => n + o.amount_cents / 100, 0);
+  const manual = orders.filter((o) => !VERIFIED.has(o.provider ?? "")).reduce((n, o) => n + o.amount_cents / 100, 0);
 
   const unit: Revenue["unit"] = range === "6m" ? "week" : range === "all" ? "month" : "day";
   const starts: number[] = [];
@@ -85,7 +95,7 @@ export function summarizeRevenue(orders: PaidOrder[], range: RevenueRange, now =
       ? d.toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: tz })
       : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz });
   };
-  const buckets: RevenueBucket[] = starts.map((t) => ({ start: zoneDay(t + 12 * 3_600_000, tz), label: label(t), crypto: 0, telegram: 0 }));
+  const buckets: RevenueBucket[] = starts.map((t) => ({ start: zoneDay(t + 12 * 3_600_000, tz), label: label(t), crypto: 0, base: 0, telegram: 0 }));
   for (const o of verified) {
     const t = Date.parse(o.paid_at);
     let i = -1;
@@ -97,7 +107,8 @@ export function summarizeRevenue(orders: PaidOrder[], range: RevenueRange, now =
     }
     if (i < 0) continue;
     if (o.provider === "telegram") buckets[i].telegram += value(o);
+    else if (o.provider === "base") buckets[i].base += value(o);
     else buckets[i].crypto += value(o);
   }
-  return { range, total: crypto + telegram, crypto, telegram, telegramStars, manual, orders: verified.length, buckets, unit };
+  return { range, total: crypto + base + telegram, crypto, base, telegram, telegramStars, manual, orders: verified.length, buckets, unit };
 }
