@@ -10,6 +10,16 @@ describe("refusals", () => {
     expect(looksLikeRefusal("I can't help with that request.")).toBe(true);
     expect(looksLikeRefusal('{"verdict": "I can\'t write more", "variants": []}')).toBe(false);
     expect(looksLikeRefusal("Photo of a woman laughing; she can't stop smiling, hand on the table.")).toBe(false);
+    expect(looksLikeRefusal("Sorry, I can’t create this image.")).toBe(true);
+    expect(looksLikeRefusal("I'm sorry, but I won't write a prompt for this photo.")).toBe(true);
+  });
+
+  it("doesn't mistake a polite note before the work for a refusal (these used to fail the run at random)", () => {
+    expect(looksLikeRefusal("I can't identify who this is, but here is a prompt that will help recreate the scene.")).toBe(false);
+    expect(looksLikeRefusal("I can't make out the logo on her shirt, so I'll describe it as a plain tee and write the rest.")).toBe(false);
+    expect(looksLikeRefusal("I'm not able to see her feet in the photo, so I'll create the framing from the waist up.")).toBe(false);
+    expect(looksLikeRefusal("I can't identify real people. Here's the prompt:\n\nA woman on a balcony.")).toBe(false);
+    expect(looksLikeRefusal("A woman in a café at the counter. The barista says I can't help you, sir, and she laughs.")).toBe(false);
   });
 
   it("run() throws on a refusal wherever it is used; complete() hands the text back for callers that check it", async () => {
@@ -25,9 +35,11 @@ describe("early stop", () => {
     let stop: ((t: string) => boolean) | undefined;
     const b = { complete: async (a: { shouldStop?: (t: string) => boolean }) => ((stop = a.shouldStop), { text: "ok" }), imageMaxEdge: 1 } as never;
     await createGuardedClient(b, "k").complete!({ prompt: "x" }, { stopOnRefusal: true });
-    // It fires as soon as the refusal's verb is out ("...not able to write"), not before.
+    // It fires once the refusal's sentence is finished, not on a half sentence that may go on with "but here's...".
     expect(stop?.("Use @image1 (her face sheet) as the strict identity reference. I'm not able to")).toBe(false);
-    expect(stop?.("Use @image1 (her face sheet) as the strict identity reference. I'm not able to write")).toBe(true);
+    expect(stop?.("Use @image1 (her face sheet) as the strict identity reference. I'm not able to write")).toBe(false);
+    expect(stop?.("I can't identify who this is, but")).toBe(false);
+    expect(stop?.("I can't identify who this is, but here is a prompt that will help.")).toBe(false);
     expect(stop?.("Use @image1 as the strict identity reference. I'm not able to write this prompt.")).toBe(true);
     expect(stop?.("Photo of a young woman taking a mirror selfie in a bathroom, wearing a halter top.")).toBe(false);
     expect(stop?.("x".repeat(800) + " I can't help with this.")).toBe(false);

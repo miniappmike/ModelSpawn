@@ -11,9 +11,10 @@ export interface GuardedClientOptions {
 // Wraps any vision/LLM backend so the SCOPE guard cannot be skipped.
 export function createGuardedClient(backend: TextBackend, apiKey: string, options: GuardedClientOptions = {}): GuardedTextClient {
   const complete = async (task: { prompt: string; images?: string[] }, opts: { onDelta?: (text: string) => void; stopOnRefusal?: boolean } = {}) => {
-    // A refusal is spotted in the first words and the call is hung up at once, instead of waiting for the model to
-    // write out why it won't (which took minutes on long replies).
-    const shouldStop = opts.stopOnRefusal ? (t: string) => t.length < 700 && looksLikeRefusal(t) : undefined;
+    // A refusal is spotted in its first sentence and the call is hung up at once, instead of waiting for the model to
+    // write out why it won't (which took minutes on long replies). Only finished sentences count, so a note like "I can't
+    // identify her, but here's the prompt" is heard to the end.
+    const shouldStop = opts.stopOnRefusal ? (t: string) => t.length < 700 && looksLikeRefusal(t, { partial: true }) : undefined;
     const result = await backend.complete({ text: withScope(task.prompt), images: task.images, apiKey, onDelta: opts.onDelta, shouldStop });
     try {
       await options.onUsage?.(result.usage, result.taskIds);
