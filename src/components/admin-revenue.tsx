@@ -1,33 +1,23 @@
 import Link from "next/link";
-import { REVENUE_RANGES, STAR_PAYOUT_USD, type Revenue } from "@/lib/admin-revenue";
+import { PRODUCT_COLOR, PRODUCTS, REVENUE_RANGES, STAR_PAYOUT_USD, type Revenue } from "@/lib/admin-revenue";
+import { RevenueChart } from "@/components/admin-revenue-chart";
 import { cn } from "@/lib/utils";
 
-// The scale only needs short numbers ("$1.5k" once it's big).
-const axis = (n: number) => (n >= 1000 ? `$${(n / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k` : `$${n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0 })}`);
 const SHORT: Record<string, string> = { "7d": "7D", "14d": "14D", "30d": "30D", "6m": "6M", all: "All" };
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-// The site's own pink and violet (the gradient under every page title).
-const CRYPTO = "bg-gradient-to-b from-[#ff5fa2] to-[#f92776]";
-const TELEGRAM = "bg-gradient-to-b from-iris-400 to-iris-500";
 
-/** Admin → Orders: verified payments received over a chosen range, with a bar for each day, week or month. */
+/** Admin → Orders: verified payments received over a chosen range, split by product, with a line for each product
+ * over time. Hovering (or tapping) a day, week or month shows what sold and how it was paid. */
 export function AdminRevenue({ r }: { r: Revenue }) {
-  const max = Math.max(...r.buckets.map((b) => b.crypto + b.telegram), 0);
-  const top = max > 0 ? niceMax(max) : 10;
-  const per = r.unit === "day" ? "a day" : r.unit === "week" ? "a week" : "a month";
-  // With many bars, only some get a date underneath.
-  const every = Math.ceil(r.buckets.length / 7);
+  const per = r.unit === "day" ? "day" : r.unit === "week" ? "week" : "month";
   return (
     <section className="panel flex flex-col gap-4 p-4 sm:gap-5 sm:p-5" aria-labelledby="revenue-title">
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 id="revenue-title" className="text-sm font-medium text-neutral-400">Verified payments received</h2>
           <p className="mt-1 font-display text-3xl font-bold sm:text-4xl tabular-nums text-neutral-50">{money(r.total)}</p>
-          <p className="mt-1 text-xs leading-relaxed text-neutral-400 sm:text-sm">
-            {r.orders} paid {r.orders === 1 ? "order" : "orders"} ·{" "}
-            <span className="inline-flex items-center gap-1"><span className={cn("h-2 w-2 rounded-sm", CRYPTO)} /> Crypto {money(r.crypto)}</span> ·{" "}
-            <span className="inline-flex items-center gap-1"><span className={cn("h-2 w-2 rounded-sm", TELEGRAM)} /> Telegram {money(r.telegram)}</span>{" "}
-            <span className="text-neutral-500">(⭐ {r.telegramStars.toLocaleString()})</span>
+          <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
+            {r.orders} paid {r.orders === 1 ? "order" : "orders"}
           </p>
         </div>
         <nav aria-label="Range" className="grid w-full grid-cols-5 gap-1 rounded-xl border border-neutral-800 bg-neutral-950/60 p-1 sm:flex sm:w-auto">
@@ -46,59 +36,38 @@ export function AdminRevenue({ r }: { r: Revenue }) {
         </nav>
       </div>
 
-      <div>
-        <div className="flex gap-2">
-          {/* The scale: top, middle and zero. */}
-          <div className="flex h-40 w-10 shrink-0 sm:h-48 sm:w-14 flex-col justify-between text-right text-[11px] tabular-nums text-neutral-500">
-            <span>{axis(top)}</span>
-            <span>{axis(top / 2)}</span>
-            <span>$0</span>
-          </div>
-          <div className="relative flex h-40 min-w-0 flex-1 sm:h-48 items-end gap-[2px] border-b border-l border-neutral-800 pl-1">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-neutral-800" />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-neutral-800" />
-            {r.buckets.map((b) => {
-              const total = b.crypto + b.telegram;
-              return (
-                <div
-                  key={b.start}
-                  className="group relative flex h-full flex-1 flex-col justify-end"
-                  title={`${b.label}: ${money(total)} (crypto ${money(b.crypto)}, Telegram ${money(b.telegram)})`}
-                >
-                  {total > 0 && (
-                    <div className="flex w-full flex-col overflow-hidden rounded-t-sm" style={{ height: `${(total / top) * 100}%` }}>
-                      <div className={TELEGRAM} style={{ height: `${(b.telegram / total) * 100}%` }} />
-                      <div className={cn("flex-1", CRYPTO)} />
-                    </div>
-                  )}
-                  <span className="pointer-events-none absolute -top-6 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-neutral-800 px-1.5 py-0.5 text-[11px] text-neutral-100 group-hover:block">
-                    {money(total)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <div className="ml-12 mt-1 flex sm:ml-16 gap-[2px] pl-1">
-          {r.buckets.map((b, i) => (
-            <span key={b.start} className="relative h-4 flex-1">
-              {i % every === 0 && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] text-neutral-500">{b.label}</span>}
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-4">
+        {PRODUCTS.map((p) => (
+          <li key={p.id} className="flex items-center justify-between gap-3 sm:flex-col sm:items-start sm:gap-1">
+            <span className="flex items-center gap-2 text-sm text-neutral-300">
+              <span className="block h-1 w-4 shrink-0 rounded-full" style={{ background: PRODUCT_COLOR[p.id] }} />
+              {p.label}
             </span>
-          ))}
-        </div>
-      </div>
+            <span className="font-display text-lg font-semibold tabular-nums text-neutral-50 sm:text-xl">
+              {money(r.products[p.id])}{" "}
+              <span className="font-sans text-xs font-medium text-neutral-400 sm:text-sm">{r.total > 0 ? Math.round((r.products[p.id] / r.total) * 100) : 0}%</span>
+            </span>
+          </li>
+        ))}
+      </ul>
 
-      <p className="text-[11px] leading-snug text-neutral-500 sm:text-xs">
-        One bar {per}. Crypto counts at its dollar price; Telegram at about ${STAR_PAYOUT_USD} per Star, what Telegram pays out.
-        {r.manual > 0 && <> Orders marked paid by hand ({money(r.manual)}) aren&apos;t included.</>}
-      </p>
+      <RevenueChart buckets={r.buckets} unit={r.unit} />
+
+      <div className="flex flex-col gap-1 text-[11px] leading-snug text-neutral-500 sm:text-xs">
+        <p className="flex items-center gap-2">
+          <svg width="18" height="4" aria-hidden="true" className="shrink-0">
+            <line x1="0" y1="2" x2="18" y2="2" stroke="#fafafc" strokeWidth="2" strokeDasharray="5 4" />
+          </svg>
+          <span>
+            All revenue. One band a {per}: <span className="hidden sm:inline">hover</span>
+            <span className="sm:hidden">tap</span> one to see what sold and how it was paid.
+          </span>
+        </p>
+        <p>
+          Crypto and Base (USDC) count at their dollar price; Telegram at about ${STAR_PAYOUT_USD} per Star, what Telegram pays out.
+          {r.manual > 0 && <> Orders marked paid by hand ({money(r.manual)}) aren&apos;t included.</>}
+        </p>
+      </div>
     </section>
   );
-}
-
-/** A round number just above the biggest bar, for the scale. */
-function niceMax(n: number): number {
-  const p = 10 ** Math.floor(Math.log10(n));
-  for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= n) return m * p;
-  return 10 * p;
 }

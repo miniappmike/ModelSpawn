@@ -9,43 +9,57 @@ const at = (daysAgo: number) => new Date(NOW - daysAgo * 86_400_000).toISOString
 
 describe("verified revenue", () => {
   const orders = [
-    { paid_at: at(0), provider: "nowpayments", amount_cents: 1000, amount_stars: 500 },
-    { paid_at: at(1), provider: "telegram", amount_cents: 999, amount_stars: 500 },
-    { paid_at: at(3), provider: "nowpayments", amount_cents: 2500, amount_stars: 1500 },
-    { paid_at: at(2), provider: "admin", amount_cents: 5000, amount_stars: 2500 }, // marked paid by hand
-    { paid_at: at(40), provider: "nowpayments", amount_cents: 10000, amount_stars: 5000 }, // outside 7 days
+    { paid_at: at(0), provider: "nowpayments", kind: "pack", amount_cents: 1000, amount_stars: 500 },
+    { paid_at: at(1), provider: "telegram", kind: "pro", amount_cents: 999, amount_stars: 500 },
+    { paid_at: at(3), provider: "nowpayments", kind: "persona", amount_cents: 2500, amount_stars: 1500 },
+    { paid_at: at(3), provider: "base", kind: "pack", amount_cents: 500, amount_stars: null },
+    { paid_at: at(2), provider: "admin", kind: "pack", amount_cents: 5000, amount_stars: 2500 }, // marked paid by hand
+    { paid_at: at(40), provider: "nowpayments", kind: "pro", amount_cents: 10000, amount_stars: 5000 }, // outside 7 days
   ];
 
-  it("counts crypto at its price and Telegram at the Stars payout; hand-marked orders apart", () => {
+  it("counts crypto and Base at their price and Telegram at the Stars payout; hand-marked orders apart", () => {
     const r = summarizeRevenue(orders.filter((o) => Date.parse(o.paid_at) >= rangeStart("7d", NOW)!.getTime()), "7d", NOW);
-    expect(r.crypto).toBe(35);
-    expect(r.telegram).toBeCloseTo(500 * STAR_PAYOUT_USD);
-    expect(r.total).toBeCloseTo(35 + 6.5);
+    expect(r.methods.crypto).toBe(35);
+    expect(r.methods.base).toBe(5);
+    expect(r.methods.telegram).toBeCloseTo(500 * STAR_PAYOUT_USD);
+    expect(r.total).toBeCloseTo(40 + 6.5);
     expect(r.telegramStars).toBe(500);
     expect(r.manual).toBe(50);
-    expect(r.orders).toBe(3);
+    expect(r.orders).toBe(4);
   });
 
-  it("puts each payment in the right bar: days, weeks or months", () => {
+  it("splits by what was bought: characters, top ups, subscriptions", () => {
+    const r = summarizeRevenue(orders.filter((o) => Date.parse(o.paid_at) >= rangeStart("7d", NOW)!.getTime()), "7d", NOW);
+    expect(r.products.persona).toBe(25);
+    expect(r.products.pack).toBe(15);
+    expect(r.products.pro).toBeCloseTo(6.5);
+    const b = r.buckets.at(-4)!; // three days ago: a character by crypto and a pack by Base
+    expect(b.products).toEqual({ persona: 25, pack: 5, pro: 0 });
+    expect(b.methods).toEqual({ crypto: 25, base: 5, telegram: 0 });
+    expect(b.orders).toBe(2);
+    expect(r.buckets.at(-2)!.stars).toBe(500);
+  });
+
+  it("puts each payment in the right bucket: days, weeks or months", () => {
     const d = summarizeRevenue(orders, "7d", NOW);
     expect(d.unit).toBe("day");
     expect(d.buckets).toHaveLength(7);
-    expect(d.buckets.at(-1)?.crypto).toBe(10); // today
-    expect(d.buckets.at(-2)?.telegram).toBeCloseTo(6.5); // yesterday
-    expect(d.buckets.at(-4)?.crypto).toBe(25);
-    expect(d.buckets.reduce((n, b) => n + b.crypto + b.telegram, 0)).toBeCloseTo(41.5); // the 40-day-old one isn't in a 7-day chart
+    expect(d.buckets.at(-1)?.total).toBe(10); // today
+    expect(d.buckets.at(-2)?.methods.telegram).toBeCloseTo(6.5); // yesterday
+    expect(d.buckets.at(-4)?.total).toBe(30);
+    expect(d.buckets.reduce((n, b) => n + b.total, 0)).toBeCloseTo(46.5); // the 40-day-old one isn't in a 7-day chart
 
     const w = summarizeRevenue(orders, "6m", NOW);
     expect(w.unit).toBe("week");
     expect(w.buckets).toHaveLength(26);
-    expect(w.buckets.at(-1)!.crypto).toBe(35); // the last 7 days
-    expect(w.buckets.reduce((n, b) => n + b.crypto, 0)).toBe(135);
+    expect(w.buckets.at(-1)!.methods.crypto).toBe(35); // the last 7 days
+    expect(w.buckets.reduce((n, b) => n + b.methods.crypto, 0)).toBe(135);
 
     const m = summarizeRevenue(orders, "all", NOW);
     expect(m.unit).toBe("month");
     expect(m.buckets.length).toBeGreaterThanOrEqual(6);
     expect(m.buckets.at(-1)!.label).toMatch(/Nov/);
-    expect(m.buckets.reduce((n, b) => n + b.crypto + b.telegram, 0)).toBeCloseTo(141.5);
+    expect(m.buckets.reduce((n, b) => n + b.total, 0)).toBeCloseTo(146.5);
   });
 
   it("all time has no start; 30 days starts 29 days before today", () => {

@@ -85,7 +85,7 @@ export async function loadPeopleExtras(): Promise<Record<string, { tokens: numbe
 
 /** Paid orders since a date (all time when null), for the revenue chart. */
 export async function loadPaidOrders(since: Date | null): Promise<PaidOrder[]> {
-  let q = adminClient().from("orders").select("paid_at, provider, amount_cents, amount_stars").eq("status", "paid").not("paid_at", "is", null);
+  let q = adminClient().from("orders").select("paid_at, provider, kind, amount_cents, amount_stars").eq("status", "paid").not("paid_at", "is", null);
   if (since) q = q.gte("paid_at", since.toISOString());
   const { data } = await q.order("paid_at").limit(50000);
   return (data ?? []) as PaidOrder[];
