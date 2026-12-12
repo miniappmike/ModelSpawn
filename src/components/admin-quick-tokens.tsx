@@ -110,7 +110,7 @@ export function QuickTokens({ userId, email, tokens, className }: { userId: stri
                   </button>
                 ))}
               </div>
-              <Input placeholder="Note (optional, e.g. beta thank-you)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} aria-label="Note" />
+              <Input placeholder="Note (optional, e.g. beta thank-you)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} aria-label="Note" className="h-12 text-base sm:h-10 sm:text-sm" />
               <button
                 type="submit"
                 disabled={!valid || delta === 0 || pending}

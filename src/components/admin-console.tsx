@@ -210,7 +210,7 @@ export function PlanSwitch({ user }: { user: Pick<UserStats, "id" | "email" | "p
           router.refresh();
         });
       }}
-      className={cn("h-8 rounded-md border bg-neutral-950/60 px-2 text-xs", user.plan === "beta" ? "border-purple-400/70 bg-purple-500/15 text-purple-100" : "border-neutral-700")}
+      className={cn("h-8 shrink-0 rounded-md border bg-neutral-950/60 px-2 text-xs", user.plan === "beta" ? "border-purple-400/70 bg-purple-500/15 text-purple-100" : "border-neutral-700")}
     >
       {(Object.keys(PLAN_LABELS) as AdminPlan[]).map((p) => (
         <option key={p} value={p}>{PLAN_LABELS[p]}</option>

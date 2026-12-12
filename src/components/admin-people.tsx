@@ -125,8 +125,8 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
               </Link>
               <span className="flex shrink-0 flex-col items-end gap-1.5">
                 <PlanSwitch user={u} />
-                <span className="flex items-center gap-1">
-                  <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} className="text-xs" />
+                <span className="flex items-center gap-1.5">
+                  <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} className="h-10 px-2.5 text-sm ring-neutral-800" />
                   {!u.is_admin && <DeleteAccountButton user={u} />}
                 </span>
               </span>

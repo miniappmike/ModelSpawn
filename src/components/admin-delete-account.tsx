@@ -54,11 +54,11 @@ export function DeleteAccountButton({ user, variant = "icon", afterHref }: { use
   return (
     <>
       {variant === "icon" ? (
-        <button type="button" onClick={show} title={`Delete ${target}`} aria-label={`Delete account ${target}`} className="grid h-8 w-8 place-items-center rounded-md text-neutral-500 hover:bg-red-500/10 hover:text-red-300">
-          <TrashIcon className="h-4 w-4" />
+        <button type="button" onClick={show} title={`Delete ${target}`} aria-label={`Delete account ${target}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-red-300/80 ring-1 ring-red-400/25 hover:bg-red-500/10 hover:text-red-300 sm:h-8 sm:w-8 sm:rounded-md sm:text-neutral-500 sm:ring-0">
+          <TrashIcon className="h-[18px] w-[18px] sm:h-4 sm:w-4" />
         </button>
       ) : (
-        <button type="button" onClick={show} className="inline-flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-300 ring-1 ring-red-400/40 hover:bg-red-500/20">
+        <button type="button" onClick={show} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-500/10 px-3 text-sm sm:h-9 sm:w-auto font-semibold text-red-300 ring-1 ring-red-400/40 hover:bg-red-500/20">
           <TrashIcon className="h-4 w-4" />
           Delete account
         </button>
@@ -79,11 +79,12 @@ export function DeleteAccountButton({ user, variant = "icon", afterHref }: { use
               }}
             >
               <label htmlFor={`del-in-${user.id}`} className="text-xs text-neutral-400">Type <span className="font-semibold text-neutral-200">{target}</span> to confirm</label>
-              <Input id={`del-in-${user.id}`} ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+              <Input id={`del-in-${user.id}`} ref={input} type="email" inputMode="email" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-12 text-base sm:h-10 sm:text-sm" />
               {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-              <div className="mt-2 flex gap-2">
-                <button type="button" disabled={pending} onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-neutral-800 px-3 py-2.5 text-sm font-semibold text-neutral-200 hover:bg-neutral-700 disabled:opacity-40">Cancel</button>
-                <button type="submit" disabled={!matches || pending} className="flex-1 rounded-lg bg-red-500 px-3 py-2.5 text-sm font-semibold text-white hover:bg-red-400 disabled:opacity-40">
+              {/* Phones: Delete on top, both full width and 48px tall; side by side from sm. */}
+              <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row">
+                <button type="button" disabled={pending} onClick={() => setOpen(false)} className="h-12 rounded-lg bg-neutral-800 px-3 text-sm sm:h-10 sm:flex-1 font-semibold text-neutral-200 hover:bg-neutral-700 disabled:opacity-40">Cancel</button>
+                <button type="submit" disabled={!matches || pending} className="h-12 rounded-lg bg-red-500 px-3 text-sm sm:h-10 sm:flex-1 font-semibold text-white hover:bg-red-400 disabled:opacity-40">
                   {pending ? "Deleting…" : "Delete forever"}
                 </button>
               </div>

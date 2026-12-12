@@ -40,14 +40,15 @@ export function AdminPerson({ p }: { p: PersonDetail }) {
             <span className="rounded-full bg-neutral-800/70 px-2 py-0.5 text-neutral-300">Last sign-in {day(p.lastSignIn)}</span>
           </div>
         </div>
-        <div className="flex flex-col gap-1 text-xs text-neutral-400 sm:shrink-0">
+        {/* Plan, Email and Copy email sit on one line, all 32px tall. */}
+        <div className="flex items-center gap-2 text-xs text-neutral-400 sm:shrink-0">
           Plan
           <PlanSwitch user={{ id: p.id, email: p.email, plan: p.plan, is_admin: p.isAdmin }} />
         </div>
         {p.email && (
           <div className="flex gap-2 sm:shrink-0">
-            <a href={`mailto:${p.email}`} className="flex-1 rounded-lg bg-brand-500 px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-brand-400 sm:flex-none">Email</a>
-            <AdminCopy text={p.email} label="Copy email" className="flex-1 sm:flex-none" />
+            <a href={`mailto:${p.email}`} className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-brand-500 px-3 text-xs font-semibold text-white hover:bg-brand-400 sm:h-8 sm:flex-none">Email</a>
+            <AdminCopy text={p.email} label="Copy email" className="inline-flex h-10 flex-1 items-center justify-center py-0 sm:h-8 sm:flex-none" />
           </div>
         )}
       </header>
