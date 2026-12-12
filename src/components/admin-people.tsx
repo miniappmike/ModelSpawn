@@ -7,6 +7,7 @@ import { PlanSwitch } from "@/components/admin-console";
 import { BetaBadge } from "@/components/beta-badge";
 import { ProBadge } from "@/components/pro-badge";
 import { QuickTokens } from "@/components/admin-quick-tokens";
+import { DeleteAccountButton } from "@/components/admin-delete-account";
 import { Input } from "@/components/ui/input";
 import type { UserStats } from "@/lib/admin-stats";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,7 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
         <div>
           <h2 id="people-title" className="font-display text-lg font-bold text-neutral-50">People</h2>
           <p className="text-xs text-neutral-400 sm:text-sm">
-            {totals.people} people · {totals.pro} on Pro · {totals.beta} Beta {totals.beta === 1 ? "Tester" : "Testers"} · {totals.paying} have paid. Press + beside someone's tokens to add some, or tap them to see their activity.
+            {totals.people} people · {totals.pro} on Pro · {totals.beta} Beta {totals.beta === 1 ? "Tester" : "Testers"} · {totals.paying} have paid. Press ± beside someone's tokens to change them, the bin to delete an account, or tap someone to see their activity.
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
@@ -124,7 +125,10 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
               </Link>
               <span className="flex shrink-0 flex-col items-end gap-1.5">
                 <PlanSwitch user={u} />
-                <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} className="text-xs" />
+                <span className="flex items-center gap-1.5">
+                  <QuickTokens userId={u.id} email={u.email} tokens={e.tokens} className="h-10 px-2.5 text-sm ring-neutral-800" />
+                  {!u.is_admin && <DeleteAccountButton user={u} />}
+                </span>
               </span>
             </li>
           );
@@ -142,7 +146,8 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
               <th className="py-2 pr-3 text-right font-medium">Your cost 30d</th>
               <th className="py-2 pr-3 text-right font-medium">Prompts 7d</th>
               <th className="py-2 pr-3 text-right font-medium">Joined</th>
-              <th className="py-2 text-right font-medium">Last active</th>
+              <th className="py-2 pr-3 text-right font-medium">Last active</th>
+              <th className="py-2"><span className="sr-only">Delete</span></th>
             </tr>
           </thead>
           <tbody>
@@ -176,13 +181,14 @@ export function AdminPeople({ users, extras, freeRunCap }: { users: UserStats[];
                   <td className="py-2 pr-3 text-right tabular-nums text-neutral-200">{usd(u.server30)}</td>
                   <td className="py-2 pr-3 text-right tabular-nums text-neutral-200">{u.runs7}</td>
                   <td className="py-2 pr-3 text-right text-xs text-neutral-400">{day(u.created_at)}</td>
-                  <td className="py-2 text-right text-xs text-neutral-400">{ago(u.lastActive)}</td>
+                  <td className="py-2 pr-3 text-right text-xs text-neutral-400">{ago(u.lastActive)}</td>
+                  <td className="w-8 py-2 text-right">{!u.is_admin && <DeleteAccountButton user={u} />}</td>
                 </tr>
               );
             })}
             {!list.length && (
               <tr>
-                <td colSpan={8} className="py-6 text-center text-neutral-500">Nobody matches.</td>
+                <td colSpan={9} className="py-6 text-center text-neutral-500">Nobody matches.</td>
               </tr>
             )}
           </tbody>

@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { entitlements } from "@/lib/entitlements";
 import { appConfigSchema, saveAppConfig, type AppConfigInput } from "@/lib/app-config";
 import { adminClient } from "@/lib/supabase/admin";
+import { deleteAccount } from "@/lib/account-deletion";
 import { fulfillOrder, getOrder } from "@/lib/orders";
 import { fulfilPersonaOrder } from "@/lib/marketplace/persona-orders";
 import { connectTelegramBot, telegramEnabled, telegramStatus } from "@/lib/payments/telegram";
@@ -164,6 +165,52 @@ export async function adjustTokens(input: { userId: string; delta: number; note?
     return { ok: true, balance: await balance() };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Couldn't change the tokens." };
+  }
+}
+
+/**
+ * Sets someone's token balance to an exact number (adds or removes the difference, recorded like any admin change).
+ * The difference is worked out here from their balance now, so a balance that moved since the page loaded is fine.
+ */
+export async function setTokenBalance(input: { userId: string; balance: number; note?: string }): Promise<{ ok: true; balance: number; delta: number } | { ok: false; error: string }> {
+  try {
+    await requireAdmin();
+    const userId = String(input?.userId ?? "");
+    const target = Number(input?.balance);
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) return { ok: false, error: "That person couldn't be found." };
+    if (!Number.isInteger(target) || target < 0 || target > 1_000_000) return { ok: false, error: "Enter a whole number of tokens from 0." };
+    const now = Number((await adminClient().rpc("credit_balance", { p_user: userId })).data ?? 0);
+    const delta = target - now;
+    if (delta === 0) return { ok: true, balance: now, delta: 0 };
+    const r = await adjustTokens({ userId, delta, note: input?.note || `set to ${target}` });
+    return r.ok ? { ok: true, balance: r.balance, delta } : r;
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't change the tokens." };
+  }
+}
+
+/**
+ * Permanently deletes someone's account (their files, login, characters, history, settings, keys and tokens; orders
+ * and sales are kept without them), the same as deleting it themselves in Settings. Their email must be typed to
+ * confirm. Admin accounts (including your own) can't be deleted here.
+ */
+export async function deleteUserAccount(input: { userId: string; confirmEmail: string }): Promise<Result> {
+  try {
+    const me = await requireAdmin();
+    const userId = String(input?.userId ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) return { ok: false, error: "That person couldn't be found." };
+    if (userId === me.id) return { ok: false, error: "You can't delete your own account here." };
+    const db = adminClient();
+    const { data: u } = await db.auth.admin.getUserById(userId);
+    if (!u?.user) return { ok: false, error: "That person couldn't be found." };
+    const email = (u.user.email ?? "").toLowerCase();
+    if (String(input?.confirmEmail ?? "").trim().toLowerCase() !== (email || userId.toLowerCase())) return { ok: false, error: "Type their email exactly to confirm." };
+    if ((await entitlements.planOf(userId)) === "admin") return { ok: false, error: "Admin accounts can't be deleted. Remove their admin access first." };
+    await deleteAccount(db, userId);
+    revalidatePath("/admin");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message.replace("your", "their") : "Couldn't delete the account." };
   }
 }
 

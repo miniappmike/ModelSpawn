@@ -40,7 +40,7 @@ const tables = {
 };
 const people = !process.env.MOCK_ADMIN ? [] : [['a', 'jordan@example.com', 'beta'], ['b', 'sam@example.com', 'pro'], ['c', 'riley@example.com', 'free']].map(([k, email, plan]) => ({ id: `99999999-000${k === 'a' ? 1 : k === 'b' ? 2 : 3}-4000-8000-000000000000`, email, plan }));
 for (const x of people) tables.profiles.push({ id: x.id, plan: x.plan, is_admin: false, pro_until: null, created_at: ago(9 * 24 * 60) });
-const authUsers = [user, ...people.map((x) => ({ ...user, id: x.id, email: x.email, last_sign_in_at: ago(90) }))];
+let authUsers = [user, ...people.map((x) => ({ ...user, id: x.id, email: x.email, last_sign_in_at: ago(90) }))];
 const svg = (seed) => { const h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7); return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 55% 62%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360} 50% 30%)"/></linearGradient></defs><rect width="600" height="800" fill="url(#g)"/><circle cx="300" cy="300" r="120" fill="rgba(255,255,255,.35)"/><rect x="150" y="450" width="300" height="350" rx="120" fill="rgba(255,255,255,.3)"/></svg>`; };
 http.createServer((req, res) => {
   let body = ''; req.on('data', (d) => (body += d)); req.on('end', () => {
@@ -49,6 +49,7 @@ http.createServer((req, res) => {
     if (req.method === 'OPTIONS') return send(200, {});
     if (p.startsWith('/auth/v1/user')) return send(200, user);
     if (p === '/auth/v1/admin/users') return send(200, { users: authUsers, aud: 'authenticated' });
+    if (p.startsWith('/auth/v1/admin/users/') && req.method === 'DELETE') { const id = p.split('/').pop(); const i = authUsers.findIndex((x) => x.id === id); if (i >= 0) authUsers.splice(i, 1); tables.profiles = tables.profiles.filter((x) => x.id !== id); return send(200, {}); }
     if (p.startsWith('/auth/v1/admin/users/')) { const f = authUsers.find((x) => x.id === p.split('/').pop()); return f ? send(200, f) : send(404, {}); }
     if (p.startsWith('/auth/v1')) return send(200, {});
     if (p.startsWith('/storage/v1/object/sign/')) {
