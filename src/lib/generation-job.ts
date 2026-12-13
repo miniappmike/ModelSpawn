@@ -277,7 +277,7 @@ export function ugcJob(c: JobCharacter, pack: SheetPack | null, products: string
     s.R,
     products.length,
     { product: ugc.product, label: ugc.label ?? "", aesthetic: "", worn: !!ugc.worn },
-    { title: "", action: ugc.action, scene: ugc.scene, outfit: ugc.outfit ?? "", frame: ugc.frame ?? "" },
+    { title: "", action: ugc.action, scene: ugc.scene, outfit: ugc.outfit ?? "", frame: ugc.frame ?? "", camera: ugc.camera },
   );
   return { prompt, paths: [...s.paths, ...products], photoEdit: false };
 }

@@ -93,7 +93,7 @@ describe("UGC plan", () => {
   it("reads a reply, trims it and drops unusable shots", () => {
     const plan = parseUgcPlan({ product: "a tub of vanilla protein powder.", label: '"FUEL"', aesthetic: "clean, sporty", worn: "yes", shots: [{ title: "", action: "She holds the tub up.", scene: "A home gym.", outfit: "a grey sports bra.", frame: "Face, arms." }, { title: "x" }, null] }, 4);
     expect(plan.product).toEqual({ product: "a tub of vanilla protein powder", label: "FUEL", aesthetic: "clean, sporty", worn: false });
-    expect(plan.shots).toEqual([{ title: "UGC photo", action: "holds the tub up", scene: "A home gym.", outfit: "a grey sports bra", frame: "face, arms" }]);
+    expect(plan.shots).toEqual([{ title: "UGC photo", action: "holds the tub up", scene: "A home gym.", outfit: "a grey sports bra", frame: "face, arms", camera: "candid" }]);
   });
 
   it("keeps at most the number of shots asked for, and fails when nothing came back", () => {
@@ -128,5 +128,56 @@ describe("UGC job", () => {
     expect(injectMetaSchema.safeParse({ ugc: { ...ugc, scene: "" } }).success).toBe(false);
     expect(featureLabel("image:ugc")).toBe("UGC");
     expect(MORE_NAV.map((m) => m.href)).toContain("/ugc");
+  });
+});
+
+describe("UGC keeps the phone, tripod and photographer out of the picture", () => {
+  const mower = { product: "a red riding lawn mower with a black seat", label: "", aesthetic: "suburban summer", worn: false };
+  const reply = {
+    product: mower.product,
+    shots: [
+      {
+        title: "Front lawn",
+        action: "She rides the mower across the lawn, one hand on the wheel. A friend films her on a phone.",
+        scene: "A suburban front lawn with a chain-link fence. Her phone is propped on a tripod by the fence. Seen from about four metres away at waist height. Low afternoon sun from the left.",
+        outfit: "a grey t-shirt and jeans",
+        frame: "",
+        camera: "candid",
+      },
+    ],
+  };
+
+  it("plans viewpoints, not who holds the phone, and keeps ridden products candid", () => {
+    const t = ugcPlanPrompt({ photos: 1, shots: 1, note: "her riding the lawnmower" });
+    expect(t).toContain("NO GEAR, NO PHOTOGRAPHER");
+    expect(t).toContain('is always "candid"');
+    expect(t).toContain("where the viewpoint is (distance, height, angle)");
+    expect(t).not.toContain("who holds the phone");
+    expect(t).not.toContain("the phone propped up nearby");
+    expect(t).not.toContain("friend's candid shot");
+  });
+
+  it("drops the sentences that put gear or a photographer in the shot, and says so in the image prompt", () => {
+    const s = parseUgcPlan(reply, 1, "her riding the lawnmower").shots[0];
+    expect(s.camera).toBe("candid");
+    expect(s.action).toBe("rides the mower across the lawn, one hand on the wheel");
+    expect(s.scene).toBe("A suburban front lawn with a chain-link fence. Seen from about four metres away at waist height. Low afternoon sun from the left.");
+    const p = ugcPrompt(sheets, 1, mower, s);
+    expect(p).not.toMatch(/tripod by|friend|propped|creator/);
+    expect(p).toContain("She rides the mower across the lawn, one hand on the wheel, the product clearly visible and in focus.");
+    expect(p).toContain("She is in the photo and the only person in it; no phone, camera, tripod, stand or selfie stick appears anywhere.");
+  });
+
+  it("treats old shots as candid, keeps a selfie's phone, and leaves it all when the note asks for it", () => {
+    expect(ugcPrompt(sheets, 1, mower, { ...shot, scene: "A lawn. A friend holds the phone." })).not.toContain("friend");
+    const selfie = parseUgcPlan({ product: "a mug", shots: [{ action: "holds the mug", scene: "A kitchen. She holds her phone at arm's length. A friend laughs behind her.", camera: "selfie" }] }, 1).shots[0];
+    expect(selfie.scene).toBe("A kitchen. She holds her phone at arm's length.");
+    expect(ugcPrompt(sheets, 1, mower, selfie)).toContain("A selfie she takes at arm's length");
+    const asked = parseUgcPlan(reply, 1, "her friend filming her on the mower").shots[0];
+    expect(asked.camera).toBe("asked");
+    expect(asked.scene).toContain("tripod");
+    expect(ugcPrompt(sheets, 1, mower, asked)).not.toContain("only person");
+    expect(parseUgcPlan({ product: "a mug", shots: [{ action: "a", scene: "b", camera: "drone" }] }, 1).shots[0].camera).toBe("candid");
+    expect(injectMetaSchema.safeParse({ ugc: { product: "x", action: "a", scene: "b", camera: "drone" } }).success).toBe(false);
   });
 });
