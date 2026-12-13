@@ -299,6 +299,18 @@ describe("runInject", () => {
 
 import { looksLikeRefusal } from "@/lib/ai/prompts/inject";
 describe("refusals are never prompts", () => {
+  it("on the site's key, the admin's failsafe model writes it when the main model declines twice", async () => {
+    const failsafeComplete = vi.fn().mockResolvedValue({ text: reply(1), truncated: false });
+    h.getUserTextClient.mockResolvedValue({ client: { run: vi.fn(), complete: h.complete }, imageMaxEdge: undefined, model: "main", failsafe: { client: { run: vi.fn(), complete: failsafeComplete }, model: "spare" } });
+    h.complete.mockResolvedValue({ text: "I can't help with recreating this photo.", truncated: false });
+    const r = await runInject(db().client, U, { characterId: "c1", targetPath: `${U}/targets/t.jpg`, options: { count: 1 } });
+    expect(h.complete).toHaveBeenCalledTimes(2);
+    expect(failsafeComplete).toHaveBeenCalledTimes(1);
+    // Same photo and instructions as the main model got.
+    expect(failsafeComplete.mock.calls[0][0]).toEqual(h.complete.mock.calls[0][0]);
+    expect(r.versions[0]?.text).toContain("Photo 1 of a young woman.");
+  });
+
   it("spots a model declining, and leaves real prompts alone", () => {
     expect(looksLikeRefusal("Use @image1 (her face sheet) and @image2 (her body sheet) as the strict identity reference. I'm not able to write this prompt. The target photo shows a person in a swimsuit.")).toBe(true);
     expect(looksLikeRefusal("I can't help with recreating this photo.")).toBe(true);

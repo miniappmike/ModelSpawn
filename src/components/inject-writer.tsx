@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { BatchCost, BatchSizeToggle, batchConfirmText, GenerateImage } from "@/components/generate-image";
+import { BatchCost, BatchSizeToggle, BatchStartButton, batchConfirmText, GenerateImage } from "@/components/generate-image";
 import { AttachStrip, TaggedPrompt } from "@/components/attach-strip";
 import { TagTextarea } from "@/components/tag-textarea";
 import { CopyOpen } from "@/components/copy-open";
@@ -657,7 +657,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
               <Button type="button" size="sm" variant="secondary" disabled={running} onClick={() => input.current?.click()}>Add images</Button>
             </div>
           </div>
-          <p className="-mt-1 text-xs text-neutral-500 max-sm:hidden">Click, drop, or paste with Ctrl+V. JPEG, PNG or WebP.</p>
+          <p className="-mt-1 text-xs text-neutral-500 max-sm:hidden">Drag & drop, click, or paste with Ctrl+V. JPEG, PNG or WebP.</p>
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onClick={(e) => e.stopPropagation()} onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
           <div className={`flex flex-wrap gap-2.5 ${targets.length ? "" : "max-sm:hidden"}`}>
             {targets.map((t) => (
@@ -881,16 +881,10 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
               return n > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <BatchSizeToggle />
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      if (window.confirm(batchConfirmText(n, n > 1 ? "images" : "image", billing))) setRunAll((v) => v + 1);
-                    }}
-                  >
+                  <BatchStartButton size="sm" n={n} question={() => batchConfirmText(n, n > 1 ? "images" : "image", billing)} onStart={() => setRunAll((v) => v + 1)}>
                     Generate all
                     <BatchCost n={n} />
-                  </Button>
+                  </BatchStartButton>
                 </div>
               ) : null;
             })()}

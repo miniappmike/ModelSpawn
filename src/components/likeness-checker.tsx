@@ -188,7 +188,7 @@ export function LikenessChecker({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold">Generated image</h2>
-              <p className="text-xs text-neutral-500"><span className="max-sm:hidden">Click, drop, or paste with Ctrl+V. </span>After each check, add your next attempt to see the score change.</p>
+              <p className="text-xs text-neutral-500"><span className="max-sm:hidden">Drag & drop, click, or paste with Ctrl+V. </span>After each check, add your next attempt to see the score change.</p>
               {pasteError && <p role="alert" className="mt-1 text-xs text-amber-300">{pasteError}</p>}
             </div>
             <div className="flex shrink-0 gap-1.5">

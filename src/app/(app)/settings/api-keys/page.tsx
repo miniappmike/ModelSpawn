@@ -3,6 +3,7 @@ import { RoleKeyForm, type SavedRole, type ShareSource } from "@/components/key-
 import { requireUser } from "@/lib/auth";
 import { GenerationToggle } from "@/components/generation-toggle";
 import { DeleteAccount } from "@/components/delete-account";
+import { EmailPrefs } from "@/components/email-prefs";
 import { GetKeyCard } from "@/components/get-key-card";
 import { generationState } from "@/lib/generation-access";
 import { PROVIDER_LABELS } from "@/lib/ai/providers/detect";
@@ -27,10 +28,12 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
   const { provider: wanted } = await searchParams;
   const { supabase, user } = await requireUser();
 
-  const [{ data: keys }, { data: settings }, pro] = await Promise.all([
+  const [{ data: keys }, { data: settings }, pro, { data: emailPrefs }] = await Promise.all([
     supabase.rpc("list_my_api_keys"),
     supabase.from("user_settings").select("prefs").eq("user_id", user.id).maybeSingle(),
     canUseOwnKeys(user.id),
+    // Missing before migration 0043: everything shows as on.
+    supabase.from("email_prefs").select("drops, tips, unsubscribed_at").eq("user_id", user.id).maybeSingle(),
   ]);
   const gen = generationState(settings?.prefs);
   const roles = readRoles(settings?.prefs);
@@ -115,6 +118,9 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
           If you leave Vision or Text empty, it uses the other one. A SpicyAPI key can serve all three jobs: paste it once and reuse it on the others.
         </p>
         <GenerationToggle enabled={gen.enabled} ownKey={pro && gen.hasImageKey} />
+      </div>
+      <div className="mt-10">
+        <EmailPrefs value={{ drops: emailPrefs?.drops !== false, tips: emailPrefs?.tips !== false, unsubscribed: !!emailPrefs?.unsubscribed_at }} />
       </div>
       <div className="mt-10">
         <DeleteAccount />

@@ -104,7 +104,7 @@ export async function runVariants(
   const pack = c && (c.face_sheet_path || c.body_sheet_path) ? await ensureSheetPack(supabase, userId, c) : null;
   const so = pack?.anchors.sheetOutfit ?? "";
 
-  const { client, imageMaxEdge, model } = await getUserTextClient(supabase, userId, "vision", "variants");
+  const { client, imageMaxEdge, model, handlesDecline } = await getUserTextClient(supabase, userId, "vision", "variants");
   const recent = (await recentPoses(supabase, userId)).poses.slice(-RECENT_SEND);
   // One outfit for the whole set; with "Outfit colours" on, its palette is picked here, once, before anything is written.
   const spice = isSpice(input.spice) ? input.spice : undefined;
@@ -132,7 +132,7 @@ export async function runVariants(
     [input.imagePath, ...extraPaths].map((path) => ({ label: "image", path })),
     Math.min(EDGE, imageMaxEdge ?? EDGE),
   );
-  const raw = (await withDeclineFallback(supabase, userId, "variants", { client, model }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) }))) as { variants?: unknown; outfit?: unknown; scene?: unknown };
+  const raw = (await withDeclineFallback(supabase, userId, "variants", { client, model, handlesDecline }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) }))) as { variants?: unknown; outfit?: unknown; scene?: unknown };
   // Without an outfit or colour change, every prompt carries the same outfit description, word for word.
   const outfit = lockOutfit && typeof raw?.outfit === "string" ? raw.outfit.trim() : "";
   const scene = sceneLine(raw?.scene);
@@ -206,7 +206,7 @@ export async function runCarousel(
   const n = input.writeOnly ? clampCount(input.count, DEFAULT_WRITE_ONLY, MAX_WRITE_ONLY) : clampCount(input.count, DEFAULT_NEW_SLIDES, MAX_NEW_SLIDES);
   const c = await character(supabase, input.characterId);
 
-  const { client, imageMaxEdge, model } = await getUserTextClient(supabase, userId, "vision", "carousel");
+  const { client, imageMaxEdge, model, handlesDecline } = await getUserTextClient(supabase, userId, "vision", "carousel");
   const spice = isSpice(input.spice) ? input.spice : undefined;
   // Poses used lately and a fresh handful of ideas, so sets don't keep landing on the same poses.
   const recent = (await recentPoses(supabase, userId)).poses.slice(-RECENT_SEND);
@@ -228,7 +228,7 @@ export async function runCarousel(
     [input.coverPath, ...extraPaths].map((path) => ({ label: "image", path })),
     Math.min(EDGE, imageMaxEdge ?? EDGE),
   );
-  const plan = parseCarousel(await withDeclineFallback(supabase, userId, "carousel", { client, model }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) })), n);
+  const plan = parseCarousel(await withDeclineFallback(supabase, userId, "carousel", { client, model, handlesDecline }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) })), n);
   // Write only: her sheet's words (hair, body) go into each prompt, as Generate would add them.
   const anchors = input.writeOnly && c && (c.face_sheet_path || c.body_sheet_path) ? ((await ensureSheetPack(supabase, userId, c))?.anchors ?? null) : null;
   const slides: CarouselResult["slides"] = plan.slides.map((s) =>

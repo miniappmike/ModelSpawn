@@ -2,8 +2,9 @@ import "server-only";
 import { createGuardedClient } from "./guarded-client";
 import { getTextBackend } from "./providers/text";
 import { onPlatformKey } from "./platform-key";
-import { effectiveRole, readRoles } from "./roles";
-import { resolveApiKey } from "@/lib/keys";
+import { effectiveRole, readRoles, type OwnRoleConfig } from "./roles";
+import type { GuardedTextClient } from "./providers/types";
+import { resolveApiKey, type KeySource } from "@/lib/keys";
 import { adminClient } from "@/lib/supabase/admin";
 import { priceFor } from "@/lib/pricing";
 import { ModelDeclinedError } from "./refusal";
@@ -38,6 +39,17 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
   const { key, source } = chosen
     ? await resolveApiKey(keyResolverDeps, userId, cfg.provider, chosen.keyRole)
     : { key: env.SPICY_API_KEY as string, source: "server" as const };
+  const made = makeClient(cfg, key, source, userId, role, feature);
+  const base = { imageMaxEdge: made.imageMaxEdge, ownKey: !!chosen, model: cfg.model };
+  // On the platform's key, the admin's failsafe model takes over when the main one declines twice (Admin → AI models).
+  const failsafeModel = source === "server" && server ? server.serverFailsafeModel : null;
+  if (!failsafeModel || failsafeModel === cfg.model) return { ...base, client: made.client, failsafe: null, handlesDecline: false };
+  const failsafe = makeClient({ provider: "spicyapi", model: failsafeModel }, key, source, userId, role, feature).client;
+  return { ...base, client: withFailsafe(made.client, failsafe), failsafe: { client: failsafe, model: failsafeModel }, handlesDecline: true };
+}
+
+/** One guarded client for a model and key; every call is written to the ledger as it finishes. */
+function makeClient(cfg: OwnRoleConfig, key: string, source: KeySource, userId: string, role: "vision" | "llm", feature: TextFeature) {
   // Short analysis jobs (spotting overlays, the pin check) get a small output cap and no thinking: their answer is a few
   // lines of JSON, so a model that wanders off (or refuses at length) is cut off in seconds, not minutes.
   const short = SHORT_ANSWER.has(feature);
@@ -45,7 +57,6 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
   // On the platform's key, a rejected key or model is the site's problem: say so and alert the admins.
   const backend = source === "server" ? onPlatformKey(raw, cfg.model) : raw;
   const price = priceFor(cfg);
-  // Every call is written to the ledger as it finishes.
   const started = Date.now();
   const client = createGuardedClient(backend, key, {
     onUsage: (usage, taskIds) => {
@@ -54,7 +65,32 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
       return recordTextCall(adminClient(), { userId, job: role, feature, setup: cfg, keySource: source, usage, price, taskIds, apiKey: key });
     },
   });
-  return { client, imageMaxEdge: backend.imageMaxEdge, ownKey: !!chosen, model: cfg.model };
+  return { client, imageMaxEdge: backend.imageMaxEdge };
+}
+
+/**
+ * run() with a failsafe: when the main model declines, it gets one more go (its wording changes from run to run), then the
+ * failsafe model does the job. complete() is left as it is: it hands back raw text and its callers (Inject) check it and
+ * ask the failsafe themselves.
+ */
+export function withFailsafe(main: GuardedTextClient, failsafe: GuardedTextClient): GuardedTextClient {
+  return {
+    ...main,
+    run: async (task) => {
+      try {
+        return await main.run(task);
+      } catch (e) {
+        if (!(e instanceof ModelDeclinedError)) throw e;
+      }
+      try {
+        return await main.run(task);
+      } catch (e) {
+        if (!(e instanceof ModelDeclinedError)) throw e;
+      }
+      console.info("[ai] main model declined twice; the failsafe model takes over");
+      return failsafe.run(task);
+    },
+  };
 }
 
 /**
@@ -66,14 +102,16 @@ export async function withDeclineFallback<T>(
   supabase: SupabaseClient,
   userId: string,
   feature: TextFeature,
-  primary: { client: Awaited<ReturnType<typeof getUserTextClient>>["client"]; model: string },
+  primary: { client: GuardedTextClient; model: string; handlesDecline?: boolean },
   altRole: "vision" | "llm",
-  work: (client: Awaited<ReturnType<typeof getUserTextClient>>["client"]) => Promise<T>,
+  work: (client: GuardedTextClient) => Promise<T>,
 ): Promise<T> {
   try {
     return await work(primary.client);
   } catch (e) {
     if (!(e instanceof ModelDeclinedError)) throw e;
+    // The platform key's client already retried and asked the failsafe model; the other job is the same model there.
+    if (primary.handlesDecline) throw e;
     // A model's wording changes from run to run, so the same model gets one more go before the other one is asked.
     try {
       return await work(primary.client);

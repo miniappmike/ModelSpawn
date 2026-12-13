@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { INVITE_COOKIE, INVITE_COOKIE_DAYS, parseInviteCode } from "@/lib/invites";
 import { LAST_PAGE_COOKIE, PWA_SOURCE, resumablePath } from "@/lib/resume";
 
-const PUBLIC_PREFIXES = ["/login", "/signup", "/auth", "/api/webhooks", "/api/cron", "/marketplace", "/terms", "/privacy", "/guides", "/manifest.webmanifest", "/how-it-works", "/about", "/get-a-key"];
+const PUBLIC_PREFIXES = ["/login", "/signup", "/auth", "/api/webhooks", "/api/cron", "/marketplace", "/terms", "/privacy", "/guides", "/manifest.webmanifest", "/how-it-works", "/about", "/get-a-key", "/unsubscribe", "/api/email"];
 
 // Refreshes the Supabase session cookie and sends signed-out users to /login (the landing pages and a few others are open to everyone).
 export async function proxy(request: NextRequest) {

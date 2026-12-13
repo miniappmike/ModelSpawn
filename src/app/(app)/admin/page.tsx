@@ -4,6 +4,7 @@ import { entitlements } from "@/lib/entitlements";
 import { getAppConfig } from "@/lib/app-config";
 import { loadAdminStats, loadPaidOrders, loadPeopleExtras } from "@/lib/admin-data";
 import { AdminConsole, CapsForm } from "@/components/admin-console";
+import { ModelsForm } from "@/components/admin-models";
 import { adminClient } from "@/lib/supabase/admin";
 import { AdminOrders, type AdminOrder } from "@/components/admin-orders";
 import { AdminPayments } from "@/components/admin-payments";
@@ -13,6 +14,8 @@ import { AdminTabs, parseTab } from "@/components/admin-tabs";
 import { parseRange, rangeStart, summarizeRevenue } from "@/lib/admin-revenue";
 import { viewerTz } from "@/lib/tz-server";
 import { showOrder } from "@/lib/cleanup";
+import { CrmTab } from "@/components/crm/crm-tab";
+import { parseCrmView } from "@/lib/crm/views";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -37,7 +40,7 @@ async function loadOrders(since: Date | null): Promise<AdminOrder[] | null> {
   return (data ?? []).map((o) => ({ ...(o as Omit<AdminOrder, "email">), email: o.user_id ? (emails.get(o.user_id as string) ?? null) : null }));
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; range?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; range?: string; view?: string; listing?: string }> }) {
   const { user } = await requireUser();
   // Anyone else sees a plain 404, so the page's existence isn't advertised.
   if ((await entitlements.planOf(user.id)) !== "admin") notFound();
@@ -54,7 +57,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {tab === "orders" && <OrdersTab range={range} />}
         {tab === "people" && <PeopleTab />}
         {tab === "limits" && <LimitsTab />}
+        {tab === "models" && <ModelsTab />}
         {tab === "costs" && <CostsTab />}
+        {tab === "crm" && <CrmTab view={parseCrmView(sp.view)} listing={typeof sp.listing === "string" && /^[0-9a-f-]{36}$/i.test(sp.listing) ? sp.listing : null} />}
       </div>
     </div>
   );
@@ -80,6 +85,11 @@ async function PeopleTab() {
 
 async function LimitsTab() {
   return <CapsForm config={await getAppConfig()} />;
+}
+
+// Every model on the platform key (main text, failsafe text, image) lives here, on one page.
+async function ModelsTab() {
+  return <ModelsForm config={await getAppConfig()} />;
 }
 
 async function CostsTab() {

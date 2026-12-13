@@ -151,7 +151,7 @@ export function QuickGenerate({ mode, characters }: { mode: "edit"; characters: 
         disabled={photo?.busy}
         onPick={(f) => upload(f, setPhoto)}
         onClear={() => setPhoto(null)}
-        hint={mode === "edit" ? "The photo to edit, sent as @image1. Leave it empty to make an image from her references alone." : generation ? "The photo to put your character into. Click, drop, or paste with Ctrl+V." : "Only to show it in the list of images to attach. The prompt is the same either way."}
+        hint={mode === "edit" ? "The photo to edit, sent as @image1. Leave it empty to make an image from her references alone." : generation ? "The photo to put your character into. Drag & drop, click, or paste with Ctrl+V." : "Only to show it in the list of images to attach. The prompt is the same either way."}
       />
       {photo?.busy && <p className="-mt-4 text-xs text-neutral-500">Uploading...</p>}
       {photo?.error && <p role="alert" className="-mt-4 text-sm text-red-400">{photo.error}</p>}
