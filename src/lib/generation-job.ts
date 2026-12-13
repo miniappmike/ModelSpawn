@@ -454,10 +454,10 @@ async function directorJob(
     c.id,
     "profile, always_keep, height, weight",
   );
-  const { client, model } = await getUserTextClient(supabase, userId, "llm", "prompt");
+  const { client, model, handlesDecline } = await getUserTextClient(supabase, userId, "llm", "prompt");
   const phone = phoneWriterRule({ description: (await loadPhone(supabase, c.id)).description });
   const directorTask = { prompt: [buildDirectorPrompt({ ...row, profile: row?.profile ?? {} }, sheetLines(pack), dir, realism, !!identityBlock(pack?.anchors)), phone].filter(Boolean).join("\n\n") };
-  const reply = String(await withDeclineFallback(supabase, userId, "prompt", { client, model }, "vision", (cl) => cl.run(directorTask)));
+  const reply = String(await withDeclineFallback(supabase, userId, "prompt", { client, model, handlesDecline }, "vision", (cl) => cl.run(directorTask)));
   const v = parseVersions(reply)[0];
   if (!v?.text) throw new UserFacingError("Couldn't plan that shot. Try again, or describe it a little differently.");
   const meta = { frame: v.frame, outfit: v.outfit, real: realism };
