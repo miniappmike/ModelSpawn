@@ -60,7 +60,7 @@ export async function pinToReferences(input: { generationId: string; characterId
     const img = toDataUri(await shrinkForVision(original, Math.min(1024, imageMaxEdge ?? 1024)));
     const check = parsePinCheck(await askJson(client, { prompt: PIN_CHECK_PROMPT, images: [img] }));
     if (!check.clear) {
-      return { ok: false, error: `This image can't be pinned: reference photos can't show nudity${check.reason ? ` (${check.reason})` : ""}.` };
+      return { ok: false, error: `This image can't be pinned: reference photos can't show bare nudity${check.reason ? ` (${check.reason})` : ""}.` };
     }
 
     const path = finalPath(user.id, pinnedFolder(input.characterId));

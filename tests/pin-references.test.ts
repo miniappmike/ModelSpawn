@@ -13,8 +13,16 @@ describe("pinning generated images to a character", () => {
     // Unreadable or missing answers never pin.
     expect(parsePinCheck(null).clear).toBe(false);
     expect(parsePinCheck({ nudity: "no" }).clear).toBe(false);
-    expect(PIN_CHECK_PROMPT).toContain("visible genitals");
-    expect(PIN_CHECK_PROMPT).toContain("Swimwear, lingerie, underwear");
+    expect(PIN_CHECK_PROMPT).toContain("uncovered genitals");
+    expect(PIN_CHECK_PROMPT).toContain("swimwear, lingerie, underwear");
+  });
+
+  it("only refuses bare nudity: covered or see-through clothing passes (owner's rule)", () => {
+    expect(PIN_CHECK_PROMPT).toContain("BARE nudity");
+    expect(PIN_CHECK_PROMPT).toMatch(/fabric over it is NOT nudity, even when the fabric is thin, sheer/);
+    expect(PIN_CHECK_PROMPT).toContain("shows through it");
+    expect(PIN_CHECK_PROMPT).toContain("can't tell whether the skin is bare or covered, it is not nudity");
+    expect(PIN_CHECK_PROMPT).not.toContain("including through sheer");
   });
 
   it("pinned files are kept when taken off her references", () => {
