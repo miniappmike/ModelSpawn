@@ -5,7 +5,7 @@ import { getDraftFiles, putDraftFiles, readDraft, useDraftState, writeDraft } fr
 import { useApp, useGeneration } from "@/components/app-context";
 import { CharacterPicker } from "@/components/character-picker";
 import { CopyOpen } from "@/components/copy-open";
-import { BatchCost, BatchSizeToggle, batchConfirmText, GenerateImage } from "@/components/generate-image";
+import { BatchCost, BatchSizeToggle, BatchStartButton, batchConfirmText, GenerateImage } from "@/components/generate-image";
 import { ImageDrop, RemoveButton } from "@/components/image-drop";
 import { uploadImage } from "@/components/image-slot";
 import { Button } from "@/components/ui/button";
@@ -190,18 +190,16 @@ export function ArtToReal({ characters }: { characters: ArtCharacter[] }) {
           {generation ? (
             <>
               <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
+                <BatchStartButton
                   className="max-sm:h-11 max-sm:w-full max-sm:text-[15px]"
-                  onClick={() => {
-                    const n = ready.length;
-                    if (n > 1 && !window.confirm(batchConfirmText(n, "artworks real", billing).replace("Generate all", "Make"))) return;
-                    setRunAll((v) => v + 1);
-                  }}
+                  n={ready.length}
+                  confirm={ready.length > 1}
+                  question={() => batchConfirmText(ready.length, "artworks real", billing).replace("Generate all", "Make")}
+                  onStart={() => setRunAll((v) => v + 1)}
                 >
                   Make Real{ready.length > 1 ? ` (${ready.length})` : ""}
                   {ready.length > 1 && <BatchCost n={ready.length} />}
-                </Button>
+                </BatchStartButton>
                 {ready.length > 1 && <BatchSizeToggle />}
                 {ready.length > 1 && <p className="text-xs text-neutral-500">Starts every artwork below, one every 5 seconds. Or press Make Real on just one.</p>}
               </div>

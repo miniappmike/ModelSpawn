@@ -25,6 +25,7 @@ import { reportModelRefused, usePageModelForRequest } from "@/lib/page-model";
 import { checkGeneration, POLL_MS } from "@/lib/generation-check";
 import { forgetGeneration, latestForRequest, rememberGeneration, requestHash, waitOrWake } from "@/lib/pending-generations";
 import { tokenGate } from "@/components/out-of-tokens";
+import { GENERATE_STAGGER_MS } from "@/lib/stagger";
 
 type Phase = "starting" | "running" | "done" | "failed";
 type Run = { id: string; phase: Phase; message?: string; result?: Result };
@@ -232,7 +233,8 @@ function GenerateImageInner({
     if (!started.ok) {
       reportGeneration({ ...tray, state: "failed", error: tokenGate(started.error) });
       if (started.reason) reportModelRefused({ reason: started.reason, model: pageModel ?? null });
-      if (started.redirectTo) return router.push(started.redirectTo);
+      // A card that already went away (a batch start after a new photo) leaves the message to the tray.
+      if (started.redirectTo && alive.current) return router.push(started.redirectTo);
       return patchRun(runId, { phase: "failed", message: started.error });
     }
     // Started: its tokens are spent, so the header's count updates.
@@ -316,11 +318,14 @@ function GenerateImageInner({
   runIfIdle.current = () => {
     if (!busy && !anyDone && ready) void generate();
   };
+  // The timer is deliberately not cleared when this card goes away: a batch the person confirmed keeps starting even
+  // if they load a new photo or write new prompts meanwhile (the card is gone, so the tray follows those images).
+  const batchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     if ((runSignal ?? 0) === lastSignal.current) return;
     lastSignal.current = runSignal ?? 0;
-    const timer = setTimeout(() => runIfIdle.current(), runDelayMs);
-    return () => clearTimeout(timer);
+    clearTimeout(batchTimer.current);
+    batchTimer.current = setTimeout(() => runIfIdle.current(), runDelayMs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runSignal]);
   // A fix starts straight away: the person already chose it.
@@ -534,6 +539,69 @@ export function BatchCost({ n }: { n: number }) {
   const { billing = "credits" } = useApp();
   if (billing !== "credits" || n < 1) return null;
   return <TokenCost n={batchTokens(n, size, extra)} onPink />;
+}
+
+/**
+ * A "Generate all" button that asks on the page before it starts. Not window.confirm: Safari on iPhone can stop showing
+ * browser pop-ups on a page (for example after going back to it), and confirm() then answers "no" at once without
+ * showing anything, so the button silently did nothing. Put it in a flex-wrap row: the question opens on its own line.
+ */
+export function BatchStartButton({
+  n,
+  question,
+  onStart,
+  confirm = true,
+  size,
+  className,
+  children,
+}: {
+  /** How many images it starts. */
+  n: number;
+  /** The question, read when the button is pressed (the totals can change while the page is open). */
+  question: () => string;
+  onStart: () => void;
+  /** false starts at once (one image needs no question). */
+  confirm?: boolean;
+  size?: "sm" | "default";
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const [started, setStarted] = useState<string | null>(null);
+  const clear = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(clear.current), []);
+  const start = () => {
+    setAsking(null);
+    onStart();
+    setStarted(n > 1 ? `Starting ${n} images, one every ${GENERATE_STAGGER_MS / 1000} seconds. Each one shows its progress under its prompt.` : "Starting.");
+    clearTimeout(clear.current);
+    clear.current = setTimeout(() => setStarted(null), n * GENERATE_STAGGER_MS + 4000);
+  };
+  return (
+    <>
+      <Button type="button" size={size} className={className} aria-expanded={confirm ? !!asking : undefined} onClick={() => (confirm ? setAsking((q) => (q ? null : question())) : start())}>
+        {children}
+      </Button>
+      {asking && (
+        <div role="alertdialog" aria-label="Start them all?" className="flex w-full basis-full flex-col gap-3 rounded-xl border border-brand-500/40 bg-neutral-950/80 p-3 text-sm sm:min-w-[22rem]">
+          <p className="text-neutral-200">{asking}</p>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" autoFocus onClick={start} className="max-sm:h-11 max-sm:flex-1 max-sm:text-[15px]">
+              Start {n}
+            </Button>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setAsking(null)} className="max-sm:h-11 max-sm:flex-1 max-sm:text-[15px]">
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {started && !asking && (
+        <p role="status" className="basis-full text-xs text-neutral-400">
+          {started}
+        </p>
+      )}
+    </>
+  );
 }
 
 /** The "Generate all" question, with the estimated total when images are paid with tokens. */
