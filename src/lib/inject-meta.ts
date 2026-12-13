@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UGC_CAMERAS } from "@/lib/ugc-meta";
 
 // Browser-safe: the prompt text itself stays on the server (src/lib/ai/prompts).
 export const POSE_MODES = ["keep", "natural", "social"] as const;
@@ -62,6 +63,7 @@ export const injectMetaSchema = z.object({
       scene: z.string().min(1).max(700),
       outfit: z.string().max(250).optional(),
       frame: z.string().max(200).optional(),
+      camera: z.enum(UGC_CAMERAS).optional(),
     })
     .optional(),
   /** Reference sheet: which sheet, whether @image1 is a face sheet (or a face photo), and the outfit and body options. */
