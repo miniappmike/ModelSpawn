@@ -39,7 +39,10 @@ export const PRIVATE_PATHS = [
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
-/** The public pages, most important first. Marketplace models are added from the database in sitemap.ts. */
+/**
+ * The public pages, most important first. Marketplace models are added from the database in sitemap.ts.
+ * Adding a public page (a blog post, a comparison, a guide)? Add it here; tests/seo.test.ts fails until you do.
+ */
 export const PUBLIC_PAGES: { path: string; changeFrequency: SitemapEntry["changeFrequency"]; priority: number }[] = [
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/how-it-works", changeFrequency: "monthly", priority: 0.9 },
@@ -52,6 +55,9 @@ export const PUBLIC_PAGES: { path: string; changeFrequency: SitemapEntry["change
   { path: "/terms", changeFrequency: "yearly", priority: 0.2 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.2 },
 ];
+
+/** Public pages kept out of the sitemap on purpose (they are noindex). Every other public page must be in PUBLIC_PAGES. */
+export const NOT_IN_SITEMAP = ["/login", "/unsubscribe"];
 
 /** True for modelspawn.com (with or without www, any port), false for every other host. */
 export function isCanonicalHost(host: string | null | undefined): boolean {
