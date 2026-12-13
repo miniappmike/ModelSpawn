@@ -14,6 +14,8 @@ import { AdminTabs, parseTab } from "@/components/admin-tabs";
 import { parseRange, rangeStart, summarizeRevenue } from "@/lib/admin-revenue";
 import { viewerTz } from "@/lib/tz-server";
 import { showOrder } from "@/lib/cleanup";
+import { CrmTab } from "@/components/crm/crm-tab";
+import { parseCrmView } from "@/lib/crm/views";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -38,7 +40,7 @@ async function loadOrders(since: Date | null): Promise<AdminOrder[] | null> {
   return (data ?? []).map((o) => ({ ...(o as Omit<AdminOrder, "email">), email: o.user_id ? (emails.get(o.user_id as string) ?? null) : null }));
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; range?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; range?: string; view?: string; listing?: string }> }) {
   const { user } = await requireUser();
   // Anyone else sees a plain 404, so the page's existence isn't advertised.
   if ((await entitlements.planOf(user.id)) !== "admin") notFound();
@@ -57,6 +59,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {tab === "limits" && <LimitsTab />}
         {tab === "models" && <ModelsTab />}
         {tab === "costs" && <CostsTab />}
+        {tab === "crm" && <CrmTab view={parseCrmView(sp.view)} listing={typeof sp.listing === "string" && /^[0-9a-f-]{36}$/i.test(sp.listing) ? sp.listing : null} />}
       </div>
     </div>
   );
