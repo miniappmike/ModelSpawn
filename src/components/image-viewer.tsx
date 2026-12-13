@@ -20,7 +20,7 @@ import { generationDeleted, reportGeneration, SEND_TO_VARIANTS_EVENT, SEND_TO_VA
 
 // For each generated image: the character it can be pinned to and whether it can be regenerated (and for how many
 // tokens), remembered so stepping between images shows Pin It and Regenerate at once.
-type ImageInfo = Awaited<ReturnType<typeof getImageInfo>>;
+type ImageInfo = NonNullable<Awaited<ReturnType<typeof getImageInfo>>>;
 const infoCache = new Map<string, ImageInfo>();
 // How long Regenerate keeps checking a job from the viewer (about 10 minutes); the tray keeps checking after that.
 const REGEN_MAX_POLLS = 75;
@@ -230,21 +230,33 @@ export function ImageViewer() {
   // Looked up for this image and, in the background, for the others in its gallery, so the button is already there
   // when you step to the next picture instead of appearing after the other buttons.
   const [, pinTick] = useState(0);
+  // Bumped to look up again, a few seconds later, any image whose lookup failed (a few times at most).
+  const [retry, setRetry] = useState(0);
+  useEffect(() => setRetry(0), [generationId]);
   const galleryIds = (image?.gallery ?? []).map((x) => (x.generated ? x.generationId : null)).filter((x): x is string => !!x).join(",");
   useEffect(() => {
     const ids = [...new Set([generationId, ...galleryIds.split(",")].filter((x): x is string => !!x && !infoCache.has(x)))];
     if (!ids.length) return;
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
+      let missed = false;
       for (const id of ids) {
-        infoCache.set(id, await getImageInfo(id));
+        // A lookup that fails (or is dropped while the page refreshes) is not remembered, so the next look asks again
+        // instead of leaving the image without Pin It and Regenerate.
+        const found = await getImageInfo(id).catch(() => null);
+        if (!found) missed = true;
+        if (!found || infoCache.has(id)) continue;
+        infoCache.set(id, found);
         if (alive) pinTick((n) => n + 1);
       }
+      if (missed && alive && retry < 4) timer = setTimeout(() => setRetry((n) => n + 1), 3000);
     })();
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
-  }, [generationId, galleryIds]);
+  }, [generationId, galleryIds, retry]);
   const pinKnown = !!generationId && infoCache.has(generationId);
   const info = generationId ? infoCache.get(generationId) ?? null : null;
   const pinCharacter = info?.pin ?? null;
@@ -297,6 +309,10 @@ export function ImageViewer() {
       if (status.state !== "complete") continue;
       reportGeneration({ ...tray, state: "ready", url: status.url, downloadUrl: status.downloadUrl });
       setRegen(original, false);
+      // The new image is the same job run again (same character, same request), so it gets the original's Pin It and
+      // Regenerate straight away, without a lookup that can queue behind the page refresh below.
+      const known = infoCache.get(original);
+      if (known && !infoCache.has(newId)) infoCache.set(newId, known);
       const made: ViewableImage = { url: status.url, downloadUrl: status.downloadUrl, prompt: img.prompt, title: img.title, generated: true, generationId: newId };
       // Added to the gallery just after the original (which stays); shown at once if the original is still on screen.
       setImage((cur) => {
