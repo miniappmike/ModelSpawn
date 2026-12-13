@@ -382,7 +382,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
 
           <PhotoDrop
             title="Face photo"
-            hint={isNew ? "A clear, front-facing photo. Click, drop, or paste." : `Optional: ${character?.name} already has ${savedFace ? "a saved face sheet" : "no face sheet"}. Add a photo to make a new one.`}
+            hint={isNew ? "A clear, front-facing photo. Drag & drop, click, or paste." : `Optional: ${character?.name} already has ${savedFace ? "a saved face sheet" : "no face sheet"}. Add a photo to make a new one.`}
             photo={facePhoto}
             crop="Crop face photo"
             onPick={(f) => void pickFacePhoto(f)}

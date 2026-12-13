@@ -244,6 +244,66 @@
     box-shadow: 0 0 0 4px rgb(232 38 94 / 0.08), 0 12px 40px -20px rgb(232 38 94 / 0.5);
   }
 
+  /* Drag & drop: a file is being dragged over the page (armed) or over this box (over). See file-drag.tsx. */
+  .dropzone.dropzone-armed {
+    border-color: rgb(232 38 94 / 0.45);
+  }
+  .dropzone.dropzone-over {
+    border-style: solid;
+    border-color: var(--color-brand-500);
+    box-shadow: 0 0 0 4px rgb(232 38 94 / 0.1), 0 12px 40px -20px rgb(232 38 94 / 0.6);
+  }
+  /* The dashed drop area inside an image box (and its small "Drop more" tile). */
+  .drop-area {
+    border: 1.5px dashed var(--color-neutral-600);
+    background: rgb(10 10 12 / 0.35);
+    color: var(--color-neutral-400);
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.2s;
+  }
+  .drop-area:hover:not(:disabled) {
+    border-color: rgb(232 38 94 / 0.55);
+    color: var(--color-neutral-200);
+  }
+  .drop-area-icon {
+    background: rgb(39 39 42 / 0.8);
+    color: var(--color-neutral-300);
+    transition: background 0.2s, color 0.2s;
+  }
+  .drop-area-title {
+    color: var(--color-neutral-200);
+  }
+  .drop-area.drop-area-armed {
+    border-color: rgb(232 38 94 / 0.55);
+    background: rgb(232 38 94 / 0.05);
+    color: var(--color-brand-300);
+  }
+  .drop-area-armed .drop-area-icon {
+    background: rgb(232 38 94 / 0.12);
+    color: var(--color-brand-400);
+  }
+  .drop-area-armed .drop-area-title {
+    color: var(--color-brand-300);
+  }
+  .drop-area.drop-area-over {
+    border: 2px solid var(--color-brand-500);
+    background: radial-gradient(80% 120% at 50% 0%, rgb(232 38 94 / 0.22), rgb(232 38 94 / 0.08));
+    box-shadow: 0 0 0 4px rgb(232 38 94 / 0.15), 0 14px 40px -16px rgb(232 38 94 / 0.8);
+    color: #fff;
+    transform: scale(1.01);
+  }
+  .drop-area-over .drop-area-icon {
+    background: var(--color-brand-500);
+    color: #fff;
+  }
+  .drop-area-over .drop-area-title {
+    color: #fff;
+  }
+  /* Drag events fire on children too; keep them on the box itself. */
+  .dropzone-armed *,
+  .dropzone-over * {
+    pointer-events: none;
+  }
+
   /* A raised panel for a group of options. */
   .panel {
     border-radius: 1rem;
