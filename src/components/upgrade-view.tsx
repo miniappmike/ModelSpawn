@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { CheckoutButton } from "@/components/checkout-button";
 import type { PayMethods } from "@/lib/payments/methods";
 import { TokenIcon } from "@/components/token-icon";
+import type { DailyKey, ProCaps } from "@/lib/limits";
 
 type Choice = "free" | "pro";
 
@@ -32,11 +33,14 @@ export function UpgradeView({
   proUntil,
   bonusNote,
   methods,
+  limits,
 }: {
   plan: "free" | "pro" | "admin";
   proUntil: string | null;
   bonusNote: string | null;
   methods: PayMethods;
+  /** The daily limits set in Admin → Limits, so this list always matches what's enforced. */
+  limits: { free: Record<DailyKey, number>; pro: ProCaps };
 }) {
   const router = useRouter();
   const isPro = plan !== "free";
@@ -101,6 +105,7 @@ export function UpgradeView({
             <span className="block font-semibold text-neutral-100">{FREE_CREDITS} tokens, once</span>
             <span className="mt-0.5 block text-sm text-neutral-500">Daily limits · tokens only</span>
           </span>
+          <DailyLimits plan="free" limits={limits} />
         </button>
         <button
           type="button"
@@ -122,6 +127,7 @@ export function UpgradeView({
             <span className="block font-semibold text-neutral-50">{dollars(PRO.priceCents)} / month</span>
             <span className="mt-0.5 block text-sm text-neutral-400">{credits} tokens · {methods.base ? "Base, Telegram or crypto" : "Telegram or crypto"}</span>
           </span>
+          <DailyLimits plan="pro" limits={limits} />
         </button>
       </div>
 
@@ -177,5 +183,34 @@ export function UpgradeView({
         </p>
       </div>
     </div>
+  );
+}
+
+const LIMIT_ROWS: { key: DailyKey; label: string }[] = [
+  { key: "runs", label: "Prompts" },
+  { key: "images", label: "Images" },
+  { key: "likeness", label: "Likeness checks" },
+];
+
+const freeCell = (n: number) => (n === 0 ? "Not included" : n.toLocaleString("en-US"));
+const proCell = (n: number | null) => (n == null ? "No limit" : n.toLocaleString("en-US"));
+
+/** One plan's daily limits, read live from the admin settings (Admin → Limits), shown at the bottom of its card. */
+function DailyLimits({ plan, limits }: { plan: "free" | "pro"; limits: { free: Record<DailyKey, number>; pro: ProCaps } }) {
+  const pro = plan === "pro";
+  return (
+    <span className={cn("flex flex-col gap-1 border-t pt-3 text-sm", pro ? "border-white/10" : "border-neutral-800")}>
+      <span className="text-xs text-neutral-500">Per day</span>
+      {LIMIT_ROWS.map((r) => {
+        const value = pro ? proCell(limits.pro[r.key]) : freeCell(limits.free[r.key]);
+        const none = !pro && limits.free[r.key] === 0;
+        return (
+          <span key={r.key} className="flex items-center justify-between gap-3">
+            <span className={pro ? "text-neutral-300" : "text-neutral-400"}>{r.label}</span>
+            <span className={pro ? "font-semibold text-neutral-50" : none ? "text-neutral-500" : "text-neutral-200"}>{value}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
