@@ -16,6 +16,8 @@ import {
   dimText,
   finishVariant,
   sceneLine,
+  nailsText,
+  editDims,
   locksOutfit,
   parseCarousel,
   slideCopyText,
@@ -132,15 +134,16 @@ export async function runVariants(
     [input.imagePath, ...extraPaths].map((path) => ({ label: "image", path })),
     Math.min(EDGE, imageMaxEdge ?? EDGE),
   );
-  const raw = (await withDeclineFallback(supabase, userId, "variants", { client, model, handlesDecline }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) }))) as { variants?: unknown; outfit?: unknown; scene?: unknown };
+  const raw = (await withDeclineFallback(supabase, userId, "variants", { client, model, handlesDecline }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) }))) as { variants?: unknown; outfit?: unknown; scene?: unknown; nails?: unknown };
   // Without an outfit or colour change, every prompt carries the same outfit description, word for word.
   const outfit = lockOutfit && typeof raw?.outfit === "string" ? raw.outfit.trim() : "";
   const scene = sceneLine(raw?.scene);
+  const nails = nailsText(raw?.nails);
   const list = (Array.isArray(raw?.variants) ? raw.variants : [])
     .filter((v): v is Record<string, unknown> => !!v && typeof v === "object" && typeof v.prompt === "string" && !!v.prompt.trim())
     .slice(0, n);
   if (!list.length) throw new UserFacingError("The model did not write any variants. Try again.");
-  const variants = list.map((v) => ({ label: String(v.label || "Variant").slice(0, 40), changes: String(v.changes || "").slice(0, 80), prompt: finishVariant(String(v.prompt), vt, so, extra, outfit, !!palette, dims, scene, pack?.anchors.hair ?? "") }));
+  const variants = list.map((v) => ({ label: String(v.label || "Variant").slice(0, 40), changes: String(v.changes || "").slice(0, 80), prompt: finishVariant(String(v.prompt), vt, so, extra, outfit, !!palette, editDims(dims, v.changes), scene, pack?.anchors.hair ?? "", nails) }));
 
   const variantIds = await saveHistory(
     supabase,

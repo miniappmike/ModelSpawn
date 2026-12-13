@@ -9,6 +9,8 @@ import {
   SLIDE_SKIN,
   unusedRefsNote,
   sceneLine,
+  nailsText,
+  editDims,
   parseCarousel,
   slideCopyText,
   variantPrompt,
@@ -62,7 +64,7 @@ describe("variantPrompt (A11)", () => {
     expect(p).toContain("Never remove, lighten or change it, except exactly as the user's creative direction below asks.");
     expect(p).toContain("- Avoid these recently used poses: sitting on stairs.");
     expect(p).toContain("<<<make it bare-faced  please>>>");
-    expect(p.endsWith('Reply with only JSON: {"scene": {"light": "...", "shadows": "...", "glow": "...", "risk": "..."}, "variants": [{"label": "2 to 4 word name, e.g. Low angle laugh", "changes": "pose, angle", "prompt": "the edit prompt"}]}')).toBe(true);
+    expect(p.endsWith('Reply with only JSON: {"scene": {"light": "...", "shadows": "...", "glow": "...", "risk": "..."}, "nails": "her nails as the photo shows them, or empty", "variants": [{"label": "2 to 4 word name, e.g. Low angle laugh", "changes": "pose, angle", "prompt": "the edit prompt"}]}')).toBe(true);
   });
 });
 
@@ -72,7 +74,7 @@ describe("finishVariant", () => {
     const t = finishVariant("Change the pose: she sits.", vt, "white shorts", "", "a red dress", false, ["pose"], "Light: window left.", "long dark hair");
     expect(t.startsWith("Edit @image2. Keep the person exactly as she looks in @image1: same face, features, skin, hair, body shape and proportions. Change the pose: she sits.")).toBe(true);
     expect(t).toContain(TEXT_KEEP);
-    expect(t).toContain("Her outfit comes from @image2, or from the new outfit this edit describes; from @image1 she takes only her face, hair, skin and body.");
+    expect(t).toContain("Her outfit, makeup and nails come from @image2, or from the new outfit this edit describes; from @image1 she takes only her face, hair, skin and body.");
     expect(t).toContain("MAKEUP STAYS: she wears exactly the makeup and nail polish of @image2");
     // An edit keeps the photo's own look: no new-photo camera line.
     expect(t.endsWith("IMAGE LOOK: the same light, shadows, grain and image quality as @image2, with real, natural skin texture showing pores and small imperfections.")).toBe(true);
@@ -464,5 +466,44 @@ describe("hairstyle edits keep her real length", () => {
     const vt = variantTags(1, true, 0);
     expect(finishVariant("A high bun.", vt, "", "", "", false, ["hair"], "", hair)).toContain("Her real hair is dark brown, mid-back length, loose waves, centre part: the new style is how this same hair is worn");
     expect(finishVariant("She sits.", vt, "", "", "", false, ["pose"], "", hair)).not.toContain("Her real hair is");
+  });
+});
+
+describe("nails, poses and new places (owner's Variants test, December 13)", () => {
+  const vt = variantTags(1, true, 0);
+  it("asks the writer for her nails once and carries them word for word into every edit", () => {
+    const p = variantPrompt(base);
+    expect(p).toContain('In "nails", describe her nails once as the photo shows them');
+    expect(p).toContain('"nails": "her nails as the photo shows them, or empty"');
+    expect(nailsText(" glossy cherry-red polish, short almond nails. ")).toBe("glossy cherry-red polish, short almond nails");
+    expect(nailsText("not visible")).toBe("");
+    expect(nailsText("")).toBe("");
+    expect(nailsText(undefined)).toBe("");
+    const t = finishVariant("She sits.", vt, "", "", "", false, ["pose"], "", "", "glossy cherry-red polish, short almond nails");
+    expect(t).toContain("NAILS STAY: on every visible finger her nails are glossy cherry-red polish, short almond nails, exactly as in @image2.");
+    expect(t).toContain("Her outfit, makeup and nails come from @image2");
+    // The person's own direction about nails wins.
+    expect(finishVariant("She sits.", vt, "", "black french tips on her nails", "", false, ["pose"], "", "", "red")).not.toContain("NAILS STAY");
+    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose"])).not.toContain("NAILS STAY");
+  });
+  it("directs poses like a photographer, with natural hands that fit the place", () => {
+    const p = variantPrompt(base);
+    expect(p).toContain("POSE DIRECTION: direct every new pose the way a photographer directs a real model.");
+    expect(p).toContain("where her weight sits");
+    expect(p).toContain("never pressed or grabbed with flat palms");
+    expect(p).toContain("only where it fits the place she is in");
+  });
+  it("moves her to a named place for real and keeps labels honest", () => {
+    const p = variantPrompt({ ...base, spice: 4 });
+    expect(p).toContain("She is now in <the place>, which replaces the photo's background entirely:");
+    expect(p).toContain("When the user's creative direction names a place or setting");
+    expect(p).toContain('a figure of speech that sounds like a place (such as "bedroom eyes") is only for an edit that moves her there too');
+    expect(p).not.toContain("bedroom eyes straight");
+    expect(editDims(["pose", "angle"], "pose, scene")).toEqual(["pose", "angle", "scene"]);
+    expect(editDims(["pose"], "pose, angle")).toEqual(["pose"]);
+    const moved = finishVariant("She is now in a bedroom.", vt, "", "in her bedroom", "", false, editDims(["pose"], "pose, scene"), "Light: sun from the right.");
+    expect(moved).not.toContain("LIGHT FROM THE PHOTO");
+    expect(moved).toContain("IMAGE LOOK: the same colour grade, grain and image quality as @image2");
+    expect(moved).toContain("take the new pose, setting from the change");
   });
 });

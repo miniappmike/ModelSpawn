@@ -89,22 +89,25 @@ ${o.spice ? `${spiceBrief(o.spice)}\nApply this spice level only to what may cha
 RULES
 - ${two ? `Start every edit with "Edit ${vt.photo}. Keep the person exactly as she looks in ${vt.ref}: same face, features, skin, hair, body shape and proportions. Keep the outfit and photo style of ${vt.photo}." then the change.` : 'Start every edit with "Keep the same person, outfit and photo style." then the change.'}
 - Read the image's vibe (setting, props, mood, camera position) so each change fits it. ${posesLine(o.spice, "Poses are fresh", "eye-catching social media poses: confident, playful or candid")}, and physically plausible. Describe a new pose limb by limb with left and right, plus expression and gaze. ${ANATOMY_WRITER}
+- ${POSE_DIRECTION}
 - Put the change first and make it concrete: right after the opening line, state it in one specific sentence that says it replaces the photo's (for a pose: "Her pose is completely different from the photo: ..." naming where her torso, both arms, both legs, head and gaze go; for an angle: the exact camera position, height and framing). Never write a change so small that the result could pass for the original, such as a slight head tilt, a shifted hand or a slightly different smile: those are not a new pose or expression.
 - No two edits in the set share a pose, camera position or framing. They read as different frames from one photoshoot, and a pose or angle edit never repeats the photo's own pose or framing.
 - A camera angle change names the new position and framing (for example low angle from hip height, high angle from above, profile from the left, tighter head-and-shoulders crop, wider full-body shot).
 - SCENE READ FIRST: before the edits, fill in "scene" from what you actually see in the image, each as a short phrase of at most 25 words: "light" (every visible source, its direction, and whether it is flash or ambient), "shadows" (which way they fall, how long and how soft, and what they land on), "glow" (any glowing object tinting nearby skin or surfaces, or "none") and "risk" (the one or two things in THIS photo that would look fake if the image model got them wrong, for example contact shadows on steps or flash falloff). Then each edit says in one short clause how that light and those shadows apply to her NEW pose or position (for example the shadow now falls to the right across the step), unless the edit changes the light itself. Say nothing about light or shadow that the image does not show.
-- A scene change keeps the same light quality, colour grade and camera style in the new place.
+- A scene change keeps the same light quality, colour grade and camera style in the new place. It moves her there for real: right after the opening line write "She is now in <the place>, which replaces the photo's background entirely:" and name 3 or 4 concrete things that make the place unmistakable (for a bedroom, for example: an unmade bed with rumpled white sheets, a headboard, a bedside lamp, sheer curtains), then a pose that uses that place (sitting on, leaning on or lying across something that is there).
+- When the user's creative direction names a place or setting (a bedroom, a beach, a car), the edits go there even if scene is not in the list of things that may change (this overrides that list), and each of those edits lists "scene" in its "changes".
+- Each "label" names what really changes, in plain words. It names a place only when that edit moves her there; a figure of speech that sounds like a place (such as "bedroom eyes") is only for an edit that moves her there too, otherwise write "sultry gaze" or similar.
 - An outfit colour change keeps every garment and only names the new colours.
 - A different-outfit change replaces all the clothing with a completely new outfit that keeps the image's vibe, aesthetic, colour story and level of dressiness and makes sense for the scene; it overrides "keep the outfit" for that edit. Name every garment with its type, fabric, fit and colour, plus shoes if in frame; real brands are fine where they fit. Every different-outfit edit uses a different outfit.
 ${o.hair && dims.some((d) => /hair/.test(d)) ? `- HER REAL HAIR (from her ${vt ? vt.refKind : "face sheet"}): ${fence(o.hair)}. Every hairstyle edit works within that exact length and texture: the photo may show it pulled up, tucked or styled, so the sheet decides the length, not the photo. Choose only styles her length really allows, and never cut, shorten, lengthen or add extensions: no bob, lob or pixie, and no longer or thicker hair than she has. Colour stays the same.\n` : ""}- A hairstyle change restyles the hair only (for example ${o.hairExamples.join("; ")}) and keeps the exact hair colour, length, texture, highlights and face. If the hair is too short for a style, pick one that suits its length. Every hairstyle edit uses a different style.
 ${two ? `- ${vt.ref} shows her in a plain placeholder outfit${o.so ? ` (${o.so})` : ""}. Never describe or reuse it: the outfit always comes from ${vt.photo}, or from the new outfit a different-outfit edit describes.\n` : ""}- The body never changes: keep her exact build and proportions (shoulders, bust, waist, hips, glutes, legs, height) in every edit, including pose and angle changes; never slim, enlarge or idealise her.
-- MAKEUP STAYS EXACTLY AS IN THE PHOTO in every edit, including expression, hairstyle, scene, light and outfit changes: the same eyeshadow, eyeliner, lashes, brows, blush, contour, lip colour and finish, and nail polish. If she wears makeup, briefly name it in each edit as something to keep (for example "keep her winged black liner, brown smoky lids and nude matte lips"). Never remove, lighten or change it${extra && asksMakeup(extra) ? ", except exactly as the user's creative direction below asks" : ""}.
+- MAKEUP AND NAILS STAY EXACTLY AS IN THE PHOTO in every edit, including expression, hairstyle, scene, light and outfit changes: the same eyeshadow, eyeliner, lashes, brows, blush, contour, lip colour and finish, and the same nails. In "nails", describe her nails once as the photo shows them, in at most 15 words: polish colour and finish (or bare natural nails), length and shape (for example "glossy cherry-red polish, short almond nails"); leave it empty when her hands are out of frame. The app adds it to every edit. If she wears makeup, briefly name it in each edit as something to keep (for example "keep her winged black liner, brown smoky lids and nude matte lips"). Never remove, lighten or change it${extra && asksMakeup(extra) ? ", except exactly as the user's creative direction below asks" : ""}.
 - Tattoos are skin, never clothing: a tattoo shows only where its spot is bare skin. If an edit's outfit covers it, it stays hidden under the fabric and is never printed or drawn on the clothes.
 - Each edit is 2 to 4 sentences, plain prose. Always describe the person as an adult. Never use "photorealistic", "8k" or similar filler.
 - ${positiveOnly()}
-${o.recent.length ? `- Avoid these recently used poses: ${o.recent.join("; ")}.\n` : ""}- For pose inspiration only, never copy: ${o.inspo.join("; ")}.
+${o.recent.length ? `- Avoid these recently used poses: ${o.recent.join("; ")}.\n` : ""}- For pose inspiration only, never copy, and only where it fits the place she is in: ${o.inspo.join("; ")}.
 ${o.lockOutfit ? `- OUTFIT LOCK: no edit changes the clothing${o.palette ? `, and no edit changes its colours on its own` : ""}. In "outfit", describe the outfit in the image once, garment by garment, in at most 60 words: every garment, shoe and accessory with its type, colour, fabric, finish and fit (for example "a glossy black vinyl high-waisted mini skirt, long red patent leather opera gloves above the elbow, red patent platform lace-up ankle boots with stiletto heels"). Name only what is visible.${o.palette ? ` Recolour it with this palette first: ${o.palette}. Keep every garment's type, cut, fabric, finish and fit, give each one a colour from the palette, and write the new colours into the description (the original colours never appear in it).` : ""} The app adds this exact description to every edit, so the edits themselves do not describe the outfit.\n` : ""}${extrasLine(vt ? vt.extras : (o.extraTags ?? []))}${extra ? `- Creative direction from the user, only as it applies to the image: <<<${fence(extra)}>>>\n` : ""}
-Reply with only JSON: {"scene": {"light": "...", "shadows": "...", "glow": "...", "risk": "..."}, ${o.lockOutfit ? '"outfit": "the outfit in the image, garment by garment", ' : ""}"variants": [{"label": "2 to 4 word name, e.g. Low angle laugh", "changes": "pose, angle", "prompt": "the edit prompt"}]}`;
+Reply with only JSON: {"scene": {"light": "...", "shadows": "...", "glow": "...", "risk": "..."}, "nails": "her nails as the photo shows them, or empty", ${o.lockOutfit ? '"outfit": "the outfit in the image, garment by garment", ' : ""}"variants": [{"label": "2 to 4 word name, e.g. Low angle laugh", "changes": "pose, angle", "prompt": "the edit prompt"}]}`;
 }
 
 // ModelSpawn addition: the person's extra images (vibe, outfit) follow the photo, in this order, in their generator.
@@ -115,7 +118,7 @@ function extrasLine(tags: string[]) {
 }
 
 /** Artifact post-processing of each variant: harness, the opener, the reference outfit guard and the makeup rule. */
-export function finishVariant(prompt: string, vt: VariantTags | null, so: string, extra: string, outfit = "", recoloured = false, dims: string[] = [], scene = "", hair = ""): string {
+export function finishVariant(prompt: string, vt: VariantTags | null, so: string, extra: string, outfit = "", recoloured = false, dims: string[] = [], scene = "", hair = "", nails = ""): string {
   // The text rule is added below in positive words (TEXT_SHORT ends on a negative).
   let t = harness(prompt, { realism: false, text: false }).text;
   if (!/gibberish|garbled|legible/i.test(t)) t = t.replace(/\s*$/, " ") + TEXT_KEEP;
@@ -133,11 +136,14 @@ export function finishVariant(prompt: string, vt: VariantTags | null, so: string
   if (outfit) t = t.replace(/\s*$/, " ") + outfitKeep(outfit, vt ? vt.photo : "the photo being edited", recoloured);
   // Every line the app adds here is worded positively (owner: her sheets and the photo are already attached, so the
   // image model gets no negative prompts from a variant).
-  if (vt) t = t.replace(/\s*$/, " ") + `Her outfit comes from ${vt.photo}, or from the new outfit this edit describes; from ${vt.ref} she takes only her face, hair, skin and body.`;
+  if (vt) t = t.replace(/\s*$/, " ") + `Her outfit, makeup and nails come from ${vt.photo}, or from the new outfit this edit describes; from ${vt.ref} she takes only her face, hair, skin and body.`;
   if (!asksMakeup(extra) && !/MAKEUP STAYS/.test(t)) t = t.replace(/\s*$/, " ") + makeupKeep(vt ? vt.photo : "the photo being edited");
+  // Her nails as the writer read them from the photo, word for word in every edit: her sheets often show bare nails,
+  // so without the words the polish drifts from take to take.
+  if (nails && !asksNails(extra)) t = t.replace(/\s*$/, " ") + nailsKeep(nails, vt ? vt.photo : "the photo being edited");
   // ModelSpawn's standing rule: every prompt carries the realism line (the artifact relied on "keep the realism").
   // An edit keeps the photo's own look, so it gets the keep line, not the new-photo camera line.
-  if (!/IMAGE LOOK:/.test(t)) t = t.replace(/\s*$/, " ") + variantKeep(vt ? vt.photo : "the photo");
+  if (!/IMAGE LOOK:/.test(t)) t = t.replace(/\s*$/, " ") + variantKeep(vt ? vt.photo : "the photo", dims.includes("scene") || dims.includes("light"));
   return t;
 }
 
@@ -159,8 +165,28 @@ const EMPTY_OPENER = /^\s*(?:No people in the frame|Only the place and its objec
 export const TEXT_KEEP = "Any lettering and brand logos are clean, accurate, legible and correctly spelled (clear print or neat cursive).";
 
 /** The realism line of a variant, positively worded: the photo's own look, with real skin texture. */
-export const variantKeep = (photo: string) =>
-  `IMAGE LOOK: the same light, shadows, grain and image quality as ${photo}, with real, natural skin texture showing pores and small imperfections.`;
+export const variantKeep = (photo: string, newPlace = false) =>
+  newPlace
+    ? `IMAGE LOOK: the same colour grade, grain and image quality as ${photo}, with real, natural skin texture showing pores and small imperfections.`
+    : `IMAGE LOOK: the same light, shadows, grain and image quality as ${photo}, with real, natural skin texture showing pores and small imperfections.`;
+
+/** Her nails as the writer read them from the photo (empty when it couldn't see them). */
+export function nailsText(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const v = fence(raw).replace(/\s+/g, " ").trim().replace(/[.;]+$/, "").slice(0, 120);
+  return /^(none|n\/a|no|not visible|hidden|out of frame|unknown)?$/i.test(v) ? "" : v;
+}
+/** The nails line every variant of a set carries, positively worded. */
+export const nailsKeep = (nails: string, photo: string) => `NAILS STAY: on every visible finger her nails are ${nails}, exactly as in ${photo}.`;
+/** The person's creative direction asks for different nails. */
+export const asksNails = (extra: string) => /\b(nails?|manicure|polish)\b/i.test(extra);
+
+/**
+ * How the writer directs a new pose, like a photographer directing a real model. The owner saw stiff, generic poses
+ * (both palms pressed flat against a hedge): this asks for a motivated pose with weight, hips, shoulders and hands.
+ */
+export const POSE_DIRECTION =
+  "POSE DIRECTION: direct every new pose the way a photographer directs a real model. It is a natural action or resting position a person would really take in THIS place, with a reason: leaning on something sturdy that is there, sitting on something that is there, walking, adjusting her hair, a strap or her sunglasses, holding a prop. Spell out where her weight sits (which leg, or what she sits or leans on), which way her hips and shoulders face the camera, the curve of her spine, what each hand is doing and what it touches, the bend of each knee and where each foot is, then her head tilt, expression and exactly where she looks. Hands stay relaxed, fingers softly curved, holding, resting or brushing something; they touch only what a person would really touch there (a railing, a wall corner, a chair back, a doorframe, her own hair, neck, hip, thigh or clothes), while plants, hedges, glass and backdrops stay behind her, never pressed or grabbed with flat palms. Keep it asymmetric and relaxed: one shoulder lower, one knee bent, each arm doing something different. Use only furniture and props that are in the photo, unless the edit moves her to a new place.";
 
 /** The writer's scene read, boiled down to one short line that every edit of the set carries (empty when it read nothing). */
 export function sceneLine(raw: unknown): string {
@@ -223,7 +249,7 @@ export function spiceBrief(spice: SpiceLevel | undefined): string {
     case 3:
       return "SPICE 3 of 4, Teasing: build every shot around a teaser angle and pose, and write it in teasing language: a look back over her shoulder, an arched back, hips turned to the camera, a low or high angle that shows off her figure, a hand toying with a strap or hem, a lip bite or a knowing smirk, framing that hints at more than it shows.";
     case 4:
-      return 'SPICE 4 of 4, Spicy: these are subscriber teasers. Write every shot in provocative, seductive adult language, the way a creator captions a teaser: sultry, sensual and suggestive, bedroom eyes straight into the camera, a personal "just for you" feel, poses that show off her figure (arched back, lying back across the bed, on her knees, looking back over her shoulder), and lingerie, bodysuits, swimwear or revealing outfits wherever the outfit may change.';
+      return 'SPICE 4 of 4, Spicy: these are subscriber teasers. Write every shot in provocative, seductive adult language, the way a creator captions a teaser: sultry, sensual and suggestive, a sultry, heavy-lidded gaze straight into the camera, a personal "just for you" feel, poses that show off her figure and fit the place she is in (arched back, lying back across a bed or sofa where there is one, on her knees, looking back over her shoulder), and lingerie, bodysuits, swimwear or revealing outfits wherever the outfit may change.';
     default:
       return "";
   }
@@ -385,4 +411,13 @@ export function carouselSlidePrompt(
   // Every line the app adds is worded positively (owner: her sheets and the cover are already attached).
   const quality = withHer ? `${SLIDE_QUALITY} ${SLIDE_SKIN}` : SLIDE_QUALITY;
   return head + "\n\n" + t2 + " " + quality + " " + TEXT_KEEP + (withHer && !asksMakeup(t2) ? " " + makeupKeep(pt) : "");
+}
+
+/**
+ * The changes one edit makes, for its finishing lines: the set's choices, plus a move to a new place when the writer
+ * says this edit makes one (it does when the person's creative direction names a place, even with Scene off).
+ */
+export function editDims(dims: string[], changes: unknown): string[] {
+  const c = typeof changes === "string" ? changes : "";
+  return !dims.includes("scene") && /\b(scene|location|setting|place)\b/i.test(c) ? [...dims, "scene"] : dims;
 }
