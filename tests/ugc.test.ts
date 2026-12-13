@@ -150,6 +150,7 @@ describe("UGC keeps the phone, tripod and photographer out of the picture", () =
   it("plans viewpoints, not who holds the phone, and keeps ridden products candid", () => {
     const t = ugcPlanPrompt({ photos: 1, shots: 1, note: "her riding the lawnmower" });
     expect(t).toContain("NO GEAR, NO PHOTOGRAPHER");
+    expect(t).toContain("ONE IDEA THAT SELLS IT");
     expect(t).toContain('is always "candid"');
     expect(t).toContain("where the viewpoint is (distance, height, angle)");
     expect(t).not.toContain("who holds the phone");
