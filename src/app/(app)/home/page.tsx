@@ -128,7 +128,7 @@ export default async function HomePage() {
       {!pro && (
         <p className="mt-4 text-center text-xs text-neutral-500">
           Free plan.{" "}
-          <Link href="/upgrade" className="font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">Upgrade to Pro</Link> for unlimited models and no daily limits.
+          <Link href="/upgrade" className="font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">Upgrade to Pro</Link> for unlimited models and no daily limits on prompts or images.
         </p>
       )}
     </div>

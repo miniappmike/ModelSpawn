@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { CheckoutButton } from "@/components/checkout-button";
 import type { PayMethods } from "@/lib/payments/methods";
 import { TokenIcon } from "@/components/token-icon";
+import type { DailyKey, ProCaps } from "@/lib/limits";
 
 type Choice = "free" | "pro";
 
@@ -17,9 +18,9 @@ const day = (iso: string | null | undefined) => <LocalTime iso={iso} o={{ month:
 
 const INCLUDED: { icon: React.ReactNode; label: string }[] = [
   { icon: "🔑", label: "Your own API keys" },
-  { icon: <TokenIcon className="h-3.5 w-3.5" />, label: `${PRO.firstMonthCredits} tokens first month` },
   { icon: <TokenIcon className="h-3.5 w-3.5" />, label: `${PRO.monthlyCredits} tokens every month` },
-  { icon: "∞", label: "No daily limits" },
+  { icon: <TokenIcon className="h-3.5 w-3.5" />, label: `+${PRO.firstMonthCredits - PRO.monthlyCredits} first month tokens` },
+  { icon: "∞", label: "No daily limits on prompts or images" },
   { icon: "👥", label: "Unlimited characters" },
 ];
 
@@ -32,17 +33,22 @@ export function UpgradeView({
   proUntil,
   bonusNote,
   methods,
+  limits,
 }: {
   plan: "free" | "pro" | "admin";
   proUntil: string | null;
   bonusNote: string | null;
   methods: PayMethods;
+  /** The daily limits set in Admin → Limits, so this list always matches what's enforced. */
+  limits: { free: Record<DailyKey, number>; pro: ProCaps };
 }) {
   const router = useRouter();
   const isPro = plan !== "free";
   const [choice, setChoice] = useState<Choice>("pro");
   const firstMonth = !bonusNote && !isPro;
   const credits = firstMonth ? PRO.firstMonthCredits : PRO.monthlyCredits;
+  /** "250 + 20" in the first month, so the 20 reads as a one-time bonus on top of the monthly 250. */
+  const tokensText = firstMonth ? `${PRO.monthlyCredits} + ${PRO.firstMonthCredits - PRO.monthlyCredits}` : `${PRO.monthlyCredits}`;
 
   const card = "relative flex flex-col gap-3 rounded-2xl p-5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70";
   const radio = (on: boolean) => (
@@ -81,7 +87,7 @@ export function UpgradeView({
           ) : isPro ? (
             <>Your account already has Pro.</>
           ) : (
-            <>Use your own API keys with no daily limits, plus <b className="text-neutral-100">{credits} tokens</b> {firstMonth ? "your first month" : "a month"}.</>
+            <>Use your own API keys with no daily limits, plus <b className="text-neutral-100">{PRO.monthlyCredits} tokens</b> a month{firstMonth && <> and <b className="text-neutral-100">+{PRO.firstMonthCredits - PRO.monthlyCredits}</b> your first month</>}.</>
           )}
         </p>
       </div>
@@ -101,6 +107,7 @@ export function UpgradeView({
             <span className="block font-semibold text-neutral-100">{FREE_CREDITS} tokens, once</span>
             <span className="mt-0.5 block text-sm text-neutral-500">Daily limits · tokens only</span>
           </span>
+          <DailyLimits plan="free" limits={limits} />
         </button>
         <button
           type="button"
@@ -120,8 +127,9 @@ export function UpgradeView({
           <span className="border-t border-white/10" />
           <span>
             <span className="block font-semibold text-neutral-50">{dollars(PRO.priceCents)} / month</span>
-            <span className="mt-0.5 block text-sm text-neutral-400">{credits} tokens · {methods.base ? "Base, Telegram or crypto" : "Telegram or crypto"}</span>
+            <span className="mt-0.5 block text-sm text-neutral-400">{tokensText} tokens · {methods.base ? "Base, Telegram or crypto" : "Telegram or crypto"}</span>
           </span>
+          <DailyLimits plan="pro" limits={limits} />
         </button>
       </div>
 
@@ -151,12 +159,12 @@ export function UpgradeView({
               stars={PRO.stars}
               pro
               title="Get ModelSpawn Pro"
-              subtitle={`${dollars(PRO.priceCents)} a month · ${credits} tokens`}
+              subtitle={`${dollars(PRO.priceCents)} a month · ${tokensText} tokens`}
               note="Cancel or renew any time"
               label={<>Get Pro · {dollars(PRO.priceCents)}</>}
               ariaLabel={`Get Pro for ${dollars(PRO.priceCents)}`}
               icons
-              success={{ title: "Pro is on", body: `Your own keys, no daily limits, and ${credits} tokens are added.`, href: "/characters", hrefLabel: "Continue to app" }}
+              success={{ title: "Pro is on", body: `Your own keys, no daily limits on prompts or images, and ${credits} tokens are added.`, href: "/characters", hrefLabel: "Continue to app" }}
               onPaid={() => router.refresh()}
               className="w-full max-w-md"
             />
@@ -177,5 +185,34 @@ export function UpgradeView({
         </p>
       </div>
     </div>
+  );
+}
+
+const LIMIT_ROWS: { key: DailyKey; label: string }[] = [
+  { key: "runs", label: "Prompts" },
+  { key: "images", label: "Images" },
+  { key: "likeness", label: "Likeness checks" },
+];
+
+const freeCell = (n: number) => (n === 0 ? "Not included" : n.toLocaleString("en-US"));
+const proCell = (n: number | null) => (n == null ? "No limit" : n.toLocaleString("en-US"));
+
+/** One plan's daily limits, read live from the admin settings (Admin → Limits), shown at the bottom of its card. */
+function DailyLimits({ plan, limits }: { plan: "free" | "pro"; limits: { free: Record<DailyKey, number>; pro: ProCaps } }) {
+  const pro = plan === "pro";
+  return (
+    <span className={cn("flex flex-col gap-1 border-t pt-3 text-sm", pro ? "border-white/10" : "border-neutral-800")}>
+      <span className="text-xs text-neutral-500">Per day</span>
+      {LIMIT_ROWS.map((r) => {
+        const value = pro ? proCell(limits.pro[r.key]) : freeCell(limits.free[r.key]);
+        const none = !pro && limits.free[r.key] === 0;
+        return (
+          <span key={r.key} className="flex items-center justify-between gap-3">
+            <span className={pro ? "text-neutral-300" : "text-neutral-400"}>{r.label}</span>
+            <span className={pro ? "font-semibold text-neutral-50" : none ? "text-neutral-500" : "text-neutral-200"}>{value}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }

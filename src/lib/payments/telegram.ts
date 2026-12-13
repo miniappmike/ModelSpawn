@@ -47,7 +47,7 @@ export async function createStarsInvoiceLink(order: { orderId: string; kind: Ord
   return telegramApi<string>("createInvoiceLink", {
     title: pro ? "ModelSpawn Pro" : order.kind === "persona" ? "ModelSpawn persona" : "ModelSpawn tokens",
     description: pro
-      ? `${order.label}. Your own API keys, no daily limits. Renews every 30 days until you cancel in Telegram.`
+      ? `${order.label}. Your own API keys, no daily limits on prompts or images. Renews every 30 days until you cancel in Telegram.`
       : order.kind === "persona"
         ? `${order.label}. Her full-size sheets, reference photos and profile go to your account, and she's never sold again.`
         : `${order.label}, added to your account straight away. Bought tokens never expire.`,
