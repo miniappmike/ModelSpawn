@@ -6,6 +6,7 @@ import { readClipboardImages } from "@/lib/clipboard";
 import { PasteIcon, UploadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useCropQueue } from "@/components/photo-cropper";
+import { useDropTarget, useFileDrag } from "@/components/file-drag";
 
 /** The empty-picture mark: a framed plus. */
 function AddMark({ className = "h-7 w-7" }: { className?: string }) {
@@ -93,6 +94,11 @@ export function ImageDrop({
   const open = () => {
     if (!disabled && !full) input.current?.click();
   };
+  // Lights up while a file is dragged over the page; glows with "Drop to add" when it is over this box.
+  const fileDrag = useFileDrag();
+  const target = useDropTarget();
+  const armed = fileDrag && !disabled && !full && !queue.active;
+  const over = armed && target.over;
   const tile = layout === "tile";
   const clearable = !!preview && !!onClear && !disabled;
   const clear = () => {
@@ -119,7 +125,7 @@ export function ImageDrop({
   return (
     <section
       ref={box}
-      className={`dropzone group min-w-0 cursor-pointer ${tile ? "flex flex-col gap-2.5 p-3 max-sm:gap-1.5 max-sm:rounded-2xl max-sm:p-1.5" : gallery ? "flex flex-col items-stretch gap-3 p-3 max-sm:p-2.5" : "flex items-center gap-4 p-3 max-sm:gap-3 max-sm:p-2.5"} ${disabled ? "cursor-not-allowed opacity-60" : full ? "cursor-default" : ""}`}
+      className={`dropzone group relative min-w-0 cursor-pointer ${over ? "dropzone-over" : armed ? "dropzone-armed" : ""} ${tile ? "flex flex-col gap-2.5 p-3 max-sm:gap-1.5 max-sm:rounded-2xl max-sm:p-1.5" : gallery ? "flex flex-col items-stretch gap-3 p-3 max-sm:p-2.5" : "flex items-center gap-4 p-3 max-sm:gap-3 max-sm:p-2.5"} ${disabled ? "cursor-not-allowed opacity-60" : full ? "cursor-default" : ""}`}
       tabIndex={0}
       onClick={open}
       onKeyDown={(e) => {
@@ -133,17 +139,27 @@ export function ImageDrop({
         }
       }}
       onPaste={(e) => take(clipboardImages(e.clipboardData))}
+      {...target.handlers}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        target.reset();
         take(e.dataTransfer.files);
       }}
     >
+      {over && (
+        <div aria-hidden="true" className="absolute inset-0 z-20 flex items-center justify-center gap-2 rounded-[inherit] bg-neutral-950/70 text-sm font-semibold text-white backdrop-blur-[2px]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500">
+            <UploadIcon className="h-5 w-5" />
+          </span>
+          {preview && !multiple ? "Drop to replace" : "Drop to add"}
+        </div>
+      )}
       {gallery ? <div className="w-full">{gallery}</div> : tile ? <div className="h-28 w-full max-sm:h-auto max-sm:aspect-square sm:h-32">{picture}</div> : <div className="shrink-0">{picture}</div>}
       <div className={`flex min-w-0 flex-1 ${tile ? "items-start justify-between gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5" : "items-center justify-between gap-3"}`}>
         <div className="min-w-0">
           <h2 className={`truncate text-sm font-semibold ${tile ? "max-sm:px-1 max-sm:text-xs" : ""}`}>{title}</h2>
-          <p className={`line-clamp-2 text-xs text-neutral-500 ${tile ? "max-sm:hidden" : ""}`}>{hint ?? "Click, drop, or paste with Ctrl+V. JPEG, PNG or WebP."}</p>
+          <p className={`line-clamp-2 text-xs text-neutral-500 ${tile ? "max-sm:hidden" : ""}`}>{hint ?? "Drag & drop, click, or paste with Ctrl+V. JPEG, PNG or WebP."}</p>
           {pasteError && <p role="alert" className="mt-1 text-xs text-amber-300">{pasteError}</p>}
         </div>
         <div className={`flex shrink-0 gap-1.5 ${tile ? "max-sm:[&>*]:flex-1" : ""}`}>

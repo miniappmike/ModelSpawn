@@ -170,7 +170,7 @@ export function CharacterForm({
       {!characterId && (
         <fieldset className="panel flex flex-col gap-3 p-5">
           <legend className="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-0.5 text-sm font-semibold">Images <span className="font-normal text-neutral-500">optional</span></legend>
-          <p className="text-sm text-neutral-400">Add them now or later: upload, drop or paste. Photo metadata (location, device) is stripped on upload.</p>
+          <p className="text-sm text-neutral-400">Add them now or later: drag & drop, upload or paste. Photo metadata (location, device) is stripped on upload.</p>
           <ImageSlot label="Profile photo" slot="profile_photo" hint="For display only, never sent to an AI model." draft={{ images: draft.profile_photo, onChange: (v) => setDraft((d) => ({ ...d, profile_photo: v })) }} />
           <ImageSlot label="Face sheet" slot="face_sheet" hint="A sheet of the face from several angles, or one clear face photo." draft={{ images: draft.face_sheet, onChange: (v) => setDraft((d) => ({ ...d, face_sheet: v })) }} />
           <ImageSlot label="Body sheet" slot="body_sheet" hint="Front, back and side of the body." draft={{ images: draft.body_sheet, onChange: (v) => setDraft((d) => ({ ...d, body_sheet: v })) }} />

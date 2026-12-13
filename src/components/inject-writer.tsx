@@ -657,7 +657,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
               <Button type="button" size="sm" variant="secondary" disabled={running} onClick={() => input.current?.click()}>Add images</Button>
             </div>
           </div>
-          <p className="-mt-1 text-xs text-neutral-500 max-sm:hidden">Click, drop, or paste with Ctrl+V. JPEG, PNG or WebP.</p>
+          <p className="-mt-1 text-xs text-neutral-500 max-sm:hidden">Drag & drop, click, or paste with Ctrl+V. JPEG, PNG or WebP.</p>
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onClick={(e) => e.stopPropagation()} onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
           <div className={`flex flex-wrap gap-2.5 ${targets.length ? "" : "max-sm:hidden"}`}>
             {targets.map((t) => (

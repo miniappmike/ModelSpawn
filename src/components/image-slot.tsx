@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clipboardImages, usePasteTarget } from "@/components/paste-router";
 import { Button } from "@/components/ui/button";
+import { UploadIcon } from "@/components/icons";
+import { useDropTarget, useFileDrag } from "@/components/file-drag";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { requestUpload, removeCharacterImage, removePendingImage, reorderReferences } from "@/app/(app)/characters/media-actions";
 import type { UploadSlot } from "@/lib/images";
@@ -63,6 +65,8 @@ export function ImageSlot({
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  // How many photos are on their way up: each shows a spinner tile.
+  const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string>();
   // Reference photos can be dragged into a new order; the first one is her cover. `local` shows the new order at once, until the saved one arrives.
   const [local, setLocal] = useState<SlotImage[] | null>(null);
@@ -123,16 +127,19 @@ export function ImageSlot({
   async function upload(files: FileList | File[]) {
     setBusy(true);
     setError(undefined);
+    const room = max === 1 ? 1 : max - current.length;
+    const queued = Array.from(files).slice(0, room);
+    setUploading(queued.length);
     try {
-      const room = max === 1 ? 1 : max - current.length;
       let next = current;
-      for (const file of Array.from(files).slice(0, room)) {
+      for (const file of queued) {
         const path = await uploadImage(file, slot, characterId);
         if (draft) {
           // A single-image box replaces its previous draft upload.
           if (max === 1) for (const old of next) await removePendingImage(old.path);
           next = max === 1 ? [{ path, url: URL.createObjectURL(file) }] : [...next, { path, url: URL.createObjectURL(file) }];
         }
+        setUploading((n) => Math.max(0, n - 1));
       }
       if (draft) draft.onChange(next);
       else {
@@ -144,6 +151,7 @@ export function ImageSlot({
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {
       setBusy(false);
+      setUploading(0);
       if (input.current) input.current.value = "";
     }
   }
@@ -164,14 +172,24 @@ export function ImageSlot({
   const full = max > 1 && current.length >= max;
   const box = useRef<HTMLDivElement>(null);
   usePasteTarget(box, (f) => add(f), full || busy || !!cropping || queue.active);
+  // Drag & drop feedback: every box that can take a photo lights up while a file is dragged over the page, and the one
+  // under the pointer glows. Touch screens can't drag files in, so they only get the Upload button.
+  const fileDrag = useFileDrag();
+  const target = useDropTarget();
+  const armed = fileDrag && !full && !busy && !cropping && !queue.active;
+  const fileOver = armed && target.over;
+  const open = () => input.current?.click();
+  const noun = max > 1 ? "photos" : "a photo";
   return (
     <div
       ref={box}
-      className="flex min-w-0 flex-col gap-2 dropzone p-4 max-sm:p-3"
+      className={`flex min-w-0 flex-col gap-2 dropzone p-4 max-sm:p-3 ${fileOver ? "dropzone-over" : armed ? "dropzone-armed" : ""}`}
       onPaste={(e) => add(clipboardImages(e.clipboardData))}
+      {...target.handlers}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        target.reset();
         if (dragging) return; // moving one of her photos, not adding a file
         add(e.dataTransfer.files);
       }}
@@ -180,7 +198,8 @@ export function ImageSlot({
       <div className="flex items-center justify-between max-sm:flex-col max-sm:items-start max-sm:gap-1.5">
         <span className="text-sm font-semibold max-sm:text-[13px] max-sm:leading-tight">{label}</span>
         {!full && (
-          <Button type="button" size="sm" variant="secondary" disabled={busy} className="max-sm:h-8 max-sm:w-full" onClick={() => input.current?.click()}>
+          <Button type="button" size="sm" variant="secondary" disabled={busy} className="max-sm:h-10 max-sm:w-full" onClick={open}>
+            {!busy && <UploadIcon className="h-[18px] w-[18px] sm:hidden" />}
             {busy ? "Uploading..." : current.length && max === 1 ? "Replace" : "Upload"}
           </Button>
         )}
@@ -195,8 +214,29 @@ export function ImageSlot({
       />
       {hint && <p className="text-xs text-neutral-500 max-sm:hidden">{hint}</p>}
       {sortable && <p className="text-xs text-neutral-500">Drag to reorder (or use the buttons on a touch screen). The first photo is her cover.</p>}
-      {current.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+      {/* Empty box: a big drop area (mouse only; phones use the Upload button). */}
+      {current.length === 0 && !uploading && (
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={open}
+          disabled={busy}
+          className={`drop-area mt-1 flex h-[88px] items-center justify-center gap-3.5 rounded-xl px-4 text-left max-sm:hidden [@media(pointer:coarse)]:hidden ${fileOver ? "drop-area-over" : armed ? "drop-area-armed" : ""}`}
+        >
+          <span className="drop-area-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
+            <UploadIcon className="h-[22px] w-[22px]" />
+          </span>
+          <span className="min-w-0">
+            <span className="drop-area-title block text-sm font-semibold">
+              {fileOver ? `Drop to add as ${label.replace(/\s*\(.*\)$/, "").toLowerCase()}` : armed ? "Drop here" : `Drag & drop ${noun} here`}
+            </span>
+            {!armed && <span className="block text-xs text-neutral-500">or press Upload · paste with Ctrl+V · JPEG, PNG or WebP, up to 15 MB</span>}
+            {fileOver && <span className="block text-xs text-brand-300">Release to upload</span>}
+          </span>
+        </button>
+      )}
+      {(current.length > 0 || uploading > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
           {current.map((img, idx) => (
             <div
               key={img.path}
@@ -263,6 +303,29 @@ export function ImageSlot({
               {!busy && <RemoveButton label={`Remove ${label.toLowerCase()}${current.length > 1 ? ` ${idx + 1}` : ""}`} onClick={() => void remove(img.path)} small />}
             </div>
           ))}
+          {Array.from({ length: uploading }, (_, i) => (
+            <div key={`up${i}`} className="flex h-24 w-24 flex-col items-center justify-center gap-2 rounded-xl bg-neutral-900 text-[11px] text-neutral-400 ring-1 ring-white/10 max-sm:h-[4.5rem] max-sm:w-[4.5rem] 2xl:h-28 2xl:w-28">
+              <span className="h-5 w-5 animate-spin rounded-full border-[3px] border-neutral-700 border-t-brand-500" aria-hidden="true" />
+              Uploading…
+            </div>
+          ))}
+          {max > 1 && !full && current.length + uploading < max && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={open}
+              disabled={busy}
+              className={`drop-area flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-xl text-center text-[11px] leading-tight 2xl:h-28 2xl:w-28 [@media(pointer:coarse)]:hidden ${fileOver ? "drop-area-over" : armed ? "drop-area-armed" : ""}`}
+            >
+              <UploadIcon className="drop-area-icon-plain h-[22px] w-[22px]" />
+              {fileOver ? "Drop to add" : "Drop more"}
+            </button>
+          )}
+          {max === 1 && current.length > 0 && !busy && (
+            <span className={`ml-2 text-xs max-sm:hidden [@media(pointer:coarse)]:hidden ${fileOver ? "font-semibold text-brand-300" : "text-neutral-500"}`}>
+              {fileOver ? "Drop to replace this photo" : "Drop a new photo on this box to replace it"}
+            </span>
+          )}
         </div>
       )}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
