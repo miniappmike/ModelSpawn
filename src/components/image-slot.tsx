@@ -183,7 +183,7 @@ export function ImageSlot({
   return (
     <div
       ref={box}
-      className={`flex min-w-0 flex-col gap-2 dropzone p-4 max-sm:p-3 ${fileOver ? "dropzone-over" : armed ? "dropzone-armed" : ""}`}
+      className={`@container flex min-w-0 flex-col gap-2 dropzone p-4 max-sm:p-3 ${fileOver ? "dropzone-over" : armed ? "dropzone-armed" : ""}`}
       onPaste={(e) => add(clipboardImages(e.clipboardData))}
       {...target.handlers}
       onDragOver={(e) => e.preventDefault()}
@@ -195,7 +195,7 @@ export function ImageSlot({
       }}
       tabIndex={0}
     >
-      <div className="flex items-center justify-between max-sm:flex-col max-sm:items-start max-sm:gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-1.5">
         <span className="text-sm font-semibold max-sm:text-[13px] max-sm:leading-tight">{label}</span>
         {!full && (
           <Button type="button" size="sm" variant="secondary" disabled={busy} className="max-sm:h-10 max-sm:w-full" onClick={open}>
@@ -214,23 +214,26 @@ export function ImageSlot({
       />
       {hint && <p className="text-xs text-neutral-500 max-sm:hidden">{hint}</p>}
       {sortable && <p className="text-xs text-neutral-500">Drag to reorder (or use the buttons on a touch screen). The first photo is her cover.</p>}
-      {/* Empty box: a big drop area (mouse only; phones use the Upload button). */}
+      {/* Empty box: a big drop area (mouse only; phones use the Upload button). In a narrow box (the phone photo, the
+          three Identity slots) the icon sits above centred text and the small print is shortened; from 20rem wide the
+          icon sits beside it. */}
       {current.length === 0 && !uploading && (
         <button
           type="button"
           tabIndex={-1}
           onClick={open}
           disabled={busy}
-          className={`drop-area mt-1 flex h-[88px] items-center justify-center gap-3.5 rounded-xl px-4 text-left max-sm:hidden [@media(pointer:coarse)]:hidden ${fileOver ? "drop-area-over" : armed ? "drop-area-armed" : ""}`}
+          className={`drop-area mt-1 flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl px-3 py-3 text-center @xs:flex-row @xs:gap-3.5 @xs:px-4 @xs:text-left max-sm:hidden [@media(pointer:coarse)]:hidden ${fileOver ? "drop-area-over" : armed ? "drop-area-armed" : ""}`}
         >
-          <span className="drop-area-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
-            <UploadIcon className="h-[22px] w-[22px]" />
+          <span className="drop-area-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl @xs:h-11 @xs:w-11">
+            <UploadIcon className="h-5 w-5 @xs:h-[22px] @xs:w-[22px]" />
           </span>
           <span className="min-w-0">
-            <span className="drop-area-title block text-sm font-semibold">
+            <span className="drop-area-title block text-balance text-sm font-semibold leading-snug">
               {fileOver ? `Drop to add as ${label.replace(/\s*\(.*\)$/, "").toLowerCase()}` : armed ? "Drop here" : `Drag & drop ${noun} here`}
             </span>
-            {!armed && <span className="block text-xs text-neutral-500">or press Upload · paste with Ctrl+V · JPEG, PNG or WebP, up to 15 MB</span>}
+            {!armed && <span className="hidden text-xs text-neutral-500 @xs:block">or press Upload · paste with Ctrl+V · JPEG, PNG or WebP, up to 15 MB</span>}
+            {!armed && <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500 @xs:hidden">or click · paste · up to 15 MB</span>}
             {fileOver && <span className="block text-xs text-brand-300">Release to upload</span>}
           </span>
         </button>
