@@ -9,8 +9,8 @@ describe("receipts", () => {
     expect(bonusOf("pack", 200, 1000, false)).toBe(0);
     expect(bonusOf("pack", 525, 2500, false)).toBe(25);
     expect(bonusOf("pack", 2300, 10000, false)).toBe(300);
-    expect(bonusOf("pro", 220, 999, true)).toBe(20);
-    expect(bonusOf("pro", 200, 999, false)).toBe(0);
+    expect(bonusOf("pro", 270, 999, true)).toBe(20);
+    expect(bonusOf("pro", 250, 999, false)).toBe(0);
     expect(bonusOf("persona", 0, 14900, false)).toBe(0);
   });
 

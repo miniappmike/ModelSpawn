@@ -23,7 +23,7 @@ export function BuyPacks({ packs }: { packs: CreditPack[]; methods?: PayMethods 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {packs.map((p) => {
           const extra = bonusPercent(p);
-          const featured = p.tag === "Popular";
+          const featured = p.tag === "Most popular";
           const price = dollars(p.priceCents);
           return (
             <div

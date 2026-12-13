@@ -4,6 +4,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import type { MarketCounts, PublicListing } from "./view";
 import { videoUrlFor } from "./video";
+import { compareFor, previewSourceOf } from "./listing-input";
 
 // Only these columns may be read by the public (the database refuses any other), so they are named out loud.
 const COLUMNS = "id, name, price_cents, currency, status, reserved_until, published_at, sold_at, public_profile";
@@ -16,7 +17,7 @@ type Row = {
   reserved_until: string | null;
   published_at: string | null;
   sold_at: string | null;
-  public_profile: { tagline?: string; bio?: string; tags?: string[] } | null;
+  public_profile: { tagline?: string; bio?: string; tags?: string[]; compareCents?: number | null } | null;
 };
 
 const SIGNED_FOR_SECONDS = 3600;
@@ -40,6 +41,7 @@ function toPublic(r: Row, images: PublicListing["images"]): PublicListing | null
     bio: typeof p.bio === "string" ? p.bio : "",
     tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [],
     images,
+    compareCents: compareFor(typeof p.compareCents === "number" ? p.compareCents : null),
   };
 }
 
@@ -47,7 +49,7 @@ function toPublic(r: Row, images: PublicListing["images"]): PublicListing | null
  * Preview pictures for some listings, in order, with links that work for an hour. The rows come through RLS (so only
  * public listings' pictures), and the service role only signs paths we already got that way.
  */
-async function imagesFor(ids: string[]): Promise<Map<string, PublicListing["images"]>> {
+async function imagesFor(ids: string[], shownRefs?: Map<string, number>): Promise<Map<string, PublicListing["images"]>> {
   const out = new Map<string, PublicListing["images"]>();
   if (!ids.length) return out;
   const supabase = await createUserClient();
@@ -67,9 +69,21 @@ async function imagesFor(ids: string[]): Promise<Map<string, PublicListing["imag
     if (!url) continue;
     const list = out.get(r.listing_id) ?? [];
     list.push({ id: r.id, url });
+    if (shownRefs && previewSourceOf(r.storage_path)?.startsWith("reference:")) shownRefs.set(r.listing_id, (shownRefs.get(r.listing_id) ?? 0) + 1);
     out.set(r.listing_id, list);
   }
   return out;
+}
+
+/** How many reference photos the buyer of this listing gets (0 when it can't be read). Service role: call only for a listing the public can see. */
+async function referenceCount(id: string): Promise<number> {
+  try {
+    const { data } = await adminClient().from("marketplace_listings").select("full_assets").eq("id", id).maybeSingle();
+    const refs = (data as { full_assets?: { references?: unknown } } | null)?.full_assets?.references;
+    return Array.isArray(refs) ? refs.filter((r) => typeof r === "string" && r).length : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Everything on the shelf: available first (newest first), then sold (most recently sold first). */
@@ -96,11 +110,13 @@ export async function getPublicListing(id: string): Promise<PublicListing> {
   const supabase = await createUserClient();
   const { data } = await supabase.from("marketplace_listings").select(COLUMNS).eq("id", id).maybeSingle();
   if (!data) notFound();
-  const images = await imagesFor([id]);
+  const shownRefs = new Map<string, number>();
+  const images = await imagesFor([id], shownRefs);
   const listing = toPublic(data as Row, images.get(id) ?? []);
   if (!listing) notFound();
-  // Only now, once the row came back through the public rules: the video's path is hidden from API users.
-  return { ...listing, video: await videoUrlFor(id) };
+  // Only now, once the row came back through the public rules: the video's path and her full files are hidden from
+  // API users. Only the number of reference photos the buyer gets is read, never the files or their paths.
+  return { ...listing, video: await videoUrlFor(id), references: { total: await referenceCount(id), shown: shownRefs.get(id) ?? 0 } };
 }
 
 /** How many are available and sold, straight from the database function (exact, even for signed-out visitors). */

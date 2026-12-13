@@ -41,6 +41,11 @@ export const publicProfileSchema = z.object({
   tagline: z.string().trim().max(120, "The tagline can be up to 120 characters."),
   bio: z.string().trim().max(1200, "The bio can be up to 1,200 characters."),
   tags: z.array(z.string().trim().min(1).max(24, "Each tag can be up to 24 characters.")).max(8, "Use up to 8 tags."),
+  /**
+   * What other model sites charge for a model like her, in cents. When her price is at least 5% under it, her page shows
+   * a small "-N% vs. other model sites" tag. null or left out: DEFAULT_COMPARE_CENTS ($197).
+   */
+  compareCents: z.number().int().min(MIN_PRICE_CENTS).max(MAX_PRICE_CENTS, "The highest price is $100,000.").nullable().optional(),
   // No age: the marketplace doesn't show or ask for one. Zod drops unknown keys, so an old stored age is ignored.
 });
 export type PublicProfile = z.infer<typeof publicProfileSchema>;
@@ -56,6 +61,40 @@ export type ListingDetails = z.infer<typeof detailsSchema>;
 /** Her pictures that can become previews: profile photo, both sheets and every reference photo she can have. */
 export const PREVIEW_SOURCES = ["profile_photo", "face_sheet", "body_sheet", ...Array.from({ length: MAX_REFERENCE_PHOTOS }, (_, i) => `reference:${i}`)] as [string, ...string[]];
 export type PreviewSource = string;
+
+/**
+ * What her price is compared with when her listing doesn't set its own: $197, the lowest price of a model on Famebase,
+ * the biggest marketplace for ready-made AI models (owner, December 13). Change it here if their lowest price changes.
+ */
+export const DEFAULT_COMPARE_CENTS = 19_700;
+
+/** The comparison her page uses: the listing's own, else the default. */
+export const compareFor = (stored: number | null | undefined): number => (stored && stored > 0 ? stored : DEFAULT_COMPARE_CENTS);
+
+/**
+ * How much less she costs than `compareCents`, as a whole percent rounded down (so the tag never claims more than is
+ * true), or null when there is nothing worth showing (no comparison, or under 5% less).
+ */
+export function dealPercent(priceCents: number, compareCents: number | null | undefined): number | null {
+  if (!compareCents || !(priceCents > 0) || priceCents >= compareCents) return null;
+  const pct = Math.floor(((compareCents - priceCents) / compareCents) * 100);
+  return pct >= 5 ? pct : null;
+}
+
+/**
+ * A preview made from one of her own pictures remembers which one in its file name (<listing>/<source>.<random>.jpg),
+ * so the editor can show which of her pictures are on the listing. Uploaded previews have no source.
+ */
+export function previewFileName(source: PreviewSource | null, random: string): string {
+  return source ? `${source.replace(":", "-")}.${random}.jpg` : `${random}.jpg`;
+}
+
+/** The source a preview was made from, read back from its storage path, or null (an upload, or an older preview). */
+export function previewSourceOf(path: string): PreviewSource | null {
+  const m = /(?:^|\/)(profile_photo|face_sheet|body_sheet|reference-(\d+))\.[^/]+$/.exec(path);
+  if (!m) return null;
+  return m[2] !== undefined ? `reference:${m[2]}` : m[1];
+}
 
 /** Why a listing can't be published yet, in plain words (empty when it can). Mirrors the server's checks. */
 export function publishBlockers(x: {

@@ -1,22 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { ViewTransition, useEffect } from "react";
+import { ViewTransition, useEffect, useState } from "react";
 import { BackIcon } from "@/components/icons";
 import { AdminListingControls } from "@/components/admin-listing-controls";
 import { Bio } from "@/components/marketplace/bio";
+import { DealTag } from "@/components/marketplace/deal-tag";
 import { ListingSlideshow } from "@/components/marketplace/listing-slideshow";
 import { PersonaActions } from "@/components/marketplace/persona-actions";
 import { StatCards, type Stat } from "@/components/marketplace/stat-cards";
 import { recordView } from "@/lib/marketplace/view-actions";
 import { daysSince, type ListingStat, type PublicListing } from "@/lib/marketplace/view";
+import { dealPercent } from "@/lib/marketplace/listing-input";
 
-const YOU_GET = [
-  "Full-size face and body sheets",
-  "Her reference photos",
-  "Her full written profile",
-  "Yours alone: she's never sold again",
-];
+/** What the buyer gets. The reference photos line gives the real number when it's known ("10 Reference Photos"). */
+function youGet(references: number): string[] {
+  return [
+    "Full-size face and body sheets",
+    references > 0 ? `${references} Reference ${references === 1 ? "Photo" : "Photos"}` : "Her reference photos",
+    "Her full written profile",
+    "Yours alone: she's never sold again",
+  ];
+}
 
 /** The persona page: hero pictures, poster name, actions, bio, rolling stat cards and what you get. Plain props only. */
 export function PersonaDetail({
@@ -45,6 +50,12 @@ export function PersonaDetail({
   }, [listing.id]);
 
   const sold = listing.state === "sold";
+  // The thumbnails under her picture and the slideshow follow each other.
+  const [slide, setSlide] = useState(0);
+  const [jump, setJump] = useState<{ index: number; n: number } | undefined>();
+  const refs = listing.references ?? { total: 0, shown: 0 };
+  const locked = Math.max(0, refs.total - refs.shown);
+  const deal = sold ? null : dealPercent(listing.priceCents, listing.compareCents);
   const age = daysSince(listing.publishedAt);
   const stats: Stat[] = [
     // Virality Rank: 1 = the most viewed and liked persona still for sale. Sold personas have no rank.
@@ -82,10 +93,16 @@ export function PersonaDetail({
             </svg>
             <ViewTransition name={`persona-img-${listing.id}`} share="persona-morph" default="none">
               <div className={`relative aspect-[3/4.2] overflow-hidden rounded-[2rem] shadow-[0_40px_70px_-20px_rgb(0_0_0/0.95)] ring-1 ring-white/10 ${sold ? "saturate-[0.6]" : ""}`}>
-                <ListingSlideshow images={listing.images} video={listing.video} name={listing.name} variant="hero" eager />
+                <ListingSlideshow images={listing.images} video={listing.video} name={listing.name} variant="hero" eager jumpTo={jump} onIndexChange={setSlide} />
               </div>
             </ViewTransition>
           </div>
+          <Thumbnails
+            listing={listing}
+            slide={slide}
+            locked={locked}
+            onPick={(index) => setJump((j) => ({ index, n: (j?.n ?? 0) + 1 }))}
+          />
         </div>
 
         <div className="min-w-0 space-y-6 lg:pt-6">
@@ -93,7 +110,12 @@ export function PersonaDetail({
             <ViewTransition name={`persona-name-${listing.id}`} share="persona-morph" default="none">
               <h1 className="font-poster text-[4.6rem] leading-[0.85] tracking-wide text-white uppercase [text-wrap:balance] sm:text-[6rem] lg:text-[7.5rem]">{listing.name}</h1>
             </ViewTransition>
-            {listing.tagline && <p className="mt-3 text-base text-neutral-300">{listing.tagline}</p>}
+            {(listing.tagline || deal !== null) && (
+              <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-base text-neutral-300 lg:justify-start">
+                {listing.tagline && <span>{listing.tagline}</span>}
+                {deal !== null && <DealTag percent={deal} />}
+              </p>
+            )}
             {listing.tags.length > 0 && (
               <ul className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start" aria-label="Tags">
                 {listing.tags.map((t) => (
@@ -116,7 +138,7 @@ export function PersonaDetail({
               What you get
             </h2>
             <ul className="mt-3 space-y-2.5 text-sm text-neutral-300">
-              {YOU_GET.map((t) => (
+              {youGet(refs.total).map((t) => (
                 <li key={t} className="flex items-start gap-2.5">
                   <svg viewBox="0 0 20 20" aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 fill-none stroke-brand-400" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m4.5 10.5 3.5 3.5 7.5-8" />
@@ -142,6 +164,65 @@ export function PersonaDetail({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A row of small pictures under her big one: the video (when she has one), each picture shown, and a locked "+N" tile
+ * for the reference photos only the buyer gets. Tapping one shows it above. Nothing private is sent: the locked tile is
+ * just a number.
+ */
+function Thumbnails({ listing, slide, locked, onPick }: { listing: PublicListing; slide: number; locked: number; onPick: (index: number) => void }) {
+  const hasVideo = !!listing.video;
+  const items = [...(hasVideo ? [{ id: "video", url: listing.images[0]?.url ?? "", video: true }] : []), ...listing.images.map((i) => ({ ...i, video: false }))];
+  if (items.length < 2 && !locked) return null;
+  return (
+    <div className="relative z-10 mx-auto -mt-3 w-full max-w-[26rem] lg:max-w-[30rem]">
+      <ul className="flex justify-center gap-1.5 sm:gap-2" aria-label={`${listing.name}'s pictures`}>
+        {items.map((it, i) => (
+          <li key={it.id} className="min-w-0 max-w-14 flex-1">
+            <button
+              type="button"
+              onClick={() => onPick(i)}
+              aria-label={it.video ? "Show the preview video" : `Show photo ${hasVideo ? i : i + 1}`}
+              aria-current={i === slide}
+              className={`relative block aspect-[3/4] w-full overflow-hidden rounded-[10px] ring-1 ring-white/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${i === slide ? "outline-2 outline-offset-2 outline-brand-500" : "opacity-60 hover:opacity-100"}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {it.url && <img src={it.url} alt="" loading="lazy" className="h-full w-full object-cover object-top" />}
+              {it.video && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" className="ml-0.5 h-2.5 w-2.5 fill-white">
+                      <path d="M6 4l11 6-11 6z" />
+                    </svg>
+                  </span>
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+        {locked > 0 && (
+          <li className="min-w-0 max-w-14 flex-1">
+            <span
+              className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-0.5 rounded-[10px] border border-dashed border-brand-500/60 bg-[repeating-linear-gradient(135deg,#1d1d23_0_6px,#17171c_6px_12px)] text-xs font-bold text-white"
+              title={`${locked} more ${locked === 1 ? "photo unlocks" : "photos unlock"} when you buy her`}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true" className="h-3.5 w-3.5 fill-none stroke-brand-400" strokeWidth="2" strokeLinecap="round">
+                <rect x="4" y="9" width="12" height="8.5" rx="2" />
+                <path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" />
+              </svg>
+              +{locked}
+            </span>
+          </li>
+        )}
+      </ul>
+      {locked > 0 && (
+        <p className="mt-2.5 text-center text-xs text-neutral-400">
+          {locked} more {locked === 1 ? "photo unlocks" : "photos unlock"} when you buy her
+        </p>
+      )}
     </div>
   );
 }
