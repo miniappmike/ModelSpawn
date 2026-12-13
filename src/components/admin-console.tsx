@@ -12,12 +12,26 @@ import { snapshotCsv, snapshotJson, snapshotMarkdown, type AdminSnapshot } from 
 import type { SweepResult } from "@/lib/ledger-sweep";
 import { cn } from "@/lib/utils";
 
-type Config = {
+export type Config = {
   caps: { free: { runs: number; likeness: number; images: number }; pro: { runs: number | null; likeness: number | null; images: number | null } };
   serverModel: string;
+  serverFailsafeModel: string | null;
   serverImageModel: string;
   serverPrice: { input: number; output: number } | null;
 };
+
+/**
+ * Everything the settings save takes, from one form's copy. Limits and AI models are separate pages but one saved
+ * record, so each sends the whole of it. Costs come from SpicyAPI's real charges, so no typed-in price is kept.
+ */
+export const settingsInput = (c: Config) => ({
+  caps: { free: c.caps.free },
+  proCaps: c.caps.pro,
+  serverModel: c.serverModel.trim(),
+  serverFailsafeModel: c.serverFailsafeModel?.trim() || null,
+  serverImageModel: c.serverImageModel.trim(),
+  serverPrice: null,
+});
 
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? `$${n.toFixed(4)}` : n < 100 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString()}`);
 const ago = (iso: string | null) => {
@@ -115,8 +129,8 @@ export function CapsForm({ config }: { config: Config }) {
   return (
     <section className="panel flex flex-col gap-5 p-5" aria-labelledby="caps-title">
       <div>
-        <h2 id="caps-title" className="font-display text-lg font-bold text-neutral-50">Limits and AI model</h2>
-        <p className="text-sm text-neutral-400">Daily limits on your key. Pro limits are fair-use caps: leave a box empty for no limit, and Pro accounts on their own AI key aren&apos;t counted. Admins are never limited. Changes apply within about 15 seconds.</p>
+        <h2 id="caps-title" className="font-display text-lg font-bold text-neutral-50">Daily limits</h2>
+        <p className="text-sm text-neutral-400">Daily limits on your key. Pro limits are fair-use caps: leave a box empty for no limit, and Pro accounts on their own AI key aren&apos;t counted. Admins are never limited. Changes apply within about 15 seconds. The models are under AI models.</p>
       </div>
 
       <div className="overflow-x-auto">
@@ -154,26 +168,13 @@ export function CapsForm({ config }: { config: Config }) {
         </table>
       </div>
 
-      <div className="grid gap-4 [&>*]:min-w-0">
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="flex items-center gap-1.5 text-neutral-200">Model on your key <InfoTip label="About the model">The SpicyAPI model your key uses for everyone without their own key: prompt writing, sheet reading and likeness checks.</InfoTip></span>
-          <Input value={c.serverModel} onChange={(e) => setC((x) => ({ ...x, serverModel: e.target.value }))} />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="flex items-center gap-1.5 text-neutral-200">Image model on your key <InfoTip label="About the image model">The SpicyAPI image model used for images paid with tokens.</InfoTip></span>
-          <Input value={c.serverImageModel} onChange={(e) => setC((x) => ({ ...x, serverImageModel: e.target.value }))} />
-        </label>
-      </div>
-      <p className="-mt-3 text-xs text-neutral-500">No prices to enter: every call on SpicyAPI is costed at what SpicyAPI actually charged (see Real costs above).</p>
-
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           disabled={pending}
           onClick={() =>
             start(async () => {
-              // Costs come from SpicyAPI's real charges now, so no typed-in price is kept.
-              const r = await saveSettings({ caps: { free: c.caps.free }, proCaps: c.caps.pro, serverModel: c.serverModel, serverImageModel: c.serverImageModel, serverPrice: null });
+              const r = await saveSettings(settingsInput(c));
               setMsg(r.ok ? { text: "Saved.", ok: true } : { text: r.error, ok: false });
               if (r.ok) router.refresh();
             })

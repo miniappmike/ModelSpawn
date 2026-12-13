@@ -4,6 +4,7 @@ import { entitlements } from "@/lib/entitlements";
 import { getAppConfig } from "@/lib/app-config";
 import { loadAdminStats, loadPaidOrders, loadPeopleExtras } from "@/lib/admin-data";
 import { AdminConsole, CapsForm } from "@/components/admin-console";
+import { ModelsForm } from "@/components/admin-models";
 import { adminClient } from "@/lib/supabase/admin";
 import { AdminOrders, type AdminOrder } from "@/components/admin-orders";
 import { AdminPayments } from "@/components/admin-payments";
@@ -54,6 +55,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {tab === "orders" && <OrdersTab range={range} />}
         {tab === "people" && <PeopleTab />}
         {tab === "limits" && <LimitsTab />}
+        {tab === "models" && <ModelsTab />}
         {tab === "costs" && <CostsTab />}
       </div>
     </div>
@@ -80,6 +82,11 @@ async function PeopleTab() {
 
 async function LimitsTab() {
   return <CapsForm config={await getAppConfig()} />;
+}
+
+// Every model on the platform key (main text, failsafe text, image) lives here, on one page.
+async function ModelsTab() {
+  return <ModelsForm config={await getAppConfig()} />;
 }
 
 async function CostsTab() {

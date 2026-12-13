@@ -41,7 +41,7 @@ An order row is created first (`src/lib/orders.ts`), then the buyer is sent to p
 Delivery is the `fulfill_order` SQL function, safe to call twice. `src/lib/payments/alerts.ts` then messages every admin who connected Telegram (chat id in their `user_settings.prefs`); a failed alert never fails a payment.
 
 ## Admin
-`/admin?tab=orders|people|limits|costs` (`src/app/(app)/admin/page.tsx`, tabs in `src/components/admin-tabs.tsx`); each tab is its own async component so only its data loads. One person: `/admin/people/[id]`. Revenue maths: `src/lib/admin-revenue.ts`. Non-admins get a 404.
+`/admin?tab=orders|people|limits|models|costs` (`src/app/(app)/admin/page.tsx`, tabs in `src/components/admin-tabs.tsx`); each tab is its own async component so only its data loads. One person: `/admin/people/[id]`. Revenue maths: `src/lib/admin-revenue.ts`. Non-admins get a 404.
 
 ## Scheduled work
 One Vercel Cron job a night (`vercel.json` → `/api/cron/cleanup`, guarded by `CRON_SECRET`): expired images, marketplace copy repair, ledger settlement, stale and cancelled orders (`src/lib/cleanup.ts`). Nothing else runs on a timer; alerts and payments are driven by webhooks.

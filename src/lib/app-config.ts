@@ -25,6 +25,11 @@ export const appConfigSchema = z.object({
   serverImageModel: z.string().trim().min(3).max(200).optional(),
   /** The model the platform's key uses for prompt writing, sheets and likeness checks. */
   serverModel: z.string().trim().min(3).max(200).optional(),
+  /**
+   * The failsafe: when the main model above declines (and a second try declines too), this model does the same job on the
+   * platform's key. null or left out: no failsafe.
+   */
+  serverFailsafeModel: z.string().trim().min(3).max(200).nullable().optional(),
   /** Dollars per million tokens for that model, so its calls are priced on the admin page. */
   serverPrice: z.object({ input: price, output: price }).nullable().optional(),
 });
@@ -34,6 +39,8 @@ type Caps = { runs: number; likeness: number; images: number };
 export interface AppConfig {
   caps: { free: Caps; pro: ProCaps };
   serverModel: string;
+  /** null: no failsafe. */
+  serverFailsafeModel: string | null;
   serverImageModel: string;
   serverPrice: { input: number; output: number } | null;
 }
@@ -41,6 +48,7 @@ export interface AppConfig {
 export const defaultConfig = (): AppConfig => ({
   caps: { free: { ...DAILY_LIMITS.free }, pro: { ...DAILY_LIMITS.pro } },
   serverModel: env.SERVER_VISION_MODEL,
+  serverFailsafeModel: null,
   serverImageModel: DEFAULT_SERVER_IMAGE_MODEL,
   serverPrice: null,
 });
@@ -56,6 +64,7 @@ export function mergeConfig(raw: unknown): AppConfig {
   return {
     caps,
     serverModel: p.data.serverModel ?? d.serverModel,
+    serverFailsafeModel: p.data.serverFailsafeModel ?? d.serverFailsafeModel,
     serverImageModel: p.data.serverImageModel ?? d.serverImageModel,
     serverPrice: p.data.serverPrice ?? d.serverPrice,
   };

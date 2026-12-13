@@ -41,10 +41,10 @@ export async function runUgcPlan(
   if (!refs.paths.length) throw new UserFacingError("This character needs a reference sheet or photo first.");
   const n = Math.min(Math.max(Math.round(Number(input.shots)) || DEFAULT_UGC_SHOTS, 1), MAX_UGC_SHOTS);
 
-  const { client, imageMaxEdge, model } = await getUserTextClient(supabase, userId, "vision", "ugc");
+  const { client, imageMaxEdge, model, handlesDecline } = await getUserTextClient(supabase, userId, "vision", "ugc");
   const images = await loadForVision(supabase, products.map((path) => ({ label: "the product photo", path })), Math.min(EDGE, imageMaxEdge ?? EDGE));
   const prompt = ugcPlanPrompt({ photos: products.length, shots: n, note: String(input.note ?? "").slice(0, MAX_UGC_NOTE), avoid: input.avoid });
-  const raw = await withDeclineFallback(supabase, userId, "ugc", { client, model }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) }));
+  const raw = await withDeclineFallback(supabase, userId, "ugc", { client, model, handlesDecline }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) }));
   let plan: ReturnType<typeof parseUgcPlan>;
   try {
     plan = parseUgcPlan(raw, n);

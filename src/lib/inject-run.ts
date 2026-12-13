@@ -110,7 +110,7 @@ export async function runInject(
     clean: opt.clean,
   };
 
-  const { client, imageMaxEdge, model } = await getUserTextClient(supabase, userId, "vision", "prompt");
+  const { client, imageMaxEdge, model, failsafe } = await getUserTextClient(supabase, userId, "vision", "prompt");
   // Her sheet's words go in as the source of truth; the sheet is read once on first use.
   const pack = await ensureSheetPack(supabase, userId, c);
   // With a read sheet, her look is one fixed block the app adds: the writer leaves it out, so it never varies.
@@ -172,6 +172,17 @@ export async function runInject(
       }
     } catch {
       // The second model couldn't read the photo or failed; the message below says what to do.
+    }
+  }
+  if (!parsedVersions.some((v) => v.text) && declined && failsafe) {
+    // On the site's key: the admin's failsafe model (Admin → AI models) writes it from the same photo and instructions.
+    try {
+      const third = failsafe.client.complete ? (await failsafe.client.complete(task)).text : await failsafe.client.run(task);
+      parsedVersions = readReply(third);
+      truncated = false;
+      declined = !parsedVersions.some((v) => v.text) && looksLikeRefusal(third);
+    } catch {
+      // The failsafe failed too; the message below says what to do.
     }
   }
   if (!parsedVersions.some((v) => v.text))
