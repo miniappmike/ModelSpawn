@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 export const ADMIN_TABS = [
   { id: "orders", label: "Orders" },
   { id: "people", label: "People" },
+  { id: "crm", label: "CRM" },
   { id: "limits", label: "Limits" },
   { id: "models", label: "AI models", short: "Models" },
   { id: "costs", label: "Costs" },
@@ -12,14 +13,14 @@ export type AdminTab = (typeof ADMIN_TABS)[number]["id"];
 export const parseTab = (v: unknown): AdminTab => (ADMIN_TABS.some((t) => t.id === v) ? (v as AdminTab) : "orders");
 
 /**
- * Admin's sections, one page each. On phones it's five equal buttons that stay under the top bar as you scroll; on
+ * Admin's sections, one page each. On phones it's six equal buttons that stay under the top bar as you scroll; on
  * computers, underlined tabs.
  */
 export function AdminTabs({ tab }: { tab: AdminTab }) {
   return (
     <nav
       aria-label="Admin sections"
-      className="sticky top-[calc(3.5rem+var(--safe-top))] z-[9] -mx-4 grid grid-cols-5 gap-1 border-b border-neutral-800 bg-neutral-950/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:mt-4 sm:flex sm:gap-1 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
+      className="sticky top-[calc(3.5rem+var(--safe-top))] z-[9] -mx-4 grid grid-cols-6 gap-1 border-b border-neutral-800 bg-neutral-950/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:mt-4 sm:flex sm:gap-1 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
     >
       {ADMIN_TABS.map((t) => (
         <Link

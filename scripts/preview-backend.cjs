@@ -7,7 +7,8 @@
 // MOCK_ACTIVITY=1 fills the Ledger's Activity feed (purchases, tokens, AI calls). MOCK_RECEIPT=pack or pro also makes
 // that the newest payment, so the Payment confirmed pop-up shows it (open a page with ?paid=1).
 // MOCK_ADMIN=1 makes the user an admin with three other people (one on the Beta Tester plan), for Admin → People;
-// plan changes are kept until the server stops.
+// plan changes are kept until the server stops. It also fills Admin → CRM (follow-ups, templates, rules, sent emails,
+// blasts); MOCK_PHOTOS=/dir/with/pictures serves real photos (.webp/.jpg/.png) as the persona's listing pictures.
 const http = require('http');
 const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'preview@example.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const ch = (i, name, sheets = true) => ({ id: `2222222${i}-2222-4222-8222-222222222222`, user_id: user.id, name, profile: { face: 'Oval face, green eyes', hair: 'Long auburn hair', body: 'Athletic' }, profile_photo_path: `u/p${i}.png`, face_sheet_path: sheets ? `u/f${i}.png` : null, body_sheet_path: sheets ? `u/b${i}.png` : null, reference_paths: [`u/r${i}a.png`, `u/r${i}b.png`], x_reference_paths: [`u/x${i}a.png`, `u/x${i}b.png`], sheet_pack: null, created_at: `2026-10-0${i}T00:00:00Z`, updated_at: `2026-11-0${4 - i}T00:00:00Z`, sort_order: null });
@@ -40,6 +41,43 @@ const tables = {
 };
 const people = !process.env.MOCK_ADMIN ? [] : [['a', 'jordan@example.com', 'beta'], ['b', 'sam@example.com', 'pro'], ['c', 'riley@example.com', 'free']].map(([k, email, plan]) => ({ id: `99999999-000${k === 'a' ? 1 : k === 'b' ? 2 : 3}-4000-8000-000000000000`, email, plan }));
 for (const x of people) tables.profiles.push({ id: x.id, plan: x.plan, is_admin: false, pro_until: null, created_at: ago(9 * 24 * 60) });
+if (process.env.MOCK_ADMIN) {
+  const more = ['mia.rose', 'devon', 'kai.studio', 'luna.ai', 'tess', 'omar.k', 'priya.creates', 'zoe'].map((n, i) => ({ id: `99999999-00${String(i + 10).padStart(2, '0')}-4000-8000-000000000000`, email: `${n}@example.com`, plan: i % 3 === 0 ? 'pro' : 'free', days: [3, 1, 12, 40, 6, 20, 2, 70][i] }));
+  for (const x of more) { people.push(x); tables.profiles.push({ id: x.id, plan: x.plan, is_admin: false, pro_until: x.plan === 'pro' && x.days < 10 ? new Date(Date.now() + 2 * 864e5).toISOString() : null, created_at: ago(x.days * 24 * 60) }); }
+  const T = (i) => `aaaaaaa${i}-0000-4000-8000-000000000000`;
+  const tpl = (i, name, subject, body, icon, uses) => ({ id: T(i), name, subject, body, icon, uses, attachments: i === 2 ? [{ path: 'templates/x/token-guide.pdf', name: 'token-guide.pdf', size: 184320, type: 'application/pdf' }] : [], created_at: ago(1e4 - i), updated_at: ago(600 * i) });
+  tables.crm_templates = [
+    tpl(1, 'Welcome', 'Welcome to ModelSpawn, {{first_name}}', 'Hey {{first_name}},\n\nThanks for joining ModelSpawn! The fastest way to start is to create your first character: upload one clear face photo and we build her face and body sheets for you.\n\n[[Create your character|/reference-sheet]]\n\nReply to this email if anything is unclear. I read every message.', 'user', 14),
+    tpl(2, 'Top-up nudge', "You're out of tokens, {{first_name}}", "Hey {{first_name}},\n\nYou've used all your tokens, which means you've been busy! Your characters and images are all still saved.\n\n[[Get tokens|/tokens]]", 'bolt', 6),
+    tpl(3, 'Left checkout', 'Still thinking it over?', "Hey {{first_name}},\n\nYou started a checkout but didn't finish. If something went wrong, reply and I'll sort it out.\n\n[[Pick up where you left off|/tokens]]", 'cart', 3),
+    tpl(4, 'Beta check-in', 'Quick check-in on the beta', "Hey {{first_name}},\n\nHow's it going so far? Reply with anything that felt slow or confusing.", 'note', 2),
+    tpl(5, 'Pro renewal', 'Your Pro renews on {{renew_date}}', 'Hey {{first_name}},\n\nHeads up: your Pro pass ends on {{renew_date}}.\n\n[[See your plan|/upgrade]]', 'clock', 1),
+    tpl(6, 'We miss you', 'New on ModelSpawn since you were here', "Hey {{first_name}},\n\nIt's been a little while. Your characters are still saved.\n\n[[Open ModelSpawn|/home]]", 'check', 0),
+  ];
+  tables.crm_rules = [['signup_no_character', true, 1], ['out_of_tokens', true, 2], ['left_checkout', true, 3], ['pro_renews', true, 5], ['beta_checkin', false, 4], ['inactive', false, 6]].map(([kind, enabled, t]) => ({ kind, enabled, template_id: T(t) }));
+  const fu = (i, who, kind, reason, dueMin, t) => ({ id: `bbbbbbb${i}-0000-4000-8000-000000000000`, user_id: who, kind, reason, due_at: ago(dueMin), status: 'open', template_id: t ? T(t) : null, created_at: ago(dueMin + 60) });
+  tables.crm_followups = [
+    fu(1, more[0].id, 'signup_no_character', 'Signed up · no character yet', 2 * 24 * 60, 1),
+    fu(2, more[2].id, 'out_of_tokens', 'Out of tokens · 4 days', 30 * 60, 2),
+    fu(3, more[4].id, 'left_checkout', 'Left checkout · Pro', 90, 3),
+    fu(4, people[1].id, 'pro_renews', 'Pro ends Dec 15', 20, 5),
+    fu(5, more[1].id, 'manual', 'Check in', -2 * 24 * 60, null),
+    fu(6, more[6].id, 'signup_no_character', 'Signed up · no character yet', -26 * 60, 1),
+  ];
+  tables.crm_notes = [];
+  tables.crm_settings = [{ id: 1, config: { remindDrops: true } }];
+  tables.email_prefs = [{ user_id: more[7].id, drops: true, tips: true, unsubscribed_at: ago(3000) }];
+  const em = (i, to, subject, kind, min, opened, status = 'sent', error = null) => ({ id: `ccccccc${i}-0000-4000-8000-000000000000`, user_id: null, to_email: to, subject, kind, status, error, opened_at: opened ? ago(min - 20) : null, created_at: ago(min), sent_at: ago(min), blast_id: null, template_id: null });
+  tables.crm_emails = [em(1, 'jordan@example.com', 'Quick check-in on the beta', 'followup', 50, true), em(2, 'sam@example.com', 'Your Pro renews on December 15', 'followup', 300, false), em(3, 'riley@example.com', "You're out of tokens, Riley", 'followup', 1500, true), em(4, 'preview@example.com', '[Test] Welcome to ModelSpawn, Preview', 'test', 2000, true), em(5, 'tess@example.com', 'Still thinking it over?', 'followup', 3000, false, 'failed', 'Invalid login: 535-5.7.8 Username and Password not accepted')];
+  tables.crm_blasts = [{ id: 'ddddddd1-0000-4000-8000-000000000000', listing_id: LID, image_path: `${LID}/cover.png`, image_bucket: 'marketplace-previews', frame: { x: 0.5, y: 0.3, zoom: 1 }, audience: {}, subject: 'Meet Nova! - New Drop | ModelSpawn', status: 'sent', total: 9, sent_count: 9, failed_count: 0, created_at: ago(20 * 24 * 60), updated_at: ago(20 * 24 * 60), sent_at: ago(20 * 24 * 60) }];
+  const L2 = '44444444-4444-4444-8444-444444444445';
+  tables.marketplace_listings.push({ id: L2, name: 'Sienna', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: ago(5 * 60), created_at: ago(6 * 60), sold_at: null, public_profile: { tagline: 'Rooftop golden hour.' } });
+  const photos = ['hotel', 'satin-dress', 'street', 'romper'];
+  photos.forEach((n, i) => tables.listing_images.push({ id: `5555555${i}-5555-4555-8555-55555555555${i}`, listing_id: L2, storage_path: `${L2}/${n}.webp`, sort_order: i }));
+  tables.listing_views = [{ viewer: `u:${more[0].id}`, day: '2026-12-12' }, { viewer: `u:${more[3].id}`, day: '2026-12-10' }];
+  tables.credit_lots = [...tables.credit_lots, ...more.slice(0, 2).map((x) => ({ user_id: x.id, remaining: 12, expires_at: null }))];
+}
+const photoFile = (p) => { const d = process.env.MOCK_PHOTOS; if (!d) return null; const name = p.split('/').pop().split('?')[0]; const f = require('path').join(d, name); return require('fs').existsSync(f) ? require('fs').readFileSync(f) : null; };
 let authUsers = [user, ...people.map((x) => ({ ...user, id: x.id, email: x.email, last_sign_in_at: ago(90) }))];
 const svg = (seed) => { const h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7); return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 55% 62%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360} 50% 30%)"/></linearGradient></defs><rect width="600" height="800" fill="url(#g)"/><circle cx="300" cy="300" r="120" fill="rgba(255,255,255,.35)"/><rect x="150" y="450" width="300" height="350" rx="120" fill="rgba(255,255,255,.3)"/></svg>`; };
 http.createServer((req, res) => {
@@ -55,6 +93,7 @@ http.createServer((req, res) => {
     if (p.startsWith('/storage/v1/object/sign/')) {
       if (req.method === 'GET') {
         if (/\.(webm|mp4)$/.test(p)) return process.env.MOCK_VIDEO ? send(200, require('fs').readFileSync(process.env.MOCK_VIDEO), p.endsWith('.mp4') ? 'video/mp4' : 'video/webm') : send(404, {});
+        const real = photoFile(p); if (real) return send(200, real, 'image/webp');
         return send(200, svg(p), 'image/svg+xml');
       }
       const rest = p.slice('/storage/v1/object/sign/'.length); const j = body ? JSON.parse(body) : {};
@@ -63,12 +102,28 @@ http.createServer((req, res) => {
     }
     // Signed uploads (photo drops): hand out a ticket and accept the file. Finalising is not faked here.
     if (p.startsWith('/storage/v1/object/upload/sign/')) { const rest = p.slice('/storage/v1/object/upload/sign/'.length); return req.method === 'POST' ? send(200, { url: `/object/upload/sign/${rest}?token=t` }) : send(200, { Key: rest }); }
+    if (p.startsWith('/storage/v1/object/') && req.method === 'GET') { const real = photoFile(p); return real ? send(200, real, 'image/webp') : send(200, svg(p), 'image/svg+xml'); }
     if (p.startsWith('/storage/v1')) return send(200, []);
     if (p.startsWith('/rest/v1/rpc/')) { if (p.includes('marketplace_counts')) return send(200, [{ available: 12, sold: 30 }]); if (p.includes('listing_stats')) return send(200, [{ listing_id: LID, views: 240, likes: 31, rank: 1 }]); return send(200, p.includes('balance') ? (RECEIPT === 'pro' ? 238 : RECEIPT ? 563 : 212) : null); }
     if (p.startsWith('/rest/v1/')) {
       const t = p.slice('/rest/v1/'.length); let rows = tables[t] ?? [];
       const id = u.searchParams.get('id'); if (id && id.startsWith('eq.')) rows = rows.filter((r) => r.id === id.slice(3)); const kq = u.searchParams.get('kind'); if (kq && kq.startsWith('in.(')) { const ks = kq.slice(4, -1).split(','); rows = rows.filter((r) => ks.includes(r.kind)); } const cq = u.searchParams.get('character_id'); if (cq === 'is.null') rows = rows.filter((r) => !r.character_id); else if (cq && cq.startsWith('eq.')) rows = rows.filter((r) => r.character_id === cq.slice(3));
       if (t === 'generations' && u.search.includes('expires_at=gt.')) { const off = Number(u.searchParams.get('offset') || 0); const lim = Number(u.searchParams.get('limit') || 1000); const total = rows.length; rows = rows.slice(off, off + lim); if ((req.headers.prefer || '').includes('count=exact')) { res.writeHead(200, { 'content-type': 'application/json', 'content-range': `${off}-${off + rows.length - 1}/${total}` }); return res.end(JSON.stringify(rows)); } }
+      if (t.startsWith('crm_') || t === 'email_prefs' || t === 'listing_images' || t === 'marketplace_listings') {
+        for (const [k, v] of u.searchParams) {
+          if (['select', 'order', 'limit', 'offset', 'id'].includes(k)) continue;
+          if (v.startsWith('eq.')) rows = rows.filter((r) => String(r[k]) === v.slice(3));
+          else if (v.startsWith('neq.')) rows = rows.filter((r) => String(r[k]) !== v.slice(4));
+          else if (v.startsWith('in.(')) { const vs = v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, '')); rows = rows.filter((r) => vs.includes(String(r[k]))); }
+        }
+        if (req.method === 'POST') {
+          const j = body ? JSON.parse(body) : {}; const list = Array.isArray(j) ? j : [j];
+          const made = list.map((x) => { const key = t === 'crm_rules' ? 'kind' : t === 'email_prefs' || t === 'crm_notes' ? 'user_id' : 'id'; const ex = (tables[t] ??= []).find((r) => key !== 'id' ? r[key] === x[key] : x.id && r.id === x.id); if (ex) return Object.assign(ex, x); const row = { id: require('crypto').randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), status: t === 'crm_blasts' ? 'draft' : undefined, total: 0, sent_count: 0, failed_count: 0, ...x }; tables[t].push(row); return row; });
+          if ((req.headers.accept || '').includes('vnd.pgrst.object')) return send(201, made[0]);
+          return send(201, made);
+        }
+        if (req.method === 'DELETE') { tables[t] = (tables[t] ?? []).filter((r) => !rows.includes(r)); return send(200, rows); }
+      }
       const st = u.searchParams.get('status') || ''; if (t === 'generations' && (st.startsWith('in.') || u.search.includes('output_path=is.null'))) rows = [];
       if (req.method === 'PATCH') { const j = body ? JSON.parse(body) : {}; for (const r of rows) Object.assign(r, j); return send(200, rows); }
       if (req.method === 'HEAD' || (req.headers.prefer || '').includes('count=exact')) { const n = t === 'generations' ? (rows.length ? (u.search.includes('created_at=gte') ? (u.search.includes('-01T00') ? 48 : 12) : 60) : 0) : rows.length; res.writeHead(200, { 'content-type': 'application/json', 'content-range': `0-0/${n}` }); return res.end(req.method === 'HEAD' ? undefined : '[]'); }

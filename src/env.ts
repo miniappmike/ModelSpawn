@@ -22,6 +22,14 @@ export const env = createEnv({
     NOWPAYMENTS_SANDBOX: z.string().optional(),
     // Verifies the deployment webhook (/api/webhooks/deploy); without it that route refuses every request.
     DEPLOY_WEBHOOK_SECRET: z.string().min(8).optional(),
+    // Admin → CRM email. Follow-ups go from this Gmail with a Google app password (Google Account → Security →
+    // App passwords). Without the password the CRM shows "Email isn't connected" and can't send.
+    GMAIL_USER: z.string().email().default("modelspawn@gmail.com"),
+    GMAIL_APP_PASSWORD: z.string().optional(),
+    // New Drop blasts go through Resend (resend.com) from a sender on a verified domain, e.g.
+    // "ModelSpawn <drops@modelspawn.com>"; replies go to GMAIL_USER. Without these, blasts use the Gmail (about 450 a day).
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_BLAST_FROM: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
@@ -47,6 +55,10 @@ export const env = createEnv({
     NOWPAYMENTS_IPN_SECRET: process.env.NOWPAYMENTS_IPN_SECRET,
     NOWPAYMENTS_SANDBOX: process.env.NOWPAYMENTS_SANDBOX,
     DEPLOY_WEBHOOK_SECRET: process.env.DEPLOY_WEBHOOK_SECRET,
+    GMAIL_USER: process.env.GMAIL_USER,
+    GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_BLAST_FROM: process.env.EMAIL_BLAST_FROM,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,

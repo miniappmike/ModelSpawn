@@ -27,3 +27,23 @@ export async function deleteMyAccount(confirmation: string): Promise<{ ok: true 
     return { ok: false, error: e instanceof Error ? e.message : "Couldn't delete your account. Try again." };
   }
 }
+
+/**
+ * Settings → Emails: which ModelSpawn emails you get. Turning anything on also lifts an unsubscribe (from the link in an
+ * email). Turning both off is the same as unsubscribing.
+ */
+export async function saveEmailPrefs(input: { drops: boolean; tips: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { supabase, user } = await requireUser();
+    const drops = input.drops === true;
+    const tips = input.tips === true;
+    const now = new Date().toISOString();
+    const { error } = await supabase
+      .from("email_prefs")
+      .upsert({ user_id: user.id, drops, tips, unsubscribed_at: drops || tips ? null : now, updated_at: now }, { onConflict: "user_id" });
+    if (error) return { ok: false, error: "Couldn't save. Try again." };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't save." };
+  }
+}
