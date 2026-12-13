@@ -1,13 +1,14 @@
 /**
- * The site's main menu, in the order you use it: the dashboard, then the tools that put her in photos (Inject,
- * Variants, Director), then the Marketplace. Everything else is under More. The desktop tabs and the phone dock both
+ * The site's main menu, in the order you use it: the dashboard, Inject, Director, the Library (every image you've made;
+ * it replaced Variants on December 13, since an image's Variants button opens Variants with that photo loaded), then
+ * the Marketplace. Everything else is under More. The desktop tabs and the phone dock both
  * read this, so they always match.
  */
 export const NAV = [
   { href: "/home", label: "Dashboard", short: "Home" },
   { href: "/inject", label: "Inject", short: "Inject" },
-  { href: "/variants", label: "Variants", short: "Variants" },
   { href: "/director", label: "Director", short: "Director" },
+  { href: "/library", label: "Library", short: "Library" },
   { href: "/marketplace", label: "Marketplace", short: "Market" },
 ] as const;
 export type NavHref = (typeof NAV)[number]["href"];
@@ -16,7 +17,7 @@ export type NavHref = (typeof NAV)[number]["href"];
 export const MORE_NAV = [
   { href: "/characters", label: "Characters" },
   { href: "/reference-sheet", label: "Create Model" },
-  { href: "/library", label: "Library" },
+  { href: "/variants", label: "Variants" },
   { href: "/likeness", label: "Likeness" },
   { href: "/art-to-real", label: "Art to Real" },
   { href: "/ugc", label: "UGC" },
