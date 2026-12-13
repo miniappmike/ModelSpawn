@@ -101,7 +101,7 @@ RULES
 - A different-outfit change replaces all the clothing with a completely new outfit that keeps the image's vibe, aesthetic, colour story and level of dressiness and makes sense for the scene; it overrides "keep the outfit" for that edit. Name every garment with its type, fabric, fit and colour, plus shoes if in frame; real brands are fine where they fit. Every different-outfit edit uses a different outfit.
 ${o.hair && dims.some((d) => /hair/.test(d)) ? `- HER REAL HAIR (from her ${vt ? vt.refKind : "face sheet"}): ${fence(o.hair)}. Every hairstyle edit works within that exact length and texture: the photo may show it pulled up, tucked or styled, so the sheet decides the length, not the photo. Choose only styles her length really allows, and never cut, shorten, lengthen or add extensions: no bob, lob or pixie, and no longer or thicker hair than she has. Colour stays the same.\n` : ""}- A hairstyle change restyles the hair only (for example ${o.hairExamples.join("; ")}) and keeps the exact hair colour, length, texture, highlights and face. If the hair is too short for a style, pick one that suits its length. Every hairstyle edit uses a different style.
 ${two ? `- ${vt.ref} shows her in a plain placeholder outfit${o.so ? ` (${o.so})` : ""}. Never describe or reuse it: the outfit always comes from ${vt.photo}, or from the new outfit a different-outfit edit describes.\n` : ""}- The body never changes: keep her exact build and proportions (shoulders, bust, waist, hips, glutes, legs, height) in every edit, including pose and angle changes; never slim, enlarge or idealise her.
-- MAKEUP AND NAILS STAY EXACTLY AS IN THE PHOTO in every edit, including expression, hairstyle, scene, light and outfit changes: the same eyeshadow, eyeliner, lashes, brows, blush, contour, lip colour and finish, and the same nails. In "nails", describe her nails once as the photo shows them, in at most 15 words: polish colour and finish (or bare natural nails), length and shape (for example "glossy cherry-red polish, short almond nails"); leave it empty when her hands are out of frame. The app adds it to every edit. If she wears makeup, briefly name it in each edit as something to keep (for example "keep her winged black liner, brown smoky lids and nude matte lips"). Never remove, lighten or change it${extra && asksMakeup(extra) ? ", except exactly as the user's creative direction below asks" : ""}.
+- MAKEUP AND NAILS STAY EXACTLY AS IN THE PHOTO in every edit, including expression, hairstyle, scene, light and outfit changes: the same eyeshadow, eyeliner, lashes, brows, blush, contour, lip colour and finish, and the same nails. Her nails come only from the photo, never from the ${two ? "reference" : "other images"}. In "nails", describe her nails once as the photo shows them, in at most 15 words: polish colour and finish (or bare natural nails), length and shape (for example "glossy cherry-red polish, short almond nails"); leave it empty when her hands are out of frame.${extra && asksNails(extra) ? " The user's creative direction below describes her nails: write that nails look in \"nails\" instead, in the direction's own words with any detail it gives, and every edit uses it." : ""} The app adds "nails" word for word to every edit, so all edits show the same nails. If she wears makeup, briefly name it in each edit as something to keep (for example "keep her winged black liner, brown smoky lids and nude matte lips"). Never remove, lighten or change it${extra && asksMakeup(extra) ? ", except exactly as the user's creative direction below asks" : ""}.
 - Tattoos are skin, never clothing: a tattoo shows only where its spot is bare skin. If an edit's outfit covers it, it stays hidden under the fabric and is never printed or drawn on the clothes.
 - Each edit is 2 to 4 sentences, plain prose. Always describe the person as an adult. Never use "photorealistic", "8k" or similar filler.
 - ${positiveOnly()}
@@ -137,10 +137,10 @@ export function finishVariant(prompt: string, vt: VariantTags | null, so: string
   // Every line the app adds here is worded positively (owner: her sheets and the photo are already attached, so the
   // image model gets no negative prompts from a variant).
   if (vt) t = t.replace(/\s*$/, " ") + `Her outfit, makeup and nails come from ${vt.photo}, or from the new outfit this edit describes; from ${vt.ref} she takes only her face, hair, skin and body.`;
-  if (!asksMakeup(extra) && !/MAKEUP STAYS/.test(t)) t = t.replace(/\s*$/, " ") + makeupKeep(vt ? vt.photo : "the photo being edited");
-  // Her nails as the writer read them from the photo, word for word in every edit: her sheets often show bare nails,
-  // so without the words the polish drifts from take to take.
-  if (nails && !asksNails(extra)) t = t.replace(/\s*$/, " ") + nailsKeep(nails, vt ? vt.photo : "the photo being edited");
+  if (!asksMakeup(extra) && !/MAKEUP STAYS/.test(t)) t = t.replace(/\s*$/, " ") + makeupKeep(vt ? vt.photo : "the photo being edited", !nails);
+  // One nails look, word for word in every edit (owner: nails come only from the photo, never her sheets; a nails look
+  // in the creative direction replaces the photo's, and the writer puts that one in "nails" instead).
+  if (nails) t = t.replace(/\s*$/, " ") + nailsKeep(nails, vt ? vt.photo : "the photo being edited", asksNails(extra));
   // ModelSpawn's standing rule: every prompt carries the realism line (the artifact relied on "keep the realism").
   // An edit keeps the photo's own look, so it gets the keep line, not the new-photo camera line.
   if (!/IMAGE LOOK:/.test(t)) t = t.replace(/\s*$/, " ") + variantKeep(vt ? vt.photo : "the photo", dims.includes("scene") || dims.includes("light"));
@@ -148,7 +148,8 @@ export function finishVariant(prompt: string, vt: VariantTags | null, so: string
 }
 
 /** The makeup line of a variant or slide, positively worded. */
-export const makeupKeep = (img: string) => `MAKEUP STAYS: she wears exactly the makeup and nail polish of ${img} (eyes, brows, blush, contour, lips).`;
+export const makeupKeep = (img: string, withNails = true) =>
+  `MAKEUP STAYS: she wears exactly the makeup${withNails ? " and nail polish" : ""} of ${img} (eyes, brows, blush, contour, lips).`;
 
 /**
  * Moments' image-quality line, positively worded (REALISM_FIX.quality ends on "No smoothing, no glossy..."). Slides
@@ -177,7 +178,10 @@ export function nailsText(raw: unknown): string {
   return /^(none|n\/a|no|not visible|hidden|out of frame|unknown)?$/i.test(v) ? "" : v;
 }
 /** The nails line every variant of a set carries, positively worded. */
-export const nailsKeep = (nails: string, photo: string) => `NAILS STAY: on every visible finger her nails are ${nails}, exactly as in ${photo}.`;
+export const nailsKeep = (nails: string, photo: string, fromDirection = false) =>
+  fromDirection
+    ? `NAILS: on every visible finger her nails are ${nails}.`
+    : `NAILS STAY: on every visible finger her nails are ${nails}, exactly as in ${photo}.`;
 /** The person's creative direction asks for different nails. */
 export const asksNails = (extra: string) => /\b(nails?|manicure|polish)\b/i.test(extra);
 

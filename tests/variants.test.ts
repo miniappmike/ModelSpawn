@@ -482,8 +482,14 @@ describe("nails, poses and new places (owner's Variants test, December 13)", () 
     const t = finishVariant("She sits.", vt, "", "", "", false, ["pose"], "", "", "glossy cherry-red polish, short almond nails");
     expect(t).toContain("NAILS STAY: on every visible finger her nails are glossy cherry-red polish, short almond nails, exactly as in @image2.");
     expect(t).toContain("Her outfit, makeup and nails come from @image2");
-    // The person's own direction about nails wins.
-    expect(finishVariant("She sits.", vt, "", "black french tips on her nails", "", false, ["pose"], "", "", "red")).not.toContain("NAILS STAY");
+    expect(t).toContain("MAKEUP STAYS: she wears exactly the makeup of @image2");
+    // Nails typed in the direction become the one nails look of the set.
+    const asked = variantPrompt({ ...base, extra: "black french tips on her nails" });
+    expect(asked).toContain('describes her nails: write that nails look in "nails" instead');
+    expect(variantPrompt(base)).not.toContain("describes her nails: write");
+    const d = finishVariant("She sits.", vt, "", "black french tips on her nails", "", false, ["pose"], "", "", "black french tips, medium square nails");
+    expect(d).toContain("NAILS: on every visible finger her nails are black french tips, medium square nails.");
+    expect(d).not.toContain("NAILS STAY");
     expect(finishVariant("She sits.", vt, "", "", "", false, ["pose"])).not.toContain("NAILS STAY");
   });
   it("directs poses like a photographer, with natural hands that fit the place", () => {
