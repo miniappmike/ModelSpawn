@@ -1,14 +1,14 @@
 /**
- * The site's main menu, in the order you use it: the dashboard, Inject, the Library (every image she's in; owner swapped it
- * with Variants on December 13, since an image's Variants button opens Variants with that photo loaded), Director, then
+ * The site's main menu, in the order you use it: the dashboard, Inject, Director, the Library (every image you've made;
+ * it replaced Variants on December 13, since an image's Variants button opens Variants with that photo loaded), then
  * the Marketplace. Everything else is under More. The desktop tabs and the phone dock both
  * read this, so they always match.
  */
 export const NAV = [
   { href: "/home", label: "Dashboard", short: "Home" },
   { href: "/inject", label: "Inject", short: "Inject" },
-  { href: "/library", label: "Library", short: "Library" },
   { href: "/director", label: "Director", short: "Director" },
+  { href: "/library", label: "Library", short: "Library" },
   { href: "/marketplace", label: "Marketplace", short: "Market" },
 ] as const;
 export type NavHref = (typeof NAV)[number]["href"];
