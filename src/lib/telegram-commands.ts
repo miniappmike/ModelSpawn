@@ -97,7 +97,7 @@ export function commandReply(command: string, site: string): Reply | null {
         text: [
           `ModelSpawn Pro · ${dollars(PRO.priceCents)} or ${stars(PRO.stars)} for ${PRO.days} days`,
           "• Use your own API keys",
-          "• No daily limits",
+          "• No daily limits on prompts or images",
           `• ${PRO.firstMonthCredits} tokens the first month, ${PRO.monthlyCredits} every month after`,
           "",
           "With Stars it renews every 30 days until you cancel it in Telegram.",

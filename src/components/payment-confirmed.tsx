@@ -184,7 +184,7 @@ export function PassDialog({
                 <p className="relative mt-3.5 font-display text-[2.5rem] font-black italic leading-none sm:text-[2.75rem]">PRO</p>
                 <p className="relative mt-1.5 text-sm font-semibold opacity-90">{proUntil ? <>Active · valid until {date(proUntil)}</> : "Active for 30 days"}</p>
                 <div className="relative mt-3.5 flex flex-wrap gap-1.5">
-                  {["No daily limits", "Own API keys", "Unlimited characters"].map((t) => (
+                  {["No daily limits on prompts or images", "Own API keys", "Unlimited characters"].map((t) => (
                     <span key={t} className="rounded-full border border-white/30 bg-white/[0.18] px-2.5 py-0.5 text-[11.5px] font-semibold">{t}</span>
                   ))}
                 </div>

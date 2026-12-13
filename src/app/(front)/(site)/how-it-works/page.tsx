@@ -152,7 +152,7 @@ export default function HowItWorksPage() {
               {[
                 `${PRO.monthlyCredits} tokens a month (${PRO.firstMonthCredits} your first)`,
                 "Unlimited models",
-                "No daily limits",
+                "No daily limits on prompts or images",
                 "Bring your own keys: images on your key cost no tokens",
                 "Top up any time with token packs that never expire",
               ].map((p) => (

@@ -20,7 +20,7 @@ const INCLUDED: { icon: React.ReactNode; label: string }[] = [
   { icon: "🔑", label: "Your own API keys" },
   { icon: <TokenIcon className="h-3.5 w-3.5" />, label: `${PRO.firstMonthCredits} tokens first month` },
   { icon: <TokenIcon className="h-3.5 w-3.5" />, label: `${PRO.monthlyCredits} tokens every month` },
-  { icon: "∞", label: "No daily limits" },
+  { icon: "∞", label: "No daily limits on prompts or images" },
   { icon: "👥", label: "Unlimited characters" },
 ];
 
@@ -162,7 +162,7 @@ export function UpgradeView({
               label={<>Get Pro · {dollars(PRO.priceCents)}</>}
               ariaLabel={`Get Pro for ${dollars(PRO.priceCents)}`}
               icons
-              success={{ title: "Pro is on", body: `Your own keys, no daily limits, and ${credits} tokens are added.`, href: "/characters", hrefLabel: "Continue to app" }}
+              success={{ title: "Pro is on", body: `Your own keys, no daily limits on prompts or images, and ${credits} tokens are added.`, href: "/characters", hrefLabel: "Continue to app" }}
               onPaid={() => router.refresh()}
               className="w-full max-w-md"
             />
