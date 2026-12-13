@@ -5,7 +5,7 @@ import { GENERATION_RETENTION_HOURS } from "@/lib/retention";
 import { CONTACT_EMAIL, DISCORD_URL } from "@/lib/links";
 import { PRIVACY_UPDATED } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Privacy Policy" };
+export const metadata: Metadata = { title: "Privacy Policy", alternates: { canonical: "/privacy" } };
 
 /** Last changed: update PRIVACY_UPDATED (src/lib/legal.ts) whenever the text below changes. */
 const UPDATED = PRIVACY_UPDATED;

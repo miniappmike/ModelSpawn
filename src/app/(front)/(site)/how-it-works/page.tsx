@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 export const metadata = {
   title: "How It Works",
   description: "Create a model, put her in any photo, check the likeness. Every ModelSpawn tool, explained simply.",
+  alternates: { canonical: "/how-it-works" },
 };
 
 const STEPS = [

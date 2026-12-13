@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   try {
     const l = await getPublicListing(id);
-    return { title: `${l.name} · Marketplace`, description: l.tagline || undefined };
+    return { title: `${l.name} · Marketplace`, description: l.tagline || undefined, alternates: { canonical: `/marketplace/${l.id}` } };
   } catch {
     return { title: "Marketplace" };
   }

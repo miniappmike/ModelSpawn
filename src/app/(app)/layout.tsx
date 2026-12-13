@@ -22,6 +22,9 @@ import { loadGenerationState } from "@/lib/generation-access";
 // Opening the Images tab finishes any job that completed while you were away, which downloads and stores the image.
 export const maxDuration = 60;
 
+// The signed-in app is never shown in search results (robots.txt also keeps crawlers out; see src/lib/seo.ts).
+export const metadata = { robots: { index: false, follow: false } };
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, supabase } = await requireUser();
   const [{ enabled: generation, hasImageKey, confirmed }, plan, profile, { data: settings }, config] = await Promise.all([
