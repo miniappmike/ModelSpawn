@@ -6,7 +6,7 @@ import { GENERATION_RETENTION_HOURS } from "@/lib/retention";
 import { CONTACT_EMAIL, DISCORD_URL, GET_KEY_PATH } from "@/lib/links";
 import { TERMS_UPDATED } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Terms of Service" };
+export const metadata: Metadata = { title: "Terms of Service", alternates: { canonical: "/terms" } };
 
 /** Last changed: update TERMS_UPDATED (src/lib/legal.ts) whenever the text below changes. */
 const UPDATED = TERMS_UPDATED;

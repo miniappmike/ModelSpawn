@@ -7,7 +7,11 @@ import { parseSort, parseView } from "@/lib/marketplace/view";
 import { listPublicListings, marketplaceCounts } from "@/lib/marketplace/public-data";
 import { createUserClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Marketplace" };
+export const metadata: Metadata = {
+  title: "Marketplace",
+  description: "Ready-made AI models for sale on ModelSpawn. Each one is sold once; after that she is yours to create with.",
+  alternates: { canonical: "/marketplace" },
+};
 
 // Signed-in and signed-out visitors see different things (admin controls, their own hearts), so never cache this page.
 export const dynamic = "force-dynamic";

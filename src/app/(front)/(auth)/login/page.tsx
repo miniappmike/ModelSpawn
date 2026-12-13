@@ -1,7 +1,8 @@
 import { AuthForm } from "../auth-form";
 import { login } from "../actions";
 
-export const metadata = { title: "Log In" };
+// Kept out of search results (people find it from the site); signup is the page we want found.
+export const metadata = { title: "Log In", robots: { index: false, follow: true } };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; deleted?: string }> }) {
   const { next, deleted } = await searchParams;

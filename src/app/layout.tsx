@@ -1,13 +1,21 @@
 import "./globals.css";
 import { BootSplash } from "@/components/boot-splash";
 import { Bebas_Neue, Exo_2, Inter } from "next/font/google";
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
+import { SITE_URL } from "@/lib/seo";
 
 // Each page names itself ("Inject"); the browser tab shows "Inject | ModelSpawn".
 // Added to an iPhone's home screen it opens as its own app (no Safari bars), drawn under a see-through status bar.
-export const metadata = {
+// metadataBase makes every page's canonical and share links absolute on modelspawn.com, whichever address served it.
+// Each public page sets its own canonical (alternates); it isn't set here, or every page would inherit "/".
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: "ModelSpawn", template: "%s | ModelSpawn" },
-  appleWebApp: { capable: true, title: "ModelSpawn", statusBarStyle: "black-translucent" as const },
+  description: "A creation suite for AI models. ModelSpawn writes the prompts, locks her identity into every picture and scores the results for likeness.",
+  applicationName: "ModelSpawn",
+  openGraph: { siteName: "ModelSpawn", type: "website", locale: "en_US" },
+  twitter: { card: "summary" },
+  appleWebApp: { capable: true, title: "ModelSpawn", statusBarStyle: "black-translucent" },
 };
 
 // "cover" lets the page reach the screen's edges, so the safe-area insets (notch, home bar) are real numbers the bars
