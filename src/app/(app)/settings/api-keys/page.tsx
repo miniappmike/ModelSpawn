@@ -13,6 +13,8 @@ import { priceFor } from "@/lib/pricing";
 import { canUseOwnKeys } from "@/lib/daily-limits";
 import Link from "next/link";
 import { ProBadge } from "@/components/pro-badge";
+import { QuickModelsCard } from "@/components/quick-models";
+import { readQuickModels } from "@/lib/quick-models";
 
 export const metadata = { title: "Settings" };
 
@@ -37,6 +39,12 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
   ]);
   const gen = generationState(settings?.prefs);
   const roles = readRoles(settings?.prefs);
+  // The models the quick switcher starts from: the Settings model for Image (a key that makes images) and for Vision.
+  const imageRole = effectiveRole(roles, "image");
+  const quickDefaults = {
+    image: imageRole && providerSupports(imageRole.cfg, "image") ? imageRole.cfg.model : null,
+    text: effectiveRole(roles, "vision")?.cfg.model ?? null,
+  };
   const last4 = (provider: string, kind: string) =>
     (keys ?? []).find((k: { provider: string; kind: string; last4: string }) => k.provider === provider && k.kind === kind)?.last4;
 
@@ -117,6 +125,7 @@ export default async function ApiKeysPage({ searchParams }: { searchParams: Prom
         <p className="text-sm text-neutral-500">
           If you leave Vision or Text empty, it uses the other one. A SpicyAPI key can serve all three jobs: paste it once and reuse it on the others.
         </p>
+        {pro && (quickDefaults.image || quickDefaults.text) && <QuickModelsCard value={readQuickModels(settings?.prefs)} defaults={quickDefaults} />}
         <GenerationToggle enabled={gen.enabled} ownKey={pro && gen.hasImageKey} />
       </div>
       <div className="mt-10">

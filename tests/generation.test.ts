@@ -480,3 +480,18 @@ describe("collectGeneration", () => {
     await expect(collectGeneration(userClient(), verified, "nope")).rejects.toThrow(/not found/);
   });
 });
+
+describe("the page's image model (Image model button)", () => {
+  it("own key: any model", async () => {
+    const { withModel } = await import("@/lib/generation");
+    expect(withModel({ source: "byok", model: "a/b" }, "x/y").model).toBe("x/y");
+  });
+
+  it("tokens: only the models the admin offers", async () => {
+    const { withModel } = await import("@/lib/generation");
+    const access = { source: "server" as const, model: "a/b", choices: ["a/b", "c/d"] };
+    expect(withModel(access, "c/d").model).toBe("c/d");
+    expect(withModel(access, undefined).model).toBe("a/b");
+    expect(withModel(access, "x/y").model).toBe("a/b");
+  });
+});

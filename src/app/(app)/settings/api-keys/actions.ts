@@ -13,6 +13,8 @@ import { toFailure } from "@/lib/ai/failure";
 import { getUserImageConfig, resolveUserImageKey } from "@/lib/ai/image-setup";
 import { getImageProvider } from "@/lib/ai/providers/registry";
 import { generationState } from "@/lib/generation-access";
+import { checkImageModel } from "@/lib/ai/model-check";
+import { MAX_QUICK_MODELS, MODEL_ID_RE, readQuickModels, type QuickKind, type QuickModels } from "@/lib/quick-models";
 
 export type KeyFormState = { error?: string; saved?: string; tested?: string; detail?: string };
 
@@ -210,4 +212,68 @@ export async function toggleGeneration(): Promise<{ ok: true; enabled: boolean }
   if (error) return { ok: false, error: "Couldn't save that. Try again." };
   revalidatePath("/", "layout");
   return { ok: true, enabled: next };
+}
+
+// ---- The quick model switcher (Settings → "Models you can switch between") ----
+
+export type QuickResult = { ok: true; models: QuickModels; note?: string } | { ok: false; error: string };
+
+/** Turns a model on or off, or takes it off the list. The Settings model (the default) isn't on this list. */
+export async function saveQuickModels(input: QuickModels): Promise<QuickResult> {
+  const { supabase, user } = await requireUser();
+  const models = readQuickModels({ quickModels: input });
+  const prefs = await loadPrefs(supabase, user.id);
+  await supabase.from("user_settings").update({ prefs: { ...prefs, quickModels: models } }).eq("user_id", user.id);
+  revalidatePath("/", "layout");
+  return { ok: true, models };
+}
+
+/** Checks a model on their own key (a free price quote for images, a one-word reply for text) and adds it, switched on. */
+export async function addQuickModel(kind: QuickKind, raw: string): Promise<QuickResult> {
+  const { supabase, user } = await requireUser();
+  const id = raw.trim();
+  if (!MODEL_ID_RE.test(id)) return { ok: false, error: "That doesn't look like a model ID. It looks like bytedance/seedream-5.5/edit." };
+  try {
+    await enforceRateLimit(user.id, "test-key", 5, 60);
+    let note: string | undefined;
+    if (kind === "image") {
+      const cfg = await getUserImageConfig(supabase, user.id);
+      if (!cfg) return { ok: false, error: "Add an Image key first." };
+      const r = await checkImageModel(await resolveUserImageKey(user.id, cfg), id);
+      if (!r.ok) return r;
+      note = r.note;
+    } else {
+      const { client, ownKey } = await getUserTextClient(supabase, user.id, "vision", "test", { model: id });
+      if (!ownKey) return { ok: false, error: "Add a Vision key first." };
+      const reply = await client.run({ prompt: "Connection test. Reply with the single word: ok" });
+      if (!reply.trim()) return { ok: false, error: "That model answered with an empty reply." };
+    }
+    const prefs = await loadPrefs(supabase, user.id);
+    const models = readQuickModels(prefs);
+    if (models[kind].length >= MAX_QUICK_MODELS) return { ok: false, error: `That's the most (${MAX_QUICK_MODELS}). Remove one first.` };
+    models[kind] = [...models[kind].filter((e) => e.id !== id), { id, on: true }];
+    await supabase.from("user_settings").update({ prefs: { ...prefs, quickModels: models } }).eq("user_id", user.id);
+    revalidatePath("/", "layout");
+    return { ok: true, models, note };
+  } catch (e) {
+    return { ok: false, error: toFailure(e).error };
+  }
+}
+
+/** Makes a model on the list the Settings model for Image or Vision; the old one goes on the list, switched on. */
+export async function makeQuickDefault(kind: QuickKind, id: string): Promise<QuickResult> {
+  const { supabase, user } = await requireUser();
+  const role: RoleId = kind === "image" ? "image" : "vision";
+  const prefs = await loadPrefs(supabase, user.id);
+  const models = readQuickModels(prefs);
+  if (!models[kind].some((e) => e.id === id)) return { ok: false, error: "Add that model to the list first." };
+  const roles = readRoles(prefs);
+  const current = roles[role];
+  if (!current) return { ok: false, error: kind === "image" ? "Add an Image key first." : "Add a Vision key first." };
+  const { price: _old, ...rest } = current;
+  roles[role] = { ...rest, model: id };
+  models[kind] = [{ id: current.model, on: true }, ...models[kind].filter((e) => e.id !== id && e.id !== current.model)];
+  await supabase.from("user_settings").update({ prefs: { ...prefs, roles, quickModels: models } }).eq("user_id", user.id);
+  revalidatePath("/", "layout");
+  return { ok: true, models };
 }

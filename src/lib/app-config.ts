@@ -23,6 +23,8 @@ export const appConfigSchema = z.object({
   proCaps: z.object({ runs: cap.nullable(), likeness: cap.nullable(), images: cap.nullable() }).partial().optional(),
   /** The image model used for images paid with credits (on the platform's key). */
   serverImageModel: z.string().trim().min(3).max(200).optional(),
+  /** More image models people on tokens may switch to with a page's Image model button (the one above is the default). */
+  serverImageChoices: z.array(z.string().trim().regex(/^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){1,3}$/i).max(200)).max(12).optional(),
   /** The model the platform's key uses for prompt writing, sheets and likeness checks. */
   serverModel: z.string().trim().min(3).max(200).optional(),
   /**
@@ -42,6 +44,8 @@ export interface AppConfig {
   /** null: no failsafe. */
   serverFailsafeModel: string | null;
   serverImageModel: string;
+  /** Extra image models people on tokens can switch to; empty: no Image model button for them. */
+  serverImageChoices: string[];
   serverPrice: { input: number; output: number } | null;
 }
 
@@ -50,6 +54,7 @@ export const defaultConfig = (): AppConfig => ({
   serverModel: env.SERVER_VISION_MODEL,
   serverFailsafeModel: null,
   serverImageModel: DEFAULT_SERVER_IMAGE_MODEL,
+  serverImageChoices: [],
   serverPrice: null,
 });
 
@@ -66,6 +71,7 @@ export function mergeConfig(raw: unknown): AppConfig {
     serverModel: p.data.serverModel ?? d.serverModel,
     serverFailsafeModel: p.data.serverFailsafeModel ?? d.serverFailsafeModel,
     serverImageModel: p.data.serverImageModel ?? d.serverImageModel,
+    serverImageChoices: [...new Set(p.data.serverImageChoices ?? [])].filter((m) => m !== (p.data.serverImageModel ?? d.serverImageModel)),
     serverPrice: p.data.serverPrice ?? d.serverPrice,
   };
 }

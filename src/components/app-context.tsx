@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { ModelChoices } from "@/lib/quick-models";
 
 /** What the signed-in pages need to know about the account. */
 export interface AppInfo {
@@ -14,6 +15,8 @@ export interface AppInfo {
   billing?: "credits" | "own";
   /** Pro (or admin): own keys, no daily limits. */
   pro?: boolean;
+  /** What the Image and Text model buttons on tool pages offer (the default first). */
+  models?: ModelChoices;
 }
 
 const Ctx = createContext<AppInfo>({ generation: false });

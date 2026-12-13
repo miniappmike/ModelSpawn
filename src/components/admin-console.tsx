@@ -17,6 +17,7 @@ export type Config = {
   serverModel: string;
   serverFailsafeModel: string | null;
   serverImageModel: string;
+  serverImageChoices: string[];
   serverPrice: { input: number; output: number } | null;
 };
 
@@ -30,6 +31,7 @@ export const settingsInput = (c: Config) => ({
   serverModel: c.serverModel.trim(),
   serverFailsafeModel: c.serverFailsafeModel?.trim() || null,
   serverImageModel: c.serverImageModel.trim(),
+  serverImageChoices: c.serverImageChoices.map((m) => m.trim()).filter((m) => m && m !== c.serverImageModel.trim()),
   serverPrice: null,
 });
 

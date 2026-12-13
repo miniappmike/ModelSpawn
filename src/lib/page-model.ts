@@ -2,52 +2,77 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useApp } from "@/components/app-context";
+import { pageKey, parseTextCookie, TEXT_MODEL_COOKIE, type QuickKind } from "@/lib/quick-models";
+
+export { MODEL_ID_RE } from "@/lib/quick-models";
 
 /**
- * The one-off image model a page uses instead of the one in Settings (the "Model for this page" box). Each page keeps
- * its own for this browser tab, so a refresh keeps it and other pages are unaffected. Empty means the Settings model.
+ * The model a page uses instead of the default, picked with its Image model or Text model button. Each page keeps its
+ * own for this browser tab (a refresh keeps it, other pages are unaffected). Empty means the default.
+ * The text model is also written to a cookie (page → model) so the server's prompt writers can see it.
  */
 const EVENT = "ms:page-model";
-const key = (path: string) => `ms.pageModel:${path}`;
-export const MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){1,3}$/i;
+const key = (kind: QuickKind, path: string) => (kind === "image" ? `ms.pageModel:${path}` : `ms.pageTextModel:${path}`);
 
-function read(path: string): string {
+function read(kind: QuickKind, path: string): string {
   try {
-    return sessionStorage.getItem(key(path)) ?? "";
+    return sessionStorage.getItem(key(kind, path)) ?? "";
   } catch {
     return "";
   }
 }
 
-export function usePageModel(): [string, (v: string) => void] {
-  const path = usePathname();
+function writeTextCookie(path: string, model: string) {
+  const all = parseTextCookie(document.cookie.split("; ").find((c) => c.startsWith(`${TEXT_MODEL_COOKIE}=`))?.slice(TEXT_MODEL_COOKIE.length + 1));
+  if (model) all[path] = model;
+  else delete all[path];
+  const v = encodeURIComponent(JSON.stringify(all));
+  document.cookie = Object.keys(all).length ? `${TEXT_MODEL_COOKIE}=${v}; path=/; max-age=2592000; samesite=lax` : `${TEXT_MODEL_COOKIE}=; path=/; max-age=0`;
+}
+
+export function usePageModel(kind: QuickKind = "image"): [string, (v: string) => void] {
+  const path = pageKey(usePathname());
   const [value, setValue] = useState("");
   useEffect(() => {
-    setValue(read(path));
-    const on = (e: Event) => (e as CustomEvent<{ path: string; value: string }>).detail.path === path && setValue((e as CustomEvent<{ value: string }>).detail.value);
+    const v = read(kind, path);
+    setValue(v);
+    // The cookie lasts across tabs; this tab's choice is the one in effect when the page opens.
+    if (kind === "text") writeTextCookie(path, v);
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ kind: QuickKind; path: string; value: string }>).detail;
+      if (d.kind === kind && d.path === path) setValue(d.value);
+    };
     window.addEventListener(EVENT, on);
     return () => window.removeEventListener(EVENT, on);
-  }, [path]);
+  }, [kind, path]);
   const set = useCallback(
     (v: string) => {
       try {
-        if (v) sessionStorage.setItem(key(path), v);
-        else sessionStorage.removeItem(key(path));
+        if (v) sessionStorage.setItem(key(kind, path), v);
+        else sessionStorage.removeItem(key(kind, path));
       } catch {
         // Private window: it lasts until the page changes.
       }
-      window.dispatchEvent(new CustomEvent(EVENT, { detail: { path, value: v } }));
+      if (kind === "text") writeTextCookie(path, v);
+      window.dispatchEvent(new CustomEvent(EVENT, { detail: { kind, path, value: v } }));
     },
-    [path],
+    [kind, path],
   );
   return [value, set];
 }
 
-/** The model a Generate button should send: the page's, when it is a valid ID. */
+/** The page's pick when it is still one of the button's options and not the default; otherwise "" (the default). */
+export function usePageModelChoice(kind: QuickKind): { options: string[]; value: string; chosen: string; set: (v: string) => void } {
+  const options = useApp().models?.[kind] ?? [];
+  const [value, set] = usePageModel(kind);
+  const valid = !!value && options.includes(value) && value !== options[0];
+  return { options, value: valid ? value : "", chosen: valid ? value : options[0] ?? "", set };
+}
+
+/** The image model a Generate button should send: the page's pick, when it made one. */
 export function usePageModelForRequest(): string | undefined {
-  const [value] = usePageModel();
-  const v = value.trim();
-  return v && MODEL_ID_RE.test(v) ? v : undefined;
+  return usePageModelChoice("image").value || undefined;
 }
 
 /** A generation was refused because of its model. The toast in the layout shows it. */

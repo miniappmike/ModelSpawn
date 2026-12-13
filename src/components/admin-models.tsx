@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/info-tip";
-import { saveSettings } from "@/app/(app)/admin/actions";
+import { checkPlatformImageModel, saveSettings } from "@/app/(app)/admin/actions";
+import { modelLabel } from "@/lib/quick-models";
 import { settingsInput, type Config } from "@/components/admin-console";
 import { cn } from "@/lib/utils";
 
@@ -90,10 +91,16 @@ export function ModelsForm({ config }: { config: Config }) {
       <div className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Images</h3>
         <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-          <Field id="model-image" label="Image model" tip="The SpicyAPI image model used for images paid with tokens.">
+          <Field id="model-image" label="Image model" tip="The SpicyAPI image model used for images paid with tokens. It is the default on the Image model button.">
             <Input id="model-image" value={c.serverImageModel} onChange={(e) => setC((x) => ({ ...x, serverImageModel: e.target.value }))} className={inputCls} autoComplete="off" spellCheck={false} />
           </Field>
         </div>
+        <ImageChoices
+          main={c.serverImageModel.trim()}
+          choices={c.serverImageChoices}
+          onChange={(serverImageChoices) => setC((x) => ({ ...x, serverImageChoices }))}
+          onMakeDefault={(id) => setC((x) => ({ ...x, serverImageModel: id, serverImageChoices: [x.serverImageModel.trim(), ...x.serverImageChoices.filter((m) => m !== id)] }))}
+        />
       </div>
 
       <p className="text-xs text-neutral-500">No prices to enter: every call on SpicyAPI is costed at what SpicyAPI actually charged (see Costs).</p>
@@ -116,5 +123,61 @@ export function ModelsForm({ config }: { config: Config }) {
         {msg && <span role="status" className={cn("text-sm", msg.ok ? "text-emerald-300" : "text-red-400")}>{msg.text}</span>}
       </div>
     </section>
+  );
+}
+
+/**
+ * The image models people on tokens can switch between with a page's Image model button: the Image model above (the
+ * default) plus these. Each is checked on the platform's key before it is added. Saved with Save changes.
+ */
+function ImageChoices({ main, choices, onChange, onMakeDefault }: { main: string; choices: string[]; onChange: (v: string[]) => void; onMakeDefault: (id: string) => void }) {
+  const [draft, setDraft] = useState("");
+  const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
+  const [checking, start] = useTransition();
+  const list = [main, ...choices.filter((m) => m !== main)].filter(Boolean);
+  const add = () =>
+    start(async () => {
+      const id = draft.trim();
+      if (!id) return;
+      if (list.includes(id)) return setMsg({ text: "That model is already on the list.", ok: false });
+      const r = await checkPlatformImageModel(id);
+      if (!r.ok) return setMsg({ text: r.error, ok: false });
+      onChange([...choices, id]);
+      setDraft("");
+      setMsg({ text: r.note ?? `Added ${modelLabel(id)}. Save changes to offer it.`, ok: true });
+    });
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="flex items-center gap-1.5 text-sm text-neutral-200">
+        Models people can switch between
+        <InfoTip label="About switching image models">
+          People on tokens see an Image model button on every tool page with these models. The Image model above is the default. Every model costs the same tokens per image (1k, 1.5k, 2k), so only add models that cost about the same on SpicyAPI. With only the default, there is no button.
+        </InfoTip>
+      </span>
+      <ul className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/40">
+        {list.map((id) => (
+          <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-neutral-800 px-3 py-2.5 first:border-t-0">
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-neutral-100">
+                {modelLabel(id)}
+                {id === main && <span className="rounded-full bg-brand-500/15 px-2 py-0.5 text-[11px] font-semibold text-brand-300 ring-1 ring-brand-500/40">Default</span>}
+              </p>
+              <p className="truncate font-mono text-xs text-neutral-500">{id}</p>
+            </div>
+            {id !== main && (
+              <div className="flex gap-2">
+                <Button type="button" variant="ghost" className="h-10 px-3 text-xs sm:h-8" onClick={() => onMakeDefault(id)}>Make default</Button>
+                <Button type="button" variant="ghost" className="h-10 px-3 text-xs text-red-300 sm:h-8" onClick={() => onChange(choices.filter((m) => m !== id))} aria-label={`Remove ${id}`}>Remove</Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <Input value={draft} onChange={(e) => { setDraft(e.target.value); setMsg(undefined); }} placeholder="Add a model ID, e.g. bytedance/seedream-5.5/edit" aria-label="Image model ID to add" className="h-11 font-mono text-base sm:h-10 sm:text-sm" autoComplete="off" spellCheck={false} />
+        <Button type="submit" variant="secondary" className="h-11 shrink-0 sm:h-10" disabled={checking || !draft.trim()}>{checking ? "Checking..." : "Add & check"}</Button>
+      </form>
+      {msg && <p role="status" className={cn("text-xs", msg.ok ? "text-emerald-300" : "text-red-400")}>{msg.text}</p>}
+    </div>
   );
 }

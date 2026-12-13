@@ -40,6 +40,14 @@ const tables = {
   profiles: [{ id: user.id, plan: 'free', is_admin: !!process.env.MOCK_ADMIN, pro_until: RECEIPT === 'pro' ? new Date(Date.now() + 30 * 864e5).toISOString() : null, generation_enabled: true, created_at: '2026-01-01T00:00:00Z' }],
 };
 const people = !process.env.MOCK_ADMIN ? [] : [['a', 'jordan@example.com', 'beta'], ['b', 'sam@example.com', 'pro'], ['c', 'riley@example.com', 'free']].map(([k, email, plan]) => ({ id: `99999999-000${k === 'a' ? 1 : k === 'b' ? 2 : 3}-4000-8000-000000000000`, email, plan }));
+// MOCK_KEYS=1: the user is on Pro with a SpicyAPI key for every job and a few models in the quick switcher (Settings →
+// "Models you can switch between", the Image/Text model buttons). MOCK_IMAGE_CHOICES=1: the admin offers a second image
+// model to people on tokens (Admin → AI models).
+if (process.env.MOCK_KEYS) {
+  tables.profiles[0].plan = 'pro';
+  tables.user_settings = [{ user_id: user.id, prefs: { generation: { enabled: true, confirmed: true }, roles: { image: { provider: 'spicyapi', model: 'bytedance/seedream-5.0-pro/edit' }, vision: { keyFrom: 'image', model: 'anthropic/claude-sonnet-5.5/chat' } }, quickModels: { image: [{ id: 'bytedance/seedream-5.5/edit', on: true }, { id: 'google/nano-banana-2.1/edit', on: false }], text: [{ id: 'zai/glm-5.3-vision/chat', on: true }, { id: 'google/gemini-2.5-flash/chat', on: true }] } } }];
+}
+if (process.env.MOCK_IMAGE_CHOICES) tables.app_settings = [{ id: '1', config: { serverImageModel: 'bytedance/seedream-5.0-pro/edit', serverImageChoices: ['bytedance/seedream-5.5/edit'] } }];
 for (const x of people) tables.profiles.push({ id: x.id, plan: x.plan, is_admin: false, pro_until: null, created_at: ago(9 * 24 * 60) });
 if (process.env.MOCK_ADMIN) {
   const more = ['mia.rose', 'devon', 'kai.studio', 'luna.ai', 'tess', 'omar.k', 'priya.creates', 'zoe'].map((n, i) => ({ id: `99999999-00${String(i + 10).padStart(2, '0')}-4000-8000-000000000000`, email: `${n}@example.com`, plan: i % 3 === 0 ? 'pro' : 'free', days: [3, 1, 12, 40, 6, 20, 2, 70][i] }));
