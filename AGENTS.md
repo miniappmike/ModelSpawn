@@ -4,6 +4,12 @@
 update it in the same commit as your work before you finish: what changed, what was decided, what is next. Replace
 lines that are no longer true instead of adding to the end. `README.md` lists the other docs.
 
+## Public pages and search engines
+
+Every new public page (blog post, comparison, guide, landing page) goes into `PUBLIC_PAGES` in `src/lib/seo.ts`, which
+feeds `/sitemap.xml`; give it a `description` and `alternates: { canonical: "<its path>" }`. Every new signed-in section
+goes into `PRIVATE_PATHS` there (kept out of `/robots.txt`). `tests/seo.test.ts` fails until both are done.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

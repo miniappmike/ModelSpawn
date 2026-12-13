@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { PRIVATE_PATHS, PUBLIC_PAGES, isCanonicalHost, robotsFor } from "@/lib/seo";
+import { NOT_IN_SITEMAP, PRIVATE_PATHS, PUBLIC_PAGES, isCanonicalHost, robotsFor } from "@/lib/seo";
 
 const APP = path.resolve(__dirname, "../src/app/(app)");
 
@@ -14,6 +14,35 @@ function appSections(): string[] {
     .filter((e) => e.isDirectory() && hasPage(path.join(APP, e.name)))
     .map((e) => `/${e.name}`);
 }
+
+const ROOT = path.resolve(__dirname, "../src/app");
+
+/** Every fixed public page's address: page.tsx files outside the signed-in app, (groups) dropped, [dynamic] ones skipped. */
+function publicPages(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, route: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) {
+        if (e.name === "(app)" || e.name === "api" || e.name.startsWith("[") || e.name.startsWith("_") || e.name.startsWith("@")) continue;
+        walk(path.join(dir, e.name), e.name.startsWith("(") ? route : `${route}/${e.name}`);
+      } else if (e.name === "page.tsx") out.push(route || "/");
+    }
+  };
+  walk(ROOT, "");
+  return out;
+}
+
+describe("sitemap", () => {
+  it("lists every public page (add new ones to PUBLIC_PAGES in src/lib/seo.ts)", () => {
+    const listed = new Set([...PUBLIC_PAGES.map((p) => p.path), ...NOT_IN_SITEMAP]);
+    for (const page of publicPages()) expect(listed.has(page), `${page} is not in PUBLIC_PAGES`).toBe(true);
+  });
+
+  it("lists no page that doesn't exist", () => {
+    const pages = new Set(publicPages());
+    for (const p of PUBLIC_PAGES) expect(pages.has(p.path), `${p.path} has no page.tsx`).toBe(true);
+  });
+});
 
 describe("robots", () => {
   it("keeps every signed-in section out of search", () => {
