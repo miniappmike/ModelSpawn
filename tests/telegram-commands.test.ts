@@ -33,8 +33,8 @@ describe("bot commands", () => {
 
   it("/tokens lists every pack with its Stars price; /pro shows the plan", () => {
     const tokens = commandReply("/tokens", SITE)?.text ?? "";
-    expect(tokens).toContain("525 tokens");
-    expect(tokens).toContain("⭐ 1,500");
+    expect(tokens).toContain("550 tokens");
+    expect(tokens).toContain("⭐ 1,950");
     const pro = commandReply("/pro", SITE)?.text ?? "";
     expect(pro).toContain("$9.99");
     expect(pro).toContain("⭐ 750");

@@ -9,7 +9,7 @@ their own model keys.
 
 | | Free | Pro ($9.99 / 30 days, or 750 Telegram Stars) |
 |---|---|---|
-| Tokens | 20 once, at sign-up | 220 the first month (once per person), then 200 a month |
+| Tokens | 20 once, at sign-up | 270 the first month (once per person), then 250 a month |
 | Own API keys (BYOK) | No | Yes: with an own image key, images cost no tokens |
 | Daily limits | Yes, set in Admin → Limits (prompts, likeness checks, images) | Fair-use caps on the platform key, set in the same table (default: 200 likeness checks a day, no limit on prompts or images; own key not counted) |
 | Platform key | Yes, paid with tokens | Yes, paid with tokens when no own key |
@@ -30,7 +30,7 @@ already running keep the price they started at.
 - A prompt: 1 token (free when using an own vision key on Pro).
 - A profile build: 2 tokens.
 - An image: 2 tokens at 1k, 3 at 1.5k, 4 at 2k.
-- X references: +3 tokens for each X Reference photo sent with an image (`XREF_CREDITS`; SpicyAPI charges about $0.10 per reference image, owner's figure). 3 tokens bring in $0.13–0.15 at pack prices, so each photo is covered at every pack.
+- X references: +3 tokens for each X Reference photo sent with an image (`XREF_CREDITS`; SpicyAPI charges about $0.10 per reference image, owner's figure). 3 tokens bring in $0.115–0.15 at pack prices, so each photo is covered at every pack, only just on the $100 pack.
 - Free: likeness checks, copying prompts, and the nudity check before Pin It (one small vision call, shown on the
   ledger as "Pin check").
 
@@ -38,17 +38,17 @@ already running keep the price they started at.
 
 | Price | Tokens | Telegram Stars | |
 |---|---|---|---|
-| $10 | 200 | 500 | |
-| $25 | 525 | 1,500 | Popular |
-| $50 | 1,100 | 2,500 | |
-| $100 | 2,300 | 5,000 | Best value |
+| $10 | 200 | 800 | |
+| $25 | 550 | 1,950 | |
+| $50 | 1,200 | 3,850 | Most popular |
+| $100 | 2,600 | 7,700 | Best value |
 
 ## How tokens work (migration 0023)
 
 - Tokens are held in lots (`credit_lots`: source `signup`, `pro`, `topup` or `admin`) and spent soonest-expiring first
   (`spend_credits`). Pro-month tokens expire when the month does; bought and admin-added tokens don't.
 - A failed call gives its tokens back (`refund_credits`). The balance can't go negative.
-- The first-month bonus (220 instead of 200) is given once per email, device and IP (`bonus_claims`).
+- The first-month bonus (270 instead of 250) is given once per email, device and IP (`bonus_claims`).
 - All of this is server-only (service role); the browser can't change a balance or a plan.
 
 ## Payments
