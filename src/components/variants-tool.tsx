@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Step } from "@/components/ui/step";
-import { BatchCost, BatchSizeToggle, batchConfirmText, GenerateImage } from "@/components/generate-image";
+import { BatchCost, BatchSizeToggle, BatchStartButton, batchConfirmText, GenerateImage } from "@/components/generate-image";
 import { useApp, useGeneration } from "@/components/app-context";
 import { CopyOpen } from "@/components/copy-open";
 import { MobileSheet } from "@/components/mobile-sheet";
@@ -546,17 +546,15 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
             <div className="flex flex-wrap items-center gap-2">
               {!result.elsewhere && <BatchSizeToggle />}
               {!result.elsewhere && (
-                <Button
-                  type="button"
+                <BatchStartButton
                   size="sm"
-                  onClick={() => {
-                    const n = result.items.length;
-                    if (window.confirm(batchConfirmText(n, result.mode === "edits" ? "takes" : "moments", billing))) setRunAll((v) => v + 1);
-                  }}
+                  n={result.items.length}
+                  question={() => batchConfirmText(result.items.length, result.mode === "edits" ? "takes" : "moments", billing)}
+                  onStart={() => setRunAll((v) => v + 1)}
                 >
                   Generate all
                   <BatchCost n={result.items.length} />
-                </Button>
+                </BatchStartButton>
               )}
               <Button
                 type="button"

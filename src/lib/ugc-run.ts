@@ -43,11 +43,12 @@ export async function runUgcPlan(
 
   const { client, imageMaxEdge, model, handlesDecline } = await getUserTextClient(supabase, userId, "vision", "ugc");
   const images = await loadForVision(supabase, products.map((path) => ({ label: "the product photo", path })), Math.min(EDGE, imageMaxEdge ?? EDGE));
-  const prompt = ugcPlanPrompt({ photos: products.length, shots: n, note: String(input.note ?? "").slice(0, MAX_UGC_NOTE), avoid: input.avoid });
+  const note = String(input.note ?? "").slice(0, MAX_UGC_NOTE);
+  const prompt = ugcPlanPrompt({ photos: products.length, shots: n, note, avoid: input.avoid });
   const raw = await withDeclineFallback(supabase, userId, "ugc", { client, model, handlesDecline }, "llm", (cl) => askJson(cl, { prompt, images: images.map((x) => x.dataUri) }));
   let plan: ReturnType<typeof parseUgcPlan>;
   try {
-    plan = parseUgcPlan(raw, n);
+    plan = parseUgcPlan(raw, n, note);
   } catch (e) {
     throw new UserFacingError(e instanceof Error ? e.message : "The product couldn't be read. Try again.");
   }
