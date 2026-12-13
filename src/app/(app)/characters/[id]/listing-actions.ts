@@ -5,6 +5,7 @@ import { extname } from "node:path";
 import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { MEDIA_BUCKET } from "@/lib/images";
+import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 import { makePreview } from "@/lib/marketplace/watermark";
 import {
   DEFAULT_PRICE_CENTS,
@@ -12,6 +13,9 @@ import {
   MAX_PREVIEW_UPLOAD_BYTES,
   MAX_VIDEO_BYTES,
   PREVIEW_SOURCES,
+  previewFileName,
+  previewSourceOf,
+  type PreviewSource,
   VIDEO_TYPES,
   detailsSchema,
   isVideoType,
@@ -102,7 +106,7 @@ export async function getOrCreateDraft(characterId: string): Promise<Result<{ li
 /** Saves the name, price and the public profile together. */
 export async function updateListingDetails(
   listingId: string,
-  details: { name: string; priceCents: number; publicProfile: { tagline: string; bio: string; tags: string[] } },
+  details: { name: string; priceCents: number; publicProfile: { tagline: string; bio: string; tags: string[]; compareCents?: number | null } },
 ): Promise<Result> {
   return run(async () => {
     const id = parseId(listingId);
@@ -129,7 +133,7 @@ export async function updateListingPrice(listingId: string, priceCents: number):
 }
 
 /** Watermarks a picture, stores it and adds it to the listing. */
-async function addPreview(l: ListingRow, bytes: Buffer): Promise<{ imageId: string; url: string }> {
+async function addPreview(l: ListingRow, bytes: Buffer, source: PreviewSource | null = null): Promise<{ imageId: string; url: string }> {
   mustNotBeSold(l);
   const db = adminClient();
   const { data: rows } = await db.from("listing_images").select("sort_order").eq("listing_id", l.id);
@@ -141,7 +145,7 @@ async function addPreview(l: ListingRow, bytes: Buffer): Promise<{ imageId: stri
   } catch {
     throw new ActionError("That image couldn't be used. Use a JPEG, PNG or WebP picture.");
   }
-  const path = `${l.id}/${randomUUID()}.jpg`;
+  const path = `${l.id}/${previewFileName(source, randomUUID())}`;
   const { error: upErr } = await db.storage.from(PREVIEW_BUCKET).upload(path, preview.data, { contentType: "image/jpeg" });
   if (upErr) throw new ActionError("Couldn't upload the preview. Try again.");
   const sortOrder = existing.reduce((m, r) => Math.max(m, r.sort_order), -1) + 1;
@@ -167,13 +171,17 @@ export async function addPreviewFromCharacter(listingId: string, which: string):
     const l = await loadListing(id);
     const c = await loadOwnCharacter(l.source_character_id, adminId);
     const w = src.data;
+    const { data: shown } = await adminClient().from("listing_images").select("storage_path").eq("listing_id", l.id);
+    if (((shown ?? []) as { storage_path: string }[]).some((r) => previewSourceOf(r.storage_path) === w)) {
+      throw new ActionError("That picture is already on her listing.");
+    }
     const path = w.startsWith("reference:")
       ? (c.reference_paths ?? [])[Number(w.split(":")[1])]
       : w === "profile_photo" ? c.profile_photo_path : w === "face_sheet" ? c.face_sheet_path : c.body_sheet_path;
     if (!path) throw new ActionError("She doesn't have that picture yet.");
     const { data, error } = await adminClient().storage.from(MEDIA_BUCKET).download(path);
     if (error || !data) throw new ActionError("Couldn't read that picture. Try again.");
-    return addPreview(l, Buffer.from(await data.arrayBuffer()));
+    return addPreview(l, Buffer.from(await data.arrayBuffer()), w);
   });
 }
 
@@ -269,7 +277,7 @@ export async function publishListing(listingId: string): Promise<Result> {
       face_sheet: await copy(c.face_sheet_path, "face_sheet"),
       body_sheet: await copy(c.body_sheet_path, "body_sheet"),
       profile_photo: await copy(c.profile_photo_path, "profile_photo"),
-      references: (await Promise.all(refs.slice(0, 3).map((p, i) => copy(p, `reference_${i}`)))).filter((p): p is string => !!p),
+      references: (await Promise.all(refs.slice(0, MAX_REFERENCE_PHOTOS).map((p, i) => copy(p, `reference_${i}`)))).filter((p): p is string => !!p),
     };
     const snapshot = { lore: c.lore, always_keep: c.always_keep, height: c.height, weight: c.weight, profile: c.profile ?? {} };
     const { error } = await db
