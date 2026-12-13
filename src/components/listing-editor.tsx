@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AdminListingControls } from "@/components/admin-listing-controls";
+import { DealTag } from "@/components/marketplace/deal-tag";
 import { UploadIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,10 @@ import {
   MAX_VIDEO_SECONDS,
   VIDEO_BUCKET,
   VIDEO_TYPES,
+  DEFAULT_COMPARE_CENTS,
   centsToDollars,
+  compareFor,
+  dealPercent,
   isVideoType,
   dollarsToCents,
   publishBlockers,
@@ -160,11 +164,15 @@ function EditorBody({
   const [bio, setBio] = useState(pp.bio ?? "");
   const [tags, setTags] = useState<string[]>(pp.tags ?? []);
   const [tagDraft, setTagDraft] = useState("");
+  // What her price is compared with for the small "-N% vs. other model sites" tag on her page. Empty: the default ($197).
+  const [compare, setCompare] = useState(pp.compareCents ? centsToDollars(pp.compareCents) : "");
 
   const sold = listing.status === "sold";
   const live = listing.status === "available";
   const locked = busy || sold;
   const priceCents = dollarsToCents(price);
+  const compareCents = compare.trim() ? dollarsToCents(compare) : null;
+  const deal = priceCents !== null ? dealPercent(priceCents, compareFor(compareCents)) : null;
 
   const savedTags = pp.tags ?? [];
   const dirty =
@@ -173,7 +181,8 @@ function EditorBody({
     tagline !== (pp.tagline ?? "") ||
     bio !== (pp.bio ?? "") ||
     tags.length !== savedTags.length ||
-    tags.some((t, i) => t !== savedTags[i]);
+    tags.some((t, i) => t !== savedTags[i]) ||
+    compareCents !== (pp.compareCents ?? null);
 
   // Publishing uses what is SAVED, so the button asks for a save first when there are unsaved edits.
   const blockers = publishBlockers({ hasAssets, name: listing.name, priceCents: listing.priceCents, previewCount: listing.previews.length });
@@ -194,7 +203,8 @@ function EditorBody({
 
   function saveDetails() {
     if (priceCents === null) return setError("Enter the price in dollars, like 29.00.");
-    act(() => updateListingDetails(listing.id, { name, priceCents, publicProfile: { tagline, bio, tags } }), "Saved");
+    if (compare.trim() && compareCents === null) return setError("Enter what other sites charge in dollars, like 249, or leave it empty.");
+    act(() => updateListingDetails(listing.id, { name, priceCents, publicProfile: { tagline, bio, tags, compareCents } }), "Saved");
   }
 
   // The AI reads her header and writes an "AI ..." tagline and a short bio; the fields fill, nothing is saved yet.
@@ -311,6 +321,21 @@ function EditorBody({
             onBlur={addTag}
           />
         </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="listing-compare">Compare her price with</Label>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-32">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutral-400">$</span>
+              <Input id="listing-compare" inputMode="decimal" className="h-11 pl-7" value={compare} placeholder={centsToDollars(DEFAULT_COMPARE_CENTS).replace(/\.00$/, "")} onChange={(e) => setCompare(e.target.value)} />
+            </div>
+            {deal !== null ? (
+              <DealTag percent={deal} />
+            ) : (
+              <span className="text-xs text-neutral-500">No tag: her price needs to be at least 5% lower.</span>
+            )}
+          </div>
+          <p className="text-xs text-neutral-500">Shown beside her tagline. Leave empty to compare with {"$" + centsToDollars(DEFAULT_COMPARE_CENTS).replace(/\.00$/, "")}, the lowest price of a model on Famebase.</p>
+        </div>
         <Button type="button" variant="secondary" className="h-11 max-sm:w-full sm:w-fit" disabled={!dirty || busy} onClick={saveDetails}>
           {busy ? "Saving..." : "Save changes"}
         </Button>
@@ -391,7 +416,7 @@ function PreviewPicker({
     setItems((now) => {
       const loaded = new Map(now.filter((x) => x.state === "ready").map((x) => [x.id, x.url]));
       const pending = now.filter((x) => x.state === "adding");
-      return [...listing.previews.map((p) => ({ id: p.id, url: loaded.get(p.id) ?? p.url, state: "ready" as const })), ...pending];
+      return [...listing.previews.map((p) => ({ id: p.id, url: loaded.get(p.id) ?? p.url, source: p.source, state: "ready" as const })), ...pending];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverKey]);
@@ -402,18 +427,18 @@ function PreviewPicker({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const input = useRef<HTMLInputElement>(null);
 
-  function add(thumb: string, run: () => Promise<{ ok: true; imageId: string; url: string } | { ok: false; error: string }>) {
+  function add(thumb: string, source: string | null, run: () => Promise<{ ok: true; imageId: string; url: string } | { ok: false; error: string }>) {
     if (full) return setError(`A listing can have up to ${MAX_PREVIEWS} preview pictures.`);
     setError(undefined);
     const temp = `adding-${Math.random().toString(36).slice(2)}`;
-    setItems((now) => [...now, { id: temp, url: thumb, state: "adding" }]);
+    setItems((now) => [...now, { id: temp, url: thumb, source, state: "adding" }]);
     queue.current = queue.current.then(async () => {
       const r = await run().catch(() => ({ ok: false as const, error: "Couldn't add that picture. Try again." }));
       if (!r.ok) {
         setItems((now) => now.filter((x) => x.id !== temp));
         return setError(r.error);
       }
-      setItems((now) => now.map((x) => (x.id === temp ? { id: r.imageId, url: r.url || thumb, state: "ready" } : x)));
+      setItems((now) => now.map((x) => (x.id === temp ? { id: r.imageId, url: r.url || thumb, source, state: "ready" } : x)));
       router.refresh(); // in the background: publish checks and the count elsewhere catch up
     });
   }
@@ -448,7 +473,7 @@ function PreviewPicker({
     const fd = new FormData();
     fd.set("file", file);
     const thumb = URL.createObjectURL(file);
-    add(thumb, () => addPreviewUpload(listing.id, fd));
+    add(thumb, null, () => addPreviewUpload(listing.id, fd));
     if (input.current) input.current.value = "";
   }
 
@@ -456,6 +481,10 @@ function PreviewPicker({
     const ready = items.filter((x) => x.state === "ready");
     const next = [...ready];
     [next[i], next[i + by]] = [next[i + by], next[i]];
+    saveOrder(next);
+  }
+
+  function saveOrder(next: PreviewItem[]) {
     const before = items;
     setItems([...next, ...items.filter((x) => x.state !== "ready")]);
     void reorderPreviews(listing.id, next.map((x) => x.id)).then(
@@ -468,102 +497,210 @@ function PreviewPicker({
       () => setItems(before),
     );
   }
-  const shown = items;
   const readyCount = items.filter((x) => x.state === "ready").length;
+  // Which of her pictures are on the listing (or on their way there), so her grid can tick them.
+  const bySource = new Map(items.filter((x) => x.source && x.state !== "removing").map((x) => [x.source!, x]));
+  const shownCount = live.length;
+  const refTotal = ownImages.filter((x) => x.which.startsWith("reference:")).length;
+  const hidden = ownImages.filter((x) => !bySource.has(x.which)).length;
+
+  function toggle(img: OwnImage) {
+    const on = bySource.get(img.which);
+    if (on) {
+      if (on.state === "ready") remove(on.id);
+      return;
+    }
+    add(img.url, img.which, () => addPreviewFromCharacter(listing.id, img.which));
+  }
+
+  // Desktop: drag a shown picture onto another to move it there. Phones (and keyboards) use the arrows.
+  const dragFrom = useRef<number | null>(null);
+  function drop(to: number) {
+    const from = dragFrom.current;
+    dragFrom.current = null;
+    if (from === null || from === to) return;
+    const ready = items.filter((x) => x.state === "ready");
+    const next = [...ready];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    saveOrder(next);
+  }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-4">
       <div>
-        <h3 className="text-sm font-semibold">Preview pictures ({live.length}/{MAX_PREVIEWS})</h3>
+        <h3 className="text-sm font-semibold">Pictures on her listing</h3>
         <p className="text-xs text-neutral-500">
-          Shoppers only see these small, watermarked copies. The full-size pictures go to the buyer. The first picture is the cover.
+          Pick what shoppers see. Everything you don't pick stays private and only goes to the person who buys her.
         </p>
       </div>
 
-      {shown.length > 0 && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {shown.map((p, i) => (
-            <li
-              key={p.id}
-              className={cn(
-                "relative overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900 transition-opacity duration-300",
-                p.state === "removing" && "pointer-events-none opacity-30",
-              )}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={`Preview ${i + 1}`} className={cn("aspect-[3/4] w-full object-cover object-top", p.state === "adding" && "opacity-40 blur-[1px]")} />
-              {p.state === "adding" && (
-                <span role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs font-medium text-white">
-                  <Spinner className="h-6 w-6" />
-                  Adding...
-                </span>
-              )}
-              {i === 0 && p.state === "ready" && <span className="absolute left-2 top-2 rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-bold text-white">Cover</span>}
-              {!locked && p.state === "ready" && (
-                <>
-                  <button type="button" aria-label={`Remove preview ${i + 1}`} className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-neutral-950/80 text-lg text-white ring-1 ring-white/10 hover:bg-red-600" onClick={() => remove(p.id)}>
-                    ×
-                  </button>
-                  <div className="flex justify-between gap-2 p-2">
-                    <Button type="button" size="sm" variant="secondary" className="h-9 flex-1" disabled={i === 0} aria-label={`Move preview ${i + 1} earlier`} onClick={() => move(i, -1)}>←</Button>
-                    <Button type="button" size="sm" variant="secondary" className="h-9 flex-1" disabled={i >= readyCount - 1} aria-label={`Move preview ${i + 1} later`} onClick={() => move(i, 1)}>→</Button>
+      <div className="grid gap-2 sm:grid-cols-[1fr_1.25fr]">
+        <div className="rounded-xl border border-brand-500/40 bg-brand-500/10 px-4 py-3">
+          <p className="font-display text-lg font-bold text-neutral-50">
+            {shownCount} {shownCount === 1 ? "photo" : "photos"}
+            {listing.video ? " + 1 video" : ""}
+          </p>
+          <p className="text-xs text-neutral-400">on her listing, as small watermarked copies</p>
+        </div>
+        <div className="rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-3">
+          <p className="flex items-center gap-2 font-display text-lg font-bold text-neutral-50">
+            <LockIcon className="h-4 w-4 text-neutral-400" /> Buyer gets everything
+          </p>
+          <p className="text-xs text-neutral-400">
+            {refTotal > 0 ? `All ${refTotal} reference ${refTotal === 1 ? "photo" : "photos"} full size, ` : ""}face and body sheets, profile photo and her full
+            written profile
+          </p>
+        </div>
+      </div>
+
+      {items.length > 0 && (
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+            <span className="font-medium text-neutral-300">On her listing, in order</span>
+            <span className="text-neutral-500">
+              <span className="max-sm:hidden">Drag to reorder. </span>The first is the cover.
+            </span>
+          </div>
+          <ul className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+            {items.map((p, i) => (
+              <li
+                key={p.id}
+                draggable={!locked && p.state === "ready"}
+                onDragStart={() => (dragFrom.current = i)}
+                onDragOver={(e) => p.state === "ready" && e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  drop(i);
+                }}
+                className={cn("relative min-w-0 transition-opacity duration-300", p.state === "removing" && "pointer-events-none opacity-30")}
+              >
+                <div className="relative overflow-hidden rounded-xl border-2 border-brand-500 shadow-[0_10px_24px_-12px_rgb(232_38_94/0.7)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.url} alt={`Listing picture ${i + 1}`} draggable={false} className={cn("aspect-[3/4] w-full object-cover object-top", p.state === "adding" && "opacity-40 blur-[1px]")} />
+                  {p.state === "adding" && (
+                    <span role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-white">
+                      <Spinner className="h-5 w-5" />
+                      Adding...
+                    </span>
+                  )}
+                  <span className="absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-500 px-1.5 text-xs font-extrabold text-white shadow">{i + 1}</span>
+                  {!locked && p.state === "ready" && (
+                    <button type="button" aria-label={`Take picture ${i + 1} off her listing`} className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-neutral-950/80 text-base text-white ring-1 ring-white/15 hover:bg-red-600" onClick={() => remove(p.id)}>
+                      ×
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 truncate text-center text-[11px] text-neutral-400">
+                  {i === 0 ? <span className="font-semibold text-brand-300">Cover</span> : labelFor(p.source, ownImages).replace("Reference ", "Ref ")}
+                </p>
+                {!locked && p.state === "ready" && readyCount > 1 && (
+                  <div className="mt-1 flex gap-1">
+                    <Button type="button" size="sm" variant="secondary" className="h-8 min-w-0 flex-1 px-0" disabled={i === 0} aria-label={`Move picture ${i + 1} earlier`} onClick={() => move(i, -1)}>←</Button>
+                    <Button type="button" size="sm" variant="secondary" className="h-8 min-w-0 flex-1 px-0" disabled={i >= readyCount - 1} aria-label={`Move picture ${i + 1} later`} onClick={() => move(i, 1)}>→</Button>
                   </div>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {ownImages.length > 0 && (
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+            <span className="font-medium text-neutral-300">All her pictures</span>
+            <span className="text-neutral-500">Tap to show or hide · {hidden} buyer only</span>
+          </div>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
+            {ownImages.map((img) => {
+              const on = bySource.get(img.which);
+              const pos = on ? items.indexOf(on) : -1;
+              return (
+                <li key={img.which}>
+                  <button
+                    type="button"
+                    aria-pressed={!!on}
+                    aria-label={on ? `${img.label}: on her listing. Tap to hide it` : `${img.label}: buyer only. Tap to show it on her listing`}
+                    disabled={locked || on?.state === "adding" || (!on && full)}
+                    onClick={() => toggle(img)}
+                    className={cn(
+                      "relative block aspect-[3/4] w-full overflow-hidden rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:cursor-not-allowed",
+                      on ? "border-brand-500 ring-2 ring-brand-500" : "border-neutral-800 hover:border-neutral-600",
+                    )}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={img.url} alt="" className={cn("h-full w-full object-cover object-top transition", !on && "brightness-[0.55] saturate-[0.7]")} />
+                    {on && pos >= 0 && (
+                      <span className="absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-500 px-1.5 text-xs font-extrabold text-white shadow">{pos + 1}</span>
+                    )}
+                    <span className={cn("absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2", on ? "border-brand-500 bg-brand-500" : "border-white/80 bg-black/40")}>
+                      {on && <CheckIcon className="h-3.5 w-3.5 text-white" />}
+                    </span>
+                    <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-5 text-[11px] text-neutral-200">
+                      <span className="truncate">{img.label.replace("Reference ", "Ref ")}</span>
+                      {on ? <span className="shrink-0 font-bold text-brand-300">Shown</span> : <LockIcon className="h-3.5 w-3.5 shrink-0" />}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {full && !locked && <p className="text-xs text-neutral-400">That's the most pictures ({MAX_PREVIEWS}). Take one off to show another.</p>}
+        </div>
       )}
 
       {!locked && !full && (
-        <>
-          {ownImages.length > 0 && (
-            <div className="grid gap-1.5">
-              <span className="text-xs font-medium text-neutral-300">Add from her images (tap one)</span>
-              <div className="flex flex-wrap gap-2">
-                {ownImages.map((img) => (
-                  <button
-                    key={img.which}
-                    type="button"
-                    aria-label={`Add ${img.label} as a preview`}
-                    title={img.label}
-                    className="relative h-20 w-16 overflow-hidden rounded-lg border border-neutral-700 hover:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50"
-                    onClick={() => add(img.url, () => addPreviewFromCharacter(listing.id, img.which))}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img.url} alt="" className="h-full w-full object-cover object-top" />
-                    <span className="absolute inset-x-0 bottom-0 bg-neutral-950/80 px-1 py-0.5 text-[9px] leading-tight text-neutral-200">{img.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <div
-            ref={box}
-            className="dropzone flex flex-col items-center gap-2 p-4 text-center"
-            tabIndex={0}
-            onPaste={(e) => upload(clipboardImages(e.clipboardData))}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              upload(e.dataTransfer.files);
-            }}
-          >
-            <UploadIcon className="h-5 w-5 text-neutral-400" />
-            <p className="text-xs text-neutral-400">Drop a picture here, paste one with Ctrl+V, or choose a file. JPEG, PNG or WebP, up to 15 MB.</p>
-            <Button type="button" variant="secondary" className="h-11 max-sm:w-full" onClick={() => input.current?.click()}>
-              Upload a picture
-            </Button>
-            <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files)} />
-          </div>
-        </>
+        <div
+          ref={box}
+          className="dropzone flex flex-col items-center gap-2 p-3 text-center sm:flex-row sm:text-left"
+          tabIndex={0}
+          onPaste={(e) => upload(clipboardImages(e.clipboardData))}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            upload(e.dataTransfer.files);
+          }}
+        >
+          <UploadIcon className="h-5 w-5 shrink-0 text-neutral-400" />
+          <p className="flex-1 text-xs text-neutral-400">Or add a picture that isn't one of hers: drop it here, paste it, or choose a file (JPEG, PNG or WebP, up to 15 MB).</p>
+          <Button type="button" variant="secondary" className="h-10 max-sm:w-full" onClick={() => input.current?.click()}>
+            Upload a picture
+          </Button>
+          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files)} />
+        </div>
       )}
-      {full && !locked && <p className="text-xs text-neutral-400">That's the most previews ({MAX_PREVIEWS}). Remove one to add another.</p>}
+      <p className="flex items-start gap-2 text-xs text-neutral-500">
+        <LockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        Pictures you don't pick are never sent to shoppers, not even blurred. Only the buyer can open them, after paying.
+      </p>
     </div>
   );
 }
 
-/** How long a video file runs, read by the browser. Rejects a file the browser can't play (so shoppers couldn't either). */
+/** "Reference 3", "Face sheet", or "Upload" for a picture that isn't one of hers. */
+function labelFor(source: string | null, ownImages: OwnImage[]): string {
+  if (!source) return "Upload";
+  return ownImages.find((x) => x.which === source)?.label ?? (source.startsWith("reference:") ? `Reference ${Number(source.split(":")[1]) + 1}` : "Her picture");
+}
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className={cn("fill-none stroke-current", className)} strokeWidth="2" strokeLinecap="round">
+      <rect x="4" y="9" width="12" height="8.5" rx="2" />
+      <path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" />
+    </svg>
+  );
+}
+
+function CheckIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className={cn("fill-none stroke-current", className)} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+    </svg>
+  );
+}
+
 function videoSeconds(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -687,5 +824,7 @@ function VideoPicker({ listing, locked, setError }: { listing: EditorListing; lo
 interface PreviewItem {
   id: string;
   url: string;
+  /** Which of her pictures it was made from ("reference:2"), or null for an upload. */
+  source: string | null;
   state: "ready" | "adding" | "removing";
 }

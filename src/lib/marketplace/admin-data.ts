@@ -1,6 +1,6 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
-import type { ListingStatus } from "./listing-input";
+import { previewSourceOf, type ListingStatus, type PreviewSource } from "./listing-input";
 import { videoUrlFor } from "./video";
 
 /** What the admin's listing editor needs for one character. Only call after checking the caller is an admin. */
@@ -11,8 +11,9 @@ export interface EditorListing {
   status: ListingStatus;
   /** True while someone's checkout hold is still running. */
   holdActive: boolean;
-  publicProfile: { tagline?: string; bio?: string; tags?: string[] };
-  previews: { id: string; url: string }[];
+  publicProfile: { tagline?: string; bio?: string; tags?: string[]; compareCents?: number | null };
+  /** `source`: which of her pictures it was made from (null for an upload). */
+  previews: { id: string; url: string; source: PreviewSource | null }[];
   /** A link to her optional preview video, or null. */
   video: string | null;
 }
@@ -41,7 +42,7 @@ export async function loadEditorListing(characterId: string): Promise<EditorList
     status: l.status,
     holdActive: l.status === "reserved" && !!l.reserved_until && new Date(l.reserved_until).getTime() > Date.now(),
     publicProfile: (l.public_profile ?? {}) as EditorListing["publicProfile"],
-    previews: rows.flatMap((r) => (urlByPath.get(r.storage_path) ? [{ id: r.id, url: urlByPath.get(r.storage_path)! }] : [])),
+    previews: rows.flatMap((r) => (urlByPath.get(r.storage_path) ? [{ id: r.id, url: urlByPath.get(r.storage_path)!, source: previewSourceOf(r.storage_path) }] : [])),
     video,
   };
 }

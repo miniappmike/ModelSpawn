@@ -24,6 +24,8 @@ export function ListingSlideshow({
   onTap,
   eager = false,
   className,
+  jumpTo,
+  onIndexChange,
 }: {
   images: { id: string; url: string }[];
   /** A link to her preview video, shown first. Leave out (cards) for pictures only. */
@@ -35,6 +37,10 @@ export function ListingSlideshow({
   /** Load the first picture straight away (the one at the top of the screen). */
   eager?: boolean;
   className?: string;
+  /** Show this slide (the video, when there is one, is slide 0). Her page's thumbnails use it; `n` makes each tap count. */
+  jumpTo?: { index: number; n: number };
+  /** Told the slide on show whenever it changes, so her page's thumbnails can follow swipes. */
+  onIndexChange?: (index: number) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [dragX, setDragX] = useState(0);
@@ -50,6 +56,14 @@ export function ListingSlideshow({
   const images: { id: string; url: string; video?: true }[] = hasVideo ? [{ id: "preview-video", url: video, video: true }, ...pictures] : pictures;
   const many = images.length > 1;
   const onVideo = hasVideo && index === 0;
+  useEffect(() => {
+    if (jumpTo && jumpTo.index >= 0 && jumpTo.index < images.length) setIndex(jumpTo.index);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTo?.n]);
+  useEffect(() => {
+    onIndexChange?.(index);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
   // People who ask for reduced motion get the video paused until they start it.
   useEffect(() => {
