@@ -4,7 +4,7 @@ import type { ImageResolution } from "@/lib/ai/providers/types";
  * Prices and what each plan includes. One source for the Pro page, the credits page and every charge on the server.
  *
  * Free: 20 credits once (with a confirmed email), daily limits set on the admin page, no own keys.
- * Pro: $9.99 for 30 days. Own keys (BYOK), no daily limits, 220 credits the first month and 200 every month after.
+ * Pro: $9.99 for 30 days. Own keys (BYOK), no daily limits, 270 credits the first month and 250 every month after.
  * Monthly credits run out with the month; bought credits never expire.
  */
 
@@ -29,8 +29,8 @@ export const PRO = {
    */
   stars: 750,
   days: 30,
-  firstMonthCredits: 220,
-  monthlyCredits: 200,
+  firstMonthCredits: 270,
+  monthlyCredits: 250,
   /** Days before the pass ends that the renewal reminder appears. */
   remindDays: 3,
 } as const;
@@ -45,11 +45,16 @@ export interface CreditPack {
   tag?: string;
 }
 
+/**
+ * Bonus tokens step up 0/10/20/30% so the bigger packs are worth reaching for; "Most popular" sits on $50 to pull
+ * buyers past $25. A 1k image (2 tokens) costs about $0.054, so even the $100 pack keeps about 30% per image.
+ * Stars prices cover the dollar price after Telegram's payout (about $0.013 a Star, as in personaStars).
+ */
 export const CREDIT_PACKS: readonly CreditPack[] = [
-  { id: "pack-10", priceCents: 1000, stars: 500, credits: 200 },
-  { id: "pack-25", priceCents: 2500, stars: 1500, credits: 525, tag: "Popular" },
-  { id: "pack-50", priceCents: 5000, stars: 2500, credits: 1100 },
-  { id: "pack-100", priceCents: 10000, stars: 5000, credits: 2300, tag: "Best value" },
+  { id: "pack-10", priceCents: 1000, stars: 800, credits: 200 },
+  { id: "pack-25", priceCents: 2500, stars: 1950, credits: 550 },
+  { id: "pack-50", priceCents: 5000, stars: 3850, credits: 1200, tag: "Most popular" },
+  { id: "pack-100", priceCents: 10000, stars: 7700, credits: 2600, tag: "Best value" },
 ];
 
 export const packById = (id: string) => CREDIT_PACKS.find((p) => p.id === id) ?? null;
