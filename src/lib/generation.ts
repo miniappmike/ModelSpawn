@@ -1,5 +1,6 @@
 import { loadGenerationState } from "@/lib/generation-access";
 import "server-only";
+import { switchOptions } from "@/lib/quick-models";
 import { after } from "next/server";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -80,6 +81,8 @@ interface Access {
   model: string;
   /** Always false now (the old one-off free image); kept for the client's result shape. */
   free: boolean;
+  /** On the platform's key: the image models the admin lets people switch to (the default first). */
+  choices?: string[];
 }
 
 // Decides whose key pays. Pro accounts with their own Image key use it (nothing is charged here). Everyone else uses
@@ -89,11 +92,20 @@ async function resolveAccess(supabase: SupabaseClient, user: Actor): Promise<Acc
   if (!state.enabled) throw new UserFacingError("Image generation is off. Turn it on in Settings to generate here.");
   if (own && cfg) return { source: "byok", apiKey: await resolveUserImageKey(user.id, cfg), model: cfg.model, free: false };
   if (!env.SPICY_API_KEY) throw new UserFacingError("Image generation isn't available right now. Try again later.");
-  return { source: "server", apiKey: env.SPICY_API_KEY, model: (await getAppConfig()).serverImageModel, free: false };
+  const config = await getAppConfig();
+  return { source: "server", apiKey: env.SPICY_API_KEY, model: config.serverImageModel, free: false, choices: switchOptions(config.serverImageModel, config.serverImageChoices) };
 }
 
-/** The page's one-off model, when it set one, in place of the person's Settings model (own key only). */
-const withModel = (access: Access, model?: string): Access => (model && access.source === "byok" ? { ...access, model } : access);
+/**
+ * The page's model (its Image model button), when it picked one, in place of the Settings model. On their own key any
+ * model works (they pay SpicyAPI); on tokens only the ones the admin offers in Admin → AI models, and any other (say,
+ * one the admin took off the list after the page opened) quietly falls back to the default.
+ */
+export function withModel<T extends Pick<Access, "source" | "model" | "choices">>(access: T, model?: string): T {
+  if (!model || model === access.model) return access;
+  if (access.source === "byok") return { ...access, model };
+  return access.choices?.includes(model) ? { ...access, model } : access;
+}
 
 // The prompt to send and signed links to its images, in prompt order.
 async function prepareInput(

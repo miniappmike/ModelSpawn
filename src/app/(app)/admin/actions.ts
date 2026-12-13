@@ -13,6 +13,8 @@ import { nowpaymentsEnabled, nowpaymentsStatus } from "@/lib/payments/nowpayment
 import { alertAdmins, alertConnectLink, alertStatus, disconnectAlerts } from "@/lib/payments/alerts";
 import { settlePendingLedger, type SweepResult } from "@/lib/ledger-sweep";
 import type { AdminPlan } from "@/lib/admin-stats";
+import { checkImageModel } from "@/lib/ai/model-check";
+import { env } from "@/env";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -20,6 +22,19 @@ async function requireAdmin() {
   const { user } = await requireUser();
   if ((await entitlements.planOf(user.id)) !== "admin") throw new Error("Admins only.");
   return user;
+}
+
+/** Checks that the platform's key can use an image model before it is offered to people on tokens (nothing is made). */
+export async function checkPlatformImageModel(model: string): Promise<{ ok: true; note?: string } | { ok: false; error: string }> {
+  try {
+    await requireAdmin();
+    const id = model.trim();
+    if (!/^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){1,3}$/i.test(id)) return { ok: false, error: "That doesn't look like a model ID. It looks like bytedance/seedream-5.5/edit." };
+    if (!env.SPICY_API_KEY) return { ok: false, error: "SPICY_API_KEY isn't set, so there's no key to check with." };
+    return await checkImageModel(env.SPICY_API_KEY, id);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't check that model." };
+  }
 }
 
 /** Saves daily caps and the platform key's model and price. Takes effect within about 15 seconds. */

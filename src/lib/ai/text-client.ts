@@ -14,6 +14,8 @@ import { ApiKeyRequiredError } from "@/lib/errors";
 import { env } from "@/env";
 import { getAppConfig } from "@/lib/app-config";
 import { canUseOwnKeys } from "@/lib/daily-limits";
+import { readQuickModels, switchOptions, TEXT_MODEL_COOKIE, textModelForRequest } from "@/lib/quick-models";
+import { cookies, headers } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -27,7 +29,7 @@ const WRITING: ReadonlySet<TextFeature> = new Set(["prompt", "variants", "carous
 // `feature` says what the call is for, which is how spend is broken down. Returns the guarded client for a role plus the
 // image size the provider can take. A role with no setup of its own falls back to the other one, and with neither, to
 // the platform's key (SPICY_API_KEY with SERVER_VISION_MODEL). Throws ApiKeyRequiredError only when there's no key at all.
-export async function getUserTextClient(supabase: SupabaseClient, userId: string, role: "vision" | "llm", feature: TextFeature) {
+export async function getUserTextClient(supabase: SupabaseClient, userId: string, role: "vision" | "llm", feature: TextFeature, opts: { model?: string } = {}) {
   const { data } = await supabase.from("user_settings").select("prefs").eq("user_id", userId).maybeSingle();
   // Own keys are a Pro feature: on the free plan a saved key is ignored and the platform's key does the job.
   const chosen = (await canUseOwnKeys(userId)) ? effectiveRole(readRoles(data?.prefs), role) : null;
@@ -35,7 +37,10 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
   if (!chosen && !env.SPICY_API_KEY) throw new ApiKeyRequiredError(role);
 
   const server = chosen ? null : await getAppConfig();
-  const cfg = chosen?.cfg ?? { provider: "spicyapi", model: server!.serverModel, ...(server!.serverPrice ? { price: server!.serverPrice } : {}) };
+  // Own key: the page's Text model button can pick another model from their list, for the photo-reading jobs.
+  const pageModel = !chosen ? null : opts.model ?? (role === "vision" ? await pageTextModel(data?.prefs) : null);
+  const own = chosen && pageModel && pageModel !== chosen.cfg.model ? { ...chosen.cfg, model: pageModel, price: undefined } : chosen?.cfg;
+  const cfg = own ?? { provider: "spicyapi", model: server!.serverModel, ...(server!.serverPrice ? { price: server!.serverPrice } : {}) };
   const { key, source } = chosen
     ? await resolveApiKey(keyResolverDeps, userId, cfg.provider, chosen.keyRole)
     : { key: env.SPICY_API_KEY as string, source: "server" as const };
@@ -46,6 +51,20 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
   if (!failsafeModel || failsafeModel === cfg.model) return { ...base, client: made.client, failsafe: null, handlesDecline: false };
   const failsafe = makeClient({ provider: "spicyapi", model: failsafeModel }, key, source, userId, role, feature).client;
   return { ...base, client: withFailsafe(made.client, failsafe), failsafe: { client: failsafe, model: failsafeModel }, handlesDecline: true };
+}
+
+/**
+ * The text model the page this request came from picked (its Text model button), when it is on the person's list in
+ * Settings. Outside a request (background work) there is no page, so none.
+ */
+async function pageTextModel(prefs: unknown): Promise<string | null> {
+  try {
+    const [c, h] = await Promise.all([cookies(), headers()]);
+    const allowed = switchOptions(null, readQuickModels(prefs).text);
+    return textModelForRequest(c.get(TEXT_MODEL_COOKIE)?.value, h.get("referer"), allowed);
+  } catch {
+    return null;
+  }
 }
 
 /** One guarded client for a model and key; every call is written to the ledger as it finishes. */
