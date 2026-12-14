@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { deleteGeneration } from "@/app/(app)/history/actions";
 import { pinToReferences } from "@/app/(app)/characters/pin-actions";
-import { saveImage } from "@/lib/download";
+import { saveImages } from "@/lib/download";
 import { generationDeleted, SEND_TO_VARIANTS_KEY } from "@/lib/panel-events";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 import { cn } from "@/lib/utils";
@@ -129,11 +129,7 @@ export function ImageBulkBar({
   async function download() {
     setBusy("Downloading");
     setNote(undefined);
-    let failed = 0;
-    for (const [i, x] of chosen.entries()) {
-      if (!(await saveImage(x.downloadUrl ?? x.url, `modelspawn-image-${i + 1}`))) failed++;
-      await new Promise((r) => setTimeout(r, 500));
-    }
+    const failed = await saveImages(chosen.map((x, i) => ({ url: x.downloadUrl ?? x.url, name: `modelspawn-image-${i + 1}` })));
     setBusy(null);
     if (failed) setNote({ text: `${failed} image${failed === 1 ? "" : "s"} couldn't be downloaded. ${failed === 1 ? "It" : "They"} may have been deleted.`, bad: true });
   }

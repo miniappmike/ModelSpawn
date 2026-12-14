@@ -101,3 +101,37 @@ describe("saveImage", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("saveImage on phones", () => {
+  it("opens the share sheet with the file instead of a download, and downloads when the sheet is refused", async () => {
+    vi.resetModules();
+    vi.doMock("@/app/(app)/signed-url-actions", () => ({ freshSignedUrls: async (u: string[]) => u.map(() => "https://proj.supabase.co/storage/v1/object/sign/b/u1/a.png?token=fresh&download=") }));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Blob(["x"], { type: "image/png" }))));
+    const click = vi.fn();
+    vi.stubGlobal("window", { open: vi.fn(), matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("document", { createElement: () => ({ click, remove: () => {} }), body: { appendChild: () => {} } });
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+    let refuse: string | null = null;
+    const share = vi.fn(async () => {
+      if (refuse) throw Object.assign(new Error("no"), { name: refuse });
+    });
+    vi.stubGlobal("navigator", { share, canShare: () => true });
+    const { saveImage, saveImages } = await import("@/lib/download");
+    expect(await saveImage(pinned, "nova")).toBe(true);
+    const files = (share.mock.calls[0] as unknown as [{ files: File[] }])[0].files;
+    expect(files[0].name).toBe("nova.png");
+    expect(click).not.toHaveBeenCalled();
+    refuse = "AbortError"; // they closed the sheet
+    expect(await saveImage(pinned, "a")).toBe(true);
+    expect(click).not.toHaveBeenCalled();
+    refuse = "NotAllowedError"; // tap too old
+    expect(await saveImage(pinned, "b")).toBe(true);
+    expect(click).toHaveBeenCalledTimes(1);
+    refuse = null;
+    share.mockClear();
+    expect(await saveImages([{ url: pinned, name: "c" }, { url: pinned, name: "d" }])).toBe(0);
+    expect(share).toHaveBeenCalledTimes(1);
+    expect((share.mock.calls[0] as unknown as [{ files: File[] }])[0].files).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+});

@@ -1,8 +1,8 @@
 "use client";
 
-import { saveImage } from "@/lib/download";
+import { prepareImage, saveImage } from "@/lib/download";
 
-/** A Download link that saves the image where the person is, instead of opening it as a page (see `saveImage`). */
+/** A Download link that saves the image where the person is, instead of opening it as a page; on phones it opens the share sheet with Save Image (see `saveImage`). */
 export function DownloadLink({
   href,
   children,
@@ -23,6 +23,7 @@ export function DownloadLink({
       target="_blank"
       rel="noopener"
       className={className}
+      onPointerDown={() => prepareImage(href, name)}
       onClick={(e) => {
         e.preventDefault();
         void saveImage(href, name).then((ok) => {
