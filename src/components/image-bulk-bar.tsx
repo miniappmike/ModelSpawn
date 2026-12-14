@@ -129,11 +129,13 @@ export function ImageBulkBar({
   async function download() {
     setBusy("Downloading");
     setNote(undefined);
+    let failed = 0;
     for (const [i, x] of chosen.entries()) {
-      await saveImage(x.downloadUrl ?? x.url, `modelspawn-image-${i + 1}`);
+      if (!(await saveImage(x.downloadUrl ?? x.url, `modelspawn-image-${i + 1}`))) failed++;
       await new Promise((r) => setTimeout(r, 500));
     }
     setBusy(null);
+    if (failed) setNote({ text: `${failed} image${failed === 1 ? "" : "s"} couldn't be downloaded. ${failed === 1 ? "It" : "They"} may have been deleted.`, bad: true });
   }
 
   async function remove() {

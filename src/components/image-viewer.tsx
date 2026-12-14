@@ -1,6 +1,7 @@
 "use client";
 
 import { DownloadLink } from "@/components/download-link";
+import { freshViewUrl } from "@/lib/fresh-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
@@ -79,14 +80,16 @@ export function ImageViewer() {
   async function copyImage(urls: (string | null | undefined)[]) {
     try {
       // Tries each address in turn (the download link, then the plain one); one may be refused by the browser.
-      const tryUrls = urls.filter((u): u is string => !!u);
-      // Directly first; if the picture's host won't let this page read it (a TypeError), through the site itself
-      // (/api/image-copy, for the person's own pictures only).
-      const attempts = [
-        ...tryUrls.map((u) => () => fetch(u, { mode: "cors", credentials: "omit" })),
-        ...tryUrls.filter((u) => /^https?:/.test(u)).map((u) => () => fetch(`/api/image-copy?u=${encodeURIComponent(u)}`)),
-      ];
+      const given = urls.filter((u): u is string => !!u);
       const png = (async () => {
+        // Storage links are signed again first: ones signed when the page loaded run out after an hour.
+        const tryUrls = await Promise.all(given.map(async (u) => (await freshViewUrl(u)) ?? u));
+        // Directly first; if the picture's host won't let this page read it (a TypeError), through the site itself
+        // (/api/image-copy, for the person's own pictures only).
+        const attempts = [
+          ...tryUrls.map((u) => () => fetch(u, { mode: "cors", credentials: "omit" })),
+          ...tryUrls.filter((u) => /^https?:/.test(u)).map((u) => () => fetch(`/api/image-copy?u=${encodeURIComponent(u)}`)),
+        ];
         let last: unknown = new Error("load");
         for (const attempt of attempts) {
           try {
@@ -670,7 +673,7 @@ export function ImageViewer() {
         )}
         {/* Always offered, on every preview: falls back to the shown image when there is no separate download address. */}
         <Button asChild size="sm" variant="secondary" className={action}>
-          <DownloadLink href={image.downloadUrl ?? image.url}>Download</DownloadLink>
+          <DownloadLink href={image.downloadUrl ?? image.url} onFailed={() => show("Couldn't download this image. It may have been deleted.")}>Download</DownloadLink>
         </Button>
         <Button type="button" size="sm" variant="secondary" className={action} onClick={() => void copyImage([image.url, image.downloadUrl])}>
           Copy image
