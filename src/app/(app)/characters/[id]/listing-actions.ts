@@ -474,3 +474,29 @@ async function avatarResult(listingId: string, characterId: string): Promise<{ u
   revalidate(characterId);
   return a;
 }
+
+const countSchema = z.number().int().min(0).max(100_000_000);
+
+/** The views and likes her page shows now (admins, for the editor's fields). Zeros before she is ever public. */
+export async function getListingCounts(listingId: string): Promise<Result<{ views: number; likes: number }>> {
+  return run(async () => {
+    const id = parseId(listingId);
+    const { data } = await adminClient().rpc("listing_stats", { p_listings: [id] });
+    const row = ((data ?? []) as { views: number; likes: number }[])[0];
+    return { views: row?.views ?? 0, likes: row?.likes ?? 0 };
+  });
+}
+
+/** Sets the views and likes her page shows (goes live at once). New real views and hearts keep adding on top. */
+export async function setListingCounts(listingId: string, views: number, likes: number): Promise<Result<{ views: number; likes: number }>> {
+  return run(async () => {
+    const id = parseId(listingId);
+    if (!countSchema.safeParse(views).success || !countSchema.safeParse(likes).success) throw new ActionError("Enter whole numbers, 0 or more.");
+    const { error } = await adminClient().rpc("set_listing_counts", { p_listing: id, p_views: views, p_likes: likes });
+    if (error) {
+      if (/set_listing_counts|PGRST202/.test(`${error.code} ${error.message}`)) throw new ActionError("Run migration 0046 first.");
+      throw error;
+    }
+    return { views, likes };
+  });
+}
