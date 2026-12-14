@@ -46,11 +46,12 @@ export default async function LandingPage() {
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
               Create your AI model once. ModelSpawn writes the prompts, locks her identity into every picture, and scores any picture for likeness before you post.
             </p>
-            <div className="mt-8 flex flex-col items-start gap-4">
-              <ModelFaces faces={faces} />
-              <div className="flex flex-wrap items-center gap-3">
-                <JoinButton arrow />
-                <ViewModelsButton />
+            {/* Phones: two full-width bars. Wider: side by side, lined up along the bottom. The faces sit on View Models. */}
+            <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-end sm:gap-3">
+              <JoinButton arrow className="w-full sm:w-auto" />
+              <div className="flex flex-col items-center sm:min-w-[15.5rem]">
+                <ModelFaces faces={faces} className="relative z-10 -mb-1.5" />
+                <ViewModelsButton className="w-full" />
               </div>
             </div>
             <p className="mt-4 text-sm text-white/70">{FREE_CREDITS} free tokens when you join. No card needed.</p>
