@@ -12,7 +12,7 @@ import { FiltersButton, FiltersPanel } from "@/components/marketplace/market-fil
 import { DraftGrid } from "@/components/marketplace/draft-grid";
 import type { DraftCard } from "@/lib/marketplace/admin-data";
 import { listingPath } from "@/lib/marketplace/slug";
-import { filterCount, marketQuery, matchesFilter, NO_FILTER, sortListings, type ListingStat, type MarketCounts, type MarketFilter, type PublicListing, type SortKey, type ViewMode } from "@/lib/marketplace/view";
+import { DEFAULT_SORT, filterCount, marketQuery, matchesFilter, NO_FILTER, sortListings, type ListingStat, type MarketCounts, type MarketFilter, type PublicListing, type SortKey, type ViewMode } from "@/lib/marketplace/view";
 
 type Tab = "available" | "sold" | "drafts";
 
@@ -27,7 +27,7 @@ export function MarketBrowser({
   stats = {},
   isAdmin,
   initialTab = "available",
-  initialSort = "trending",
+  initialSort = DEFAULT_SORT,
   initialView = "cards",
   initialFilter = NO_FILTER,
   drafts = null,
@@ -56,7 +56,7 @@ export function MarketBrowser({
   const api = useRef<CoverflowApi>(null);
   const onTab = useMemo(() => listings.filter((l) => l.state === tab), [listings, tab]);
   // Filters narrow the tab; sorting only changes the order.
-  const shown = useMemo(() => sortListings(onTab.filter((l) => matchesFilter(l, filter)), stats, sort, filter.q), [onTab, stats, sort, filter]);
+  const shown = useMemo(() => sortListings(onTab.filter((l) => matchesFilter(l, filter)), stats, sort), [onTab, stats, sort, filter]);
   const nAvailable = listings.filter((l) => l.state === "available").length;
   const nSold = listings.length - nAvailable;
 
@@ -82,10 +82,8 @@ export function MarketBrowser({
   function pickFilter(next: MarketFilter) {
     setFilter(next);
     setActive(0);
-    // A search with no sort picked shows the best matches first.
-    const nextSort = next.q.trim() && !filter.q.trim() && sort === "trending" ? "best" : sort;
-    if (nextSort !== sort) setSort(nextSort);
-    remember({ tab, sort: nextSort, view, filter: next });
+    // Filters and search only narrow the list; it stays in the sort the shopper picked.
+    remember({ tab, sort, view, filter: next });
   }
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
   function pickView(next: ViewMode) {

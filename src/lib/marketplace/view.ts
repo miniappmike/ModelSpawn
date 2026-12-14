@@ -126,18 +126,17 @@ export interface ListingStat {
 export const NO_STAT: ListingStat = { views: 0, likes: 0, rank: null };
 
 export const SORTS = [
-  { key: "trending", label: "Trending" },
-  { key: "best", label: "Best match" },
   { key: "newest", label: "Newest" },
+  { key: "trending", label: "Trending" },
   { key: "liked", label: "Most liked" },
-  { key: "price-low", label: "Price: low to high" },
-  { key: "price-high", label: "Price: high to low" },
 ] as const;
 export type SortKey = (typeof SORTS)[number]["key"];
 export type ViewMode = "cards" | "grid";
 
-/** Reads ?sort= safely: anything unknown means Trending. */
-export const parseSort = (v: string | null | undefined): SortKey => SORTS.find((s) => s.key === v)?.key ?? "trending";
+/** The sort a shopper sees first, and the one left out of links. */
+export const DEFAULT_SORT: SortKey = "newest";
+/** Reads ?sort= safely: anything unknown (including the retired best and price-* sorts) means Newest. */
+export const parseSort = (v: string | null | undefined): SortKey => SORTS.find((s) => s.key === v)?.key ?? DEFAULT_SORT;
 /** Reads ?view= safely: anything but "grid" means Cards. */
 export const parseView = (v: string | null | undefined): ViewMode => (v === "grid" ? "grid" : "cards");
 
@@ -166,12 +165,12 @@ export function parseFilter(params: Record<string, string | string[] | undefined
 
 /**
  * The query string for a browse or persona link, leaving out anything that is the default
- * (available tab, Trending, Cards, no filters). "" when everything is default.
+ * (available tab, Newest, Cards, no filters). "" when everything is default.
  */
 export function marketQuery({ tab, sort, view, filter }: { tab?: "available" | "sold"; sort?: SortKey; view?: ViewMode; filter?: MarketFilter }): string {
   const q = new URLSearchParams();
   if (tab === "sold") q.set("tab", "sold");
-  if (sort && sort !== "trending") q.set("sort", sort);
+  if (sort && sort !== DEFAULT_SORT) q.set("sort", sort);
   if (view === "grid") q.set("view", "grid");
   if (filter) {
     for (const k of LOOK_KEYS) if (filter.looks[k]?.length) q.set(k, filter.looks[k]!.join(","));
@@ -228,10 +227,10 @@ const published = (l: PublicListing) => (l.publishedAt ? new Date(l.publishedAt)
 
 /**
  * Puts the personas in the chosen order. It only reorders: nothing is ever dropped. Ties fall back to newest, then
- * name, so the order is the same on every refresh. Trending uses the Virality Rank (1 first); personas with no rank
- * (sold ones) go by views + likes.
+ * name, so the order is the same on every refresh. Filters and search only narrow the list before this. Trending
+ * uses the Virality Rank (1 first); personas with no rank (sold ones) go by views + likes.
  */
-export function sortListings(listings: PublicListing[], stats: Record<string, ListingStat>, sort: SortKey, query = ""): PublicListing[] {
+export function sortListings(listings: PublicListing[], stats: Record<string, ListingStat>, sort: SortKey): PublicListing[] {
   const st = (l: PublicListing) => stats[l.id] ?? NO_STAT;
   const score = (l: PublicListing) => st(l).views + st(l).likes;
   const byNewest = (a: PublicListing, b: PublicListing) => published(b) - published(a) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
@@ -244,13 +243,9 @@ export function sortListings(listings: PublicListing[], stats: Record<string, Li
     return score(b) - score(a);
   };
   const primary: (a: PublicListing, b: PublicListing) => number = {
-    trending,
-    // Most search words found first; without a search it is the same as Trending.
-    best: (a: PublicListing, b: PublicListing) => searchScore(b, query) - searchScore(a, query) || trending(a, b),
     newest: () => 0,
+    trending,
     liked: (a: PublicListing, b: PublicListing) => st(b).likes - st(a).likes,
-    "price-low": (a: PublicListing, b: PublicListing) => a.priceCents - b.priceCents,
-    "price-high": (a: PublicListing, b: PublicListing) => b.priceCents - a.priceCents,
   }[sort];
   return [...listings].sort((a, b) => primary(a, b) || byNewest(a, b));
 }

@@ -50,9 +50,11 @@ describe("shopper filters", () => {
     expect(matchesFilter(nova, { looks: {}, q: "red hair" })).toBe(true);
     expect(matchesFilter(ava, { looks: {}, q: "travel" })).toBe(false);
   });
-  it("Best match puts the name hit first", () => {
-    const out = sortListings([nova, sienna], {}, "best", "sienna");
-    expect(out[0].id).toBe("sienna");
+  it("a search narrows the list but keeps the chosen sort order", () => {
+    const f = { looks: {}, q: "red" };
+    const stats = { ava: { views: 0, likes: 1, rank: null }, nova: { views: 0, likes: 9, rank: null } };
+    const out = sortListings([ava, nova, sienna].filter((l) => matchesFilter(l, f)), stats, "liked");
+    expect(out.map((l) => l.id)).toEqual(["nova", "ava"]);
   });
   it("counts each look among the shown personas", () =>
     expect(lookCounts([nova, sienna, ava]).hair.map((t) => [t.value, t.count])).toEqual([["Red", 2], ["Black", 1]]));
