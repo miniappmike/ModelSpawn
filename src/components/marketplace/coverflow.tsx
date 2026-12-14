@@ -9,6 +9,8 @@ import { canLoop, coverflowLook, loopCopies, loopHome, loopShift, nearestIndex, 
 /** What a parent can ask the carousel to do. Card numbers are positions in the list; going past either end wraps round. */
 export interface CoverflowApi {
   scrollToIndex: (i: number) => void;
+  /** Centre card `i` at once, with no animation (coming back to the page where the shopper left it). */
+  jumpToIndex: (i: number) => void;
 }
 
 /**
@@ -139,7 +141,17 @@ export function Coverflow({
     },
     [count, looping, pitch],
   );
-  useImperativeHandle(api, () => ({ scrollToIndex }), [scrollToIndex]);
+  const jumpToIndex = useCallback(
+    (i: number) => {
+      const el = track.current;
+      if (!el || count === 0) return;
+      const to = looping ? loopHome(count) + wrapIndex(i, count) : Math.min(count - 1, Math.max(0, i));
+      el.scrollLeft = to * pitch();
+      apply();
+    },
+    [apply, count, looping, pitch],
+  );
+  useImperativeHandle(api, () => ({ scrollToIndex, jumpToIndex }), [scrollToIndex, jumpToIndex]);
 
   // Arrows and keys move one slot from wherever the centre is (so they follow a half-finished swipe too).
   const step = (dir: -1 | 1) => {

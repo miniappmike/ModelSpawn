@@ -11,7 +11,9 @@ import { slideStep } from "@/lib/marketplace/view";
  * - It claims sideways swipes (touch-action: pan-y) and moves the pictures itself. Swiping past either end calls
  *   `onEdge`, so a card can hand the swipe on to the carousel around it.
  * - A tap or click that isn't a swipe calls `onTap` (the card uses it to open the persona).
- * - Arrows, dots and the arrow keys all work; the arrows and dots never trigger the card's link.
+ * - Arrows, dots and the arrow keys all work; the arrows and dots never trigger the card's link. The arrows and keys loop:
+ *   past the last picture is the first again (and back from the first is the last). A swipe past either end still goes
+ *   to `onEdge`, so on a phone a swipe at the last picture moves on to the next card.
  * - An optional `video` (her page only) is the first slide: silent, looping, playing by itself while it's showing. A tap
  *   or click pauses and resumes it (so does the "Preview video" button and Space). With reduced motion it starts paused.
  * - On her page (`variant="hero"`) the slides are a deck of cards: the next two peek out behind the front one, and moving
@@ -99,8 +101,9 @@ export function ListingSlideshow({
     setPaused((p) => !p);
   }
 
-  function go(dir: -1 | 1) {
-    if (deck) {
+  /** `swipe`: a finished swipe on a card, which hands on to the carousel at either end instead of looping. */
+  function go(dir: -1 | 1, swipe = false) {
+    if (deck || !swipe) {
       if (total > 1) setIndex((index + dir + total) % total);
       return;
     }
@@ -142,7 +145,7 @@ export function ListingSlideshow({
     setDragX(0);
     if (g.claimed) {
       const width = box.current?.clientWidth ?? 300;
-      if (Math.abs(dx) > Math.min(60, width * 0.16)) go(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > Math.min(60, width * 0.16)) go(dx < 0 ? 1 : -1, true);
     } else if (g.moved < 6) {
       if (onVideo && !onTap) togglePause();
       else onTap?.();
@@ -166,7 +169,16 @@ export function ListingSlideshow({
     go(e.key === "ArrowRight" ? 1 : -1);
   }
 
-  const visible = images.map((img, i) => ({ img, i })).filter(({ i }) => Math.abs(i - index) <= 1);
+  // Cards: each picture's place relative to the one on show, counted round the loop, so the first picture waits just
+  // right of the last (and the last just left of the first) and the arrows slide the right way when they wrap. While a
+  // swipe pulls past an end there is no wrapped neighbour to show, since that swipe goes on to the next card.
+  const n = images.length;
+  const place = (i: number) => {
+    const d = i - index;
+    if (n < 3 || dragging) return d;
+    return d > n / 2 ? d - n : d < -n / 2 ? d + n : d;
+  };
+  const visible = images.map((img, i) => ({ img, i, at: place(i) })).filter(({ at }) => Math.abs(at) <= 1);
 
   return (
     <div className={cn("group/show absolute inset-0", className)}>
@@ -241,7 +253,7 @@ export function ListingSlideshow({
               )}
             </div>
           ))}
-        {!deck && visible.map(({ img, i }) =>
+        {!deck && visible.map(({ img, i, at }) =>
           img.video ? (
             <video
               key={img.id}
@@ -263,7 +275,7 @@ export function ListingSlideshow({
                 setProgress(v.duration ? v.currentTime / v.duration : 0);
               }}
               className={cn("absolute inset-0 h-full w-full object-cover", !dragging && "transition-transform duration-[420ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]")}
-              style={{ transform: `translate3d(calc(${(i - index) * 100}% + ${dragX}px), 0, 0)` }}
+              style={{ transform: `translate3d(calc(${at * 100}% + ${dragX}px), 0, 0)` }}
             />
           ) : (
           // eslint-disable-next-line @next/next/no-img-element -- signed storage links, not optimisable by next/image
@@ -276,7 +288,7 @@ export function ListingSlideshow({
             decoding="async"
             draggable={false}
             className={cn("absolute inset-0 h-full w-full object-cover", !dragging && "transition-transform duration-[420ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]")}
-            style={{ transform: `translate3d(calc(${(i - index) * 100}% + ${dragX}px), 0, 0)` }}
+            style={{ transform: `translate3d(calc(${at * 100}% + ${dragX}px), 0, 0)` }}
           />
           ),
         )}
@@ -326,14 +338,11 @@ export function ListingSlideshow({
           </p>
           {(["prev", "next"] as const).map((side) => {
             const dir = side === "prev" ? -1 : 1;
-            // The deck loops, so its arrows always work.
-            const disabled = deck ? false : side === "prev" ? index === 0 : index === images.length - 1;
             return (
               <button
                 key={side}
                 type="button"
                 aria-label={`${side === "prev" ? "Previous" : "Next"} photo of ${name}`}
-                disabled={disabled}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

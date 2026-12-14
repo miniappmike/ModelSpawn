@@ -85,6 +85,10 @@ if (process.env.MOCK_ADMIN) {
   tables.marketplace_listings.push({ id: L2, name: 'Sienna', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: ago(5 * 60), created_at: ago(6 * 60), sold_at: null, slug: 'sienna', old_slugs: ['sienna-old'], public_profile: { tagline: 'Rooftop golden hour.' } });
   const photos = ['hotel', 'satin-dress', 'street', 'romper'];
   photos.forEach((n, i) => tables.listing_images.push({ id: `5555555${i}-5555-4555-8555-55555555555${i}`, listing_id: L2, storage_path: `${L2}/${n}.webp`, sort_order: i }));
+  // A third persona, so the browse carousel has enough cards to loop.
+  const L3 = '44444444-4444-4444-8444-444444444446';
+  tables.marketplace_listings.push({ id: L3, name: 'Mila', price_cents: 4999, currency: 'usd', status: 'available', reserved_until: null, published_at: ago(30), created_at: ago(40), sold_at: null, slug: 'mila', old_slugs: [], public_profile: { tagline: 'Stadium lights and late dinners.' } });
+  ['dinner', 'stadium', 'street'].forEach((n, i) => tables.listing_images.push({ id: `5555556${i}-5555-4555-8555-55555555555${i}`, listing_id: L3, storage_path: `${L3}/${n}.webp`, sort_order: i }));
   tables.listing_views = [{ viewer: `u:${more[0].id}`, day: '2026-12-12' }, { viewer: `u:${more[3].id}`, day: '2026-12-10' }];
   tables.credit_lots = [...tables.credit_lots, ...more.slice(0, 2).map((x) => ({ user_id: x.id, remaining: 12, expires_at: null }))];
 }

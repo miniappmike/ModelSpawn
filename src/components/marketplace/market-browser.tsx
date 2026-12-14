@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { LockIcon, SparkIcon } from "@/components/icons";
 import { Coverflow, type CoverflowApi } from "@/components/marketplace/coverflow";
@@ -12,6 +12,7 @@ import { FiltersButton, FiltersPanel } from "@/components/marketplace/market-fil
 import { DraftGrid } from "@/components/marketplace/draft-grid";
 import type { DraftCard } from "@/lib/marketplace/admin-data";
 import { listingPath } from "@/lib/marketplace/slug";
+import { readBrowseSpot, saveBrowseSpot, type BrowseSpot } from "@/lib/marketplace/browse-spot";
 import { DEFAULT_SORT, filterCount, marketQuery, matchesFilter, NO_FILTER, sortListings, type ListingStat, type MarketCounts, type MarketFilter, type PublicListing, type SortKey, type ViewMode } from "@/lib/marketplace/view";
 
 type Tab = "available" | "sold" | "drafts";
@@ -92,12 +93,39 @@ export function MarketBrowser({
   }
 
   const onActive = useCallback((i: number) => setActive(i), []);
+
+  // Coming back from her page (the back arrow or the browser's Back) returns to the same card and the same place on
+  // the page. The spot is saved on every click here, just before a card or link opens her page.
+  const list = `${tab}${marketQuery({ sort, view, filter })}`;
+  const [returning, setReturning] = useState(false);
+  // Read once (reading clears it); kept here so React's development double run of the effect still finds it.
+  const arrived = useRef<BrowseSpot | null | undefined>(undefined);
+  function rememberSpot() {
+    saveBrowseSpot({ list, listingId: view === "cards" ? (shown[active]?.id ?? null) : null, scrollY: Math.round(window.scrollY) });
+  }
+  useLayoutEffect(() => {
+    if (arrived.current === undefined) arrived.current = readBrowseSpot(list);
+    const spot = arrived.current;
+    if (!spot) return;
+    setReturning(true);
+    const at = spot.listingId ? shown.findIndex((l) => l.id === spot.listingId) : -1;
+    if (at > 0) api.current?.jumpToIndex(at);
+    // The router may scroll to the top after this runs, so set the page's place again over the next frames.
+    let frames = 0;
+    const put = () => {
+      if (Math.abs(window.scrollY - spot.scrollY) > 1) window.scrollTo({ top: spot.scrollY, behavior: "instant" });
+      if (++frames < 10) requestAnimationFrame(put);
+    };
+    put();
+    // Only on arriving at the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const edge = (i: number) => (dir: -1 | 1) => api.current?.scrollToIndex(i + dir);
   // Persona links remember where you came from, so the back arrow returns to the same tab, sort and view.
   const hrefFor = (l: PublicListing) => `${listingPath(l)}${marketQuery({ tab: tab === "drafts" ? undefined : tab, sort, view, filter }) || ""}`;
 
   return (
-    <div>
+    <div onClickCapture={rememberSpot}>
       <header className="mx-auto flex max-w-2xl lg:max-w-3xl flex-col items-center text-center max-sm:w-full">
         <MarketProgress initial={counts} avatars={listings.filter((l) => l.state === "available" && (l.avatar || l.images[0])).slice(0, 4).map((l) => l.avatar ?? l.images[0].url)} />
         <h1 className="mt-4 hidden font-poster text-[clamp(2.5rem,5vw,4rem)] leading-none tracking-wide text-neutral-50 uppercase sm:block">Marketplace</h1>
@@ -163,7 +191,7 @@ export function MarketBrowser({
             <p className="mb-3 font-mono text-xs tracking-[0.18em] text-neutral-400 uppercase">
               {nFilters ? `${shown.length} ${shown.length === 1 ? "persona matches" : "personas match"}` : tab === "available" ? `${shown.length} ${shown.length === 1 ? "persona" : "personas"} available` : `${shown.length} sold`}
             </p>
-            <MarketGrid key={`${tab}-${sort}`} listings={shown} likes={likes} stats={stats} isAdmin={isAdmin} hrefFor={hrefFor} />
+            <MarketGrid key={`${tab}-${sort}`} still={returning} listings={shown} likes={likes} stats={stats} isAdmin={isAdmin} hrefFor={hrefFor} />
           </div>
         ) : (
         <>
@@ -206,7 +234,7 @@ export function MarketBrowser({
             label={tab === "available" ? "Available personas" : "Sold personas"}
             count={shown.length}
             render={(i, primary) => (
-              <MarketCard listing={shown[i]} likes={likes[shown[i].id] ?? { likes: 0, liked: false }} isAdmin={isAdmin} onEdge={edge(i)} index={i} href={hrefFor(shown[i])} primary={primary} />
+              <MarketCard still={returning} listing={shown[i]} likes={likes[shown[i].id] ?? { likes: 0, liked: false }} isAdmin={isAdmin} onEdge={edge(i)} index={i} href={hrefFor(shown[i])} primary={primary} />
             )}
           />
         </>
