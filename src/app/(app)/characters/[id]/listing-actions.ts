@@ -21,6 +21,7 @@ import {
   isVideoType,
 } from "@/lib/marketplace/listing-input";
 import { VIDEO_BUCKET, videoPathsFor } from "@/lib/marketplace/video";
+import { AVATAR_SOURCES, avatarPath, avatarsFor, saveAvatar, type AvatarSource } from "@/lib/marketplace/avatar";
 import { ActionError, firstIssue, friendly, parseId, run, type Result } from "@/lib/marketplace/admin-guard";
 import { getUserTextClient } from "@/lib/ai/text-client";
 import { askJson } from "@/lib/ai/json";
@@ -329,6 +330,8 @@ export async function publishListing(listingId: string): Promise<Result<{ slug: 
       .update({ full_assets: fullAssets, profile_snapshot: snapshot, status: "available", ...(draft ? { name: draft.name, public_profile: draft.publicProfile, draft: null } : {}) })
       .eq("id", id);
     if (error) throw new ActionError(friendly(error.message));
+    // Her profile photo for the round pictures: her character's, unless one was already picked or uploaded.
+    if (c.profile_photo_path && !(await avatarsFor([id])).has(id)) await avatarFromCharacter(id, c.profile_photo_path).catch(() => {});
     const slug = await syncListingSlug(id, l.name);
     revalidate(l.source_character_id);
     return { slug };
@@ -418,9 +421,56 @@ export async function discardDraft(listingId: string): Promise<Result> {
     if (paths.length) await db.storage.from(PREVIEW_BUCKET).remove(paths);
     const video = (await videoPathsFor([id])).get(id);
     if (video) await db.storage.from(VIDEO_BUCKET).remove([video]);
+    await db.storage.from(PREVIEW_BUCKET).remove(AVATAR_SOURCES.map((s) => avatarPath(id, s)));
     const { error } = await db.from("marketplace_listings").delete().eq("id", id).eq("status", "draft");
     if (error) throw new ActionError("Couldn't discard the draft. Try again.");
     revalidate(l.source_character_id);
     return {};
   });
+}
+
+/** Her character's profile photo, made into the listing's round profile photo. */
+async function avatarFromCharacter(listingId: string, profilePhotoPath: string): Promise<void> {
+  const { data, error } = await adminClient().storage.from(MEDIA_BUCKET).download(profilePhotoPath);
+  if (error || !data) throw new ActionError("Couldn't read her profile photo. Try again.");
+  await saveAvatar(listingId, "character", Buffer.from(await data.arrayBuffer()));
+}
+
+/** Uses her character's profile photo as the listing's round profile photo (the marketplace bubbles, her card, the homepage). */
+export async function pickCharacterAvatar(listingId: string): Promise<Result<{ url: string; source: AvatarSource }>> {
+  return run(async (adminId) => {
+    const id = parseId(listingId);
+    const l = await loadListing(id);
+    mustNotBeSold(l);
+    const c = await loadOwnCharacter(l.source_character_id, adminId);
+    if (!c.profile_photo_path) throw new ActionError("Her character doesn't have a profile photo yet. Upload one instead.");
+    await avatarFromCharacter(id, c.profile_photo_path);
+    return avatarResult(id, l.source_character_id);
+  });
+}
+
+/** Saves an uploaded (already cropped) picture as the listing's round profile photo. `source` "character" keeps a re-cropped character photo marked as hers. */
+export async function uploadListingAvatar(listingId: string, formData: FormData): Promise<Result<{ url: string; source: AvatarSource }>> {
+  return run(async () => {
+    const id = parseId(listingId);
+    const file = formData.get("file");
+    if (!(file instanceof File)) throw new ActionError("Choose a picture to upload.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new ActionError("Use a JPEG, PNG or WebP image.");
+    if (file.size > MAX_PREVIEW_UPLOAD_BYTES) throw new ActionError("That image is over 15 MB.");
+    // "character": her character's photo, re-cropped in the editor (it stays marked as hers).
+    const source: AvatarSource = formData.get("source") === "character" ? "character" : "upload";
+    const l = await loadListing(id);
+    mustNotBeSold(l);
+    await saveAvatar(id, source, Buffer.from(await file.arrayBuffer())).catch(() => {
+      throw new ActionError("Couldn't save that picture. Try again.");
+    });
+    return avatarResult(id, l.source_character_id);
+  });
+}
+
+async function avatarResult(listingId: string, characterId: string): Promise<{ url: string; source: AvatarSource }> {
+  const a = (await avatarsFor([listingId])).get(listingId);
+  if (!a) throw new ActionError("Couldn't save her profile photo. Try again.");
+  revalidate(characterId);
+  return a;
 }
