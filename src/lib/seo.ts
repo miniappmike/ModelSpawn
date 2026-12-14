@@ -20,7 +20,8 @@ export const PRIVATE_PATHS = [
   "/director",
   "/generate",
   "/history",
-  "/home",
+  "/dashboard",
+  "/home", // the old address of the dashboard; it now redirects to /dashboard
   "/inject",
   "/ledger",
   "/library",

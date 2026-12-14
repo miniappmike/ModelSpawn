@@ -5,7 +5,7 @@
  * read this, so they always match.
  */
 export const NAV = [
-  { href: "/home", label: "Dashboard", short: "Home" },
+  { href: "/dashboard", label: "Dashboard", short: "Home" },
   { href: "/inject", label: "Inject", short: "Inject" },
   { href: "/director", label: "Director", short: "Director" },
   { href: "/library", label: "Library", short: "Library" },

@@ -28,7 +28,7 @@ export const BOT_COMMANDS = [
 ] as const;
 
 const TOOL_LINES: Record<string, string> = {
-  "/home": "your dashboard: recent images, tokens, next steps",
+  "/dashboard": "your dashboard: recent images, tokens, next steps",
   "/reference-sheet": "build a new model from your photos",
   "/characters": "your models and their reference photos",
   "/marketplace": "ready-made personas",
@@ -45,7 +45,7 @@ const stars = (n: number) => `⭐ ${n.toLocaleString("en-US")}`;
 
 /** The reply for one command, or null when the word isn't a command this bot knows. `site` has no trailing slash. */
 export function commandReply(command: string, site: string): Reply | null {
-  const open: Button = { text: "Open ModelSpawn", url: `${site}/home` };
+  const open: Button = { text: "Open ModelSpawn", url: `${site}/dashboard` };
   switch (command) {
     case "/start":
       return {

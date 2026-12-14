@@ -27,7 +27,7 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
   {
     title: "Account",
     links: [
-      { label: "Home", href: "/home" },
+      { label: "Dashboard", href: "/dashboard" },
       { label: "Get Tokens", href: "/tokens" },
       { label: "Upgrade to Pro", href: "/upgrade" },
       { label: "Characters", href: "/characters" },
