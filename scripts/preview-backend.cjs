@@ -10,6 +10,7 @@
 // plan changes are kept until the server stops. It also fills Admin → CRM (follow-ups, templates, rules, sent emails,
 // blasts); MOCK_PHOTOS=/dir/with/pictures serves real photos (.webp/.jpg/.png) as the persona's listing pictures.
 const http = require('http');
+let expired = false; // see /__expire
 const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'preview@example.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const ch = (i, name, sheets = true) => ({ id: `2222222${i}-2222-4222-8222-222222222222`, user_id: user.id, name, profile: { face: 'Oval face, green eyes', hair: 'Long auburn hair', body: 'Athletic' }, profile_photo_path: `u/p${i}.png`, face_sheet_path: sheets ? `u/f${i}.png` : null, body_sheet_path: sheets ? `u/b${i}.png` : null, reference_paths: [`u/r${i}a.png`, `u/r${i}b.png`], x_reference_paths: [`u/x${i}a.png`, `u/x${i}b.png`], sheet_pack: null, created_at: `2026-10-0${i}T00:00:00Z`, updated_at: `2026-11-0${4 - i}T00:00:00Z`, sort_order: null });
 const MODE = process.env.MOCK || 'mid';
@@ -93,6 +94,7 @@ http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'); const p = u.pathname;
     const send = (code, obj, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }); res.end(typeof obj === 'string' || Buffer.isBuffer(obj) ? obj : JSON.stringify(obj)); };
     if (req.method === 'OPTIONS') return send(200, {});
+    if (p === '/__expire') { expired = true; return send(200, { expired }); }
     if (p.startsWith('/auth/v1/user')) return send(200, user);
     if (p === '/auth/v1/admin/users') return send(200, { users: authUsers, aud: 'authenticated' });
     if (p.startsWith('/auth/v1/admin/users/') && req.method === 'DELETE') { const id = p.split('/').pop(); const i = authUsers.findIndex((x) => x.id === id); if (i >= 0) authUsers.splice(i, 1); tables.profiles = tables.profiles.filter((x) => x.id !== id); return send(200, {}); }
@@ -100,13 +102,16 @@ http.createServer((req, res) => {
     if (p.startsWith('/auth/v1')) return send(200, {});
     if (p.startsWith('/storage/v1/object/sign/')) {
       if (req.method === 'GET') {
+        // After GET /__expire, links signed before it (token=t) have run out, as on Supabase an hour after signing.
+        if (expired && u.searchParams.get('token') === 't') return send(400, { statusCode: '400', error: 'InvalidJWT', message: '"exp" claim timestamp check failed' });
         if (/\.(webm|mp4)$/.test(p)) return process.env.MOCK_VIDEO ? send(200, require('fs').readFileSync(process.env.MOCK_VIDEO), p.endsWith('.mp4') ? 'video/mp4' : 'video/webm') : send(404, {});
         const real = photoFile(p); if (real) return send(200, real, 'image/webp');
         return send(200, svg(p), 'image/svg+xml');
       }
       const rest = p.slice('/storage/v1/object/sign/'.length); const j = body ? JSON.parse(body) : {};
-      if (j.paths) return send(200, j.paths.map((x) => ({ path: x, error: null, signedURL: `/object/sign/${rest}/${x}?token=t` })));
-      return send(200, { signedURL: `/object/sign/${rest}?token=t` });
+      const tok = expired ? 'fresh' : 't';
+      if (j.paths) return send(200, j.paths.map((x) => ({ path: x, error: null, signedURL: `/object/sign/${rest}/${x}?token=${tok}` })));
+      return send(200, { signedURL: `/object/sign/${rest}?token=${tok}` });
     }
     // Signed uploads (photo drops): hand out a ticket and accept the file. Finalising is not faked here.
     if (p.startsWith('/storage/v1/object/upload/sign/')) { const rest = p.slice('/storage/v1/object/upload/sign/'.length); return req.method === 'POST' ? send(200, { url: `/object/upload/sign/${rest}?token=t` }) : send(200, { Key: rest }); }

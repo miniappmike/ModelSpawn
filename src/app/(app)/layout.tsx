@@ -6,6 +6,7 @@ import { getAppConfig } from "@/lib/app-config";
 import { modelChoices } from "@/lib/model-choices";
 import { GenerationTray } from "@/components/generation-tray";
 import { ImageViewer } from "@/components/image-viewer";
+import { StaleImageRefresher } from "@/components/stale-image-refresher";
 import { OutOfTokens } from "@/components/out-of-tokens";
 import { PaymentConfirmed } from "@/components/payment-confirmed";
 import { PasteRouter } from "@/components/paste-router";
@@ -57,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <HistoryLauncher />
         {generation && <GenerationTray />}
         <ImageViewer />
+        <StaleImageRefresher />
         <PasteRouter />
         <OutOfTokens />
         <PaymentConfirmed />
