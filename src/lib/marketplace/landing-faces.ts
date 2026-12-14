@@ -12,7 +12,7 @@ export interface LandingFace {
 const SIGNED_FOR_SECONDS = 2 * 3600;
 
 /**
- * The cover pictures of the newest models for sale, for the faces on the landing page's View Models button. Read with
+ * The cover pictures of the newest models for sale, for the row of faces above the landing page's View Models button. Read with
  * the public key and no cookies (so the landing page stays a cached page and the database's own rules decide what is
  * public); the service role only signs paths that came back that way. Empty when anything fails: the button then shows
  * without faces.

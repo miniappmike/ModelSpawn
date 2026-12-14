@@ -1,12 +1,34 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import type { LandingFace } from "@/lib/marketplace/landing-faces";
 import { cn } from "@/lib/utils";
 
-/**
- * The landing page's second call to action: a dark pill inside a glowing pink-to-iris ring, led by the covers of the
- * newest models for sale (none when there are none or they can't be read).
- */
-export function ViewModelsButton({ faces, className }: { faces: LandingFace[]; className?: string }) {
+/** A row of big overlapping round faces: the covers of the newest models for sale. Opens the Marketplace. */
+export function ModelFaces({ faces, className }: { faces: LandingFace[]; className?: string }) {
+  if (!faces.length) return null;
+  return (
+    <Link href="/marketplace" aria-label="View models for sale" className={cn("flex rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/20", className)}>
+      {faces.map((f, i) => (
+        // Signed storage links, so a plain img (next/image would need the storage host allowed).
+        <img
+          key={f.id}
+          src={f.url}
+          alt=""
+          width={62}
+          height={62}
+          className={cn(
+            "relative h-14 w-14 rounded-full border-[2.5px] border-white object-cover object-[50%_25%] shadow-[0_4px_12px_rgb(0_0_0/0.4)] sm:h-[62px] sm:w-[62px]",
+            i > 0 && "-ml-3.5 sm:-ml-4",
+          )}
+          style={{ zIndex: faces.length - i }}
+        />
+      ))}
+    </Link>
+  );
+}
+
+/** The landing page's second call to action, the same height as Join Now: a dark pill inside a glowing pink-to-iris ring. */
+export function ViewModelsButton({ className }: { className?: string }) {
   return (
     <span
       className={cn(
@@ -16,28 +38,10 @@ export function ViewModelsButton({ faces, className }: { faces: LandingFace[]; c
     >
       <Link
         href="/marketplace"
-        className={cn(
-          "inline-flex h-11 items-center gap-2.5 rounded-full bg-[#1c0610] pr-6 text-[15px] font-semibold text-white transition-colors duration-150 group-hover:bg-[#260814] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/20 active:scale-[0.98]",
-          faces.length ? "pl-1.5" : "pl-6",
-        )}
+        className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-[#1c0610] px-6 text-[15px] font-semibold text-white transition-colors duration-150 group-hover:bg-[#260814] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/20 active:scale-[0.98]"
       >
-        {faces.length > 0 && (
-          <span aria-hidden="true" className="flex">
-            {faces.map((f, i) => (
-              // Signed storage links, so a plain img (next/image would need the storage host allowed).
-              <img
-                key={f.id}
-                src={f.url}
-                alt=""
-                width={32}
-                height={32}
-                className={cn("relative h-8 w-8 rounded-full border-2 border-white object-cover object-[50%_20%]", i > 0 && "-ml-2.5")}
-                style={{ zIndex: faces.length - i }}
-              />
-            ))}
-          </span>
-        )}
         View Models
+        <ArrowRight aria-hidden="true" className="h-4 w-4" />
       </Link>
     </span>
   );

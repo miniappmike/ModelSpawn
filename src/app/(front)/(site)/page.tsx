@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Fingerprint, KeyRound, ScanFace, UserRoundPlus, WandSparkles, Syringe } from "lucide-react";
 import { FaqSection } from "@/components/front/faq";
 import { HeroCollage } from "@/components/front/hero-collage";
-import { ViewModelsButton } from "@/components/front/view-models-button";
+import { ModelFaces, ViewModelsButton } from "@/components/front/view-models-button";
 import { ClosingCta, FeatureCard, GLASS, IconBadge, JoinButton, SectionHeading } from "@/components/front/parts";
 import { landingFaces } from "@/lib/marketplace/landing-faces";
 import { FREE_CREDITS } from "@/lib/plans";
@@ -14,7 +14,7 @@ export const metadata = {
   alternates: { canonical: "/" },
 };
 
-// Rebuilt every half hour, so the faces on View Models follow new listings (their signed links last two hours).
+// Rebuilt every half hour, so the faces above View Models follow new listings (their signed links last two hours).
 export const revalidate = 1800;
 
 const FEATURES = [
@@ -31,7 +31,7 @@ const STEPS = [
 ];
 
 export default async function LandingPage() {
-  const faces = await landingFaces();
+  const faces = await landingFaces(5);
   return (
     <>
       {/* Headline on the left, the wall of pictures climbing up beside it. */}
@@ -46,9 +46,12 @@ export default async function LandingPage() {
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
               Create your AI model once. ModelSpawn writes the prompts, locks her identity into every picture, and scores any picture for likeness before you post.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <JoinButton arrow />
-              <ViewModelsButton faces={faces} />
+            <div className="mt-8 flex flex-col items-start gap-4">
+              <ModelFaces faces={faces} />
+              <div className="flex flex-wrap items-center gap-3">
+                <JoinButton arrow />
+                <ViewModelsButton />
+              </div>
             </div>
             <p className="mt-4 text-sm text-white/70">{FREE_CREDITS} free tokens when you join. No card needed.</p>
           </div>
