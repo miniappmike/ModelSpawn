@@ -8,6 +8,7 @@ import { MarketCard } from "@/components/marketplace/market-card";
 import { MarketGrid } from "@/components/marketplace/market-grid";
 import { SortControl, TabPills, ViewToggle } from "@/components/marketplace/market-controls";
 import { MarketProgress } from "@/components/marketplace/market-progress";
+import { listingPath } from "@/lib/marketplace/slug";
 import { marketQuery, sortListings, type ListingStat, type MarketCounts, type PublicListing, type SortKey, type ViewMode } from "@/lib/marketplace/view";
 
 type Tab = "available" | "sold";
@@ -72,7 +73,7 @@ export function MarketBrowser({
   const onActive = useCallback((i: number) => setActive(i), []);
   const edge = (i: number) => (dir: -1 | 1) => api.current?.scrollToIndex(i + dir);
   // Persona links remember where you came from, so the back arrow returns to the same tab, sort and view.
-  const hrefFor = (l: PublicListing) => `/marketplace/${l.id}${marketQuery({ tab, sort, view }) || ""}`;
+  const hrefFor = (l: PublicListing) => `${listingPath(l)}${marketQuery({ tab, sort, view }) || ""}`;
 
   return (
     <div>

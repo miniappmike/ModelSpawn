@@ -26,7 +26,7 @@ import { getUserTextClient } from "@/lib/ai/text-client";
 import { askJson } from "@/lib/ai/json";
 import { listingPitchPrompt, parseListingPitch } from "@/lib/ai/prompts/listing-pitch";
 import type { CharacterProfile } from "@/lib/characters";
-import { holdIsLive, loadListing, mustNotBeSold, revalidateListing as revalidate, savePrice, type ListingRow } from "@/lib/marketplace/listing-core";
+import { holdIsLive, loadListing, mustNotBeSold, revalidateListing as revalidate, savePrice, syncListingSlug, type ListingRow } from "@/lib/marketplace/listing-core";
 
 /**
  * The admin "List on marketplace" actions. Listing columns like profile_snapshot and full_assets are hidden from every
@@ -119,6 +119,8 @@ export async function updateListingDetails(
       .update({ name: parsed.data.name, price_cents: parsed.data.priceCents, public_profile: parsed.data.publicProfile })
       .eq("id", id);
     if (error) throw new ActionError(friendly(error.message));
+    // A live listing's address follows her name (the old address redirects). Drafts get one when published.
+    if (l.status !== "draft") await syncListingSlug(id, parsed.data.name);
     revalidate(l.source_character_id);
     return {};
   });
@@ -245,7 +247,7 @@ export async function reorderPreviews(listingId: string, orderedImageIds: string
  * files are copied into the locked-down assets bucket and the profile text is frozen, so later edits to the character
  * never change what a buyer receives. Publishing again (Update listing) takes a fresh snapshot.
  */
-export async function publishListing(listingId: string): Promise<Result> {
+export async function publishListing(listingId: string): Promise<Result<{ slug: string | null }>> {
   return run(async (adminId) => {
     const id = parseId(listingId);
     const l = await loadListing(id);
@@ -285,8 +287,9 @@ export async function publishListing(listingId: string): Promise<Result> {
       .update({ full_assets: fullAssets, profile_snapshot: snapshot, status: "available" })
       .eq("id", id);
     if (error) throw new ActionError(friendly(error.message));
+    const slug = await syncListingSlug(id, l.name);
     revalidate(l.source_character_id);
-    return {};
+    return { slug };
   });
 }
 

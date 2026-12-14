@@ -105,7 +105,7 @@ describe("digitsOf", () => {
 });
 
 const L = (id: string, o: Partial<PublicListing> = {}): PublicListing => ({
-  id, name: id, priceCents: 2900, status: "available", state: "available", holdActive: false, publishedAt: "2026-01-10T00:00:00Z",
+  id, slug: null, name: id, priceCents: 2900, status: "available", state: "available", holdActive: false, publishedAt: "2026-01-10T00:00:00Z",
   soldAt: null, tagline: "", bio: "", tags: [], images: [], ...o,
 });
 const S = (views: number, likes: number, rank: number | null): ListingStat => ({ views, likes, rank });

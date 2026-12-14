@@ -5,6 +5,8 @@ import type { ListingStatus } from "./listing-input";
 /** One persona as the public sees it. Only the columns anyone may read, plus signed preview image links. */
 export interface PublicListing {
   id: string;
+  /** Her readable address (/marketplace/<slug>); null until she is published after migration 0044. */
+  slug: string | null;
   name: string;
   priceCents: number;
   /** The raw database status. A reservation whose hold ran out is still "reserved" here; use `state` for display. */
