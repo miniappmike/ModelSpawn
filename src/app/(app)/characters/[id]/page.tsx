@@ -1,3 +1,4 @@
+import { ViewGalleryButton } from "@/components/view-gallery-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -103,13 +104,17 @@ export default async function EditCharacterPage({
   const gallery = [
     ...c.reference_paths.map((p, i) => ({ path: p, label: i === 0 ? "Cover" : `Reference ${i + 1}` })),
   ].filter((x): x is { path: string; label: string } => !!x.path && !!urls[x.path]);
+  const viewerGallery = gallery.map((g) => ({ url: urls[g.path], title: `${c.name}: ${g.label}` }));
   const strip = gallery.length ? (
     <ul className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]" aria-label={`${c.name}'s images, scroll sideways`}>
-      {gallery.map((g) => (
+      {gallery.map((g, i) => (
         <li key={g.path} className="group relative w-36 shrink-0 snap-start overflow-hidden rounded-2xl ring-1 ring-white/10 sm:w-44">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={urls[g.path]} alt={g.label} className="aspect-[3/4] w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />
-          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2 pt-6 text-xs font-semibold text-white">{g.label}</span>
+          {/* Opens the full-screen viewer; the arrow keys step through her other reference photos. */}
+          <ViewGalleryButton images={viewerGallery} index={i} label={`View ${g.label} full size`} className="block w-full cursor-zoom-in text-left">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={urls[g.path]} alt={g.label} className="aspect-[3/4] w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2 pt-6 text-xs font-semibold text-white">{g.label}</span>
+          </ViewGalleryButton>
         </li>
       ))}
     </ul>
