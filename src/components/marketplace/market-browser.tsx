@@ -99,7 +99,7 @@ export function MarketBrowser({
   return (
     <div>
       <header className="mx-auto flex max-w-2xl lg:max-w-3xl flex-col items-center text-center max-sm:w-full">
-        <MarketProgress initial={counts} avatars={listings.filter((l) => l.state === "available" && l.images[0]).slice(0, 4).map((l) => l.images[0].url)} />
+        <MarketProgress initial={counts} avatars={listings.filter((l) => l.state === "available" && (l.avatar || l.images[0])).slice(0, 4).map((l) => l.avatar ?? l.images[0].url)} />
         <h1 className="mt-4 hidden font-poster text-[clamp(2.5rem,5vw,4rem)] leading-none tracking-wide text-neutral-50 uppercase sm:block">Marketplace</h1>
         <p className="mt-3 text-sm leading-relaxed text-neutral-400 [text-wrap:balance] sm:mt-2.5 sm:text-[15px]">
           One-of-a-kind fictional personas, each sold to exactly one owner.
@@ -184,9 +184,9 @@ export function MarketBrowser({
                 >
                   <span className={cn("relative rounded-full p-[3px] transition-all duration-300", i === active ? "bg-gradient-to-tr from-brand-500 via-brand-300 to-iris-400 scale-105" : "bg-neutral-700 group-hover:bg-neutral-500")}>
                     <span className="block h-[3.25rem] w-[3.25rem] overflow-hidden rounded-full border-2 border-neutral-950 bg-neutral-800">
-                      {l.images[0] && (
+                      {(l.avatar || l.images[0]) && (
                         // eslint-disable-next-line @next/next/no-img-element -- signed storage link
-                        <img src={l.images[0].url} alt="" loading="lazy" draggable={false} className={cn("h-full w-full object-cover", l.state === "sold" && "saturate-50")} />
+                        <img src={l.avatar ?? l.images[0].url} alt="" loading="lazy" draggable={false} className={cn("h-full w-full object-cover", l.state === "sold" && "saturate-50")} />
                       )}
                     </span>
                     <span className="absolute -right-0.5 -bottom-0.5 flex h-[1.15rem] w-[1.15rem] items-center justify-center rounded-full border-2 border-neutral-950 bg-neutral-100 text-neutral-900">

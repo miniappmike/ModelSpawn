@@ -4,6 +4,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import type { MarketCounts, PublicListing } from "./view";
 import { videoUrlFor } from "./video";
+import { avatarsFor } from "./avatar";
 import { compareFor, previewSourceOf } from "./listing-input";
 import { isSlug, isUuid } from "./slug";
 import { readLooks } from "./looks";
@@ -104,10 +105,10 @@ export async function listPublicListings(): Promise<PublicListing[]> {
   let { data, error } = await read(COLUMNS);
   if (missingSlugs(error)) ({ data, error } = await read(BASE_COLUMNS));
   const rows = (data ?? []) as unknown as Row[];
-  const images = await imagesFor(rows.map((r) => r.id));
+  const [images, avatars] = await Promise.all([imagesFor(rows.map((r) => r.id)), avatarsFor(rows.map((r) => r.id))]);
   const list = rows.flatMap((r) => {
     const l = toPublic(r, images.get(r.id) ?? []);
-    return l ? [l] : [];
+    return l ? [{ ...l, avatar: avatars.get(r.id)?.url ?? null }] : [];
   });
   const time = (l: PublicListing) => new Date((l.state === "sold" ? l.soldAt : l.publishedAt) ?? 0).getTime();
   return list.sort((a, b) => (a.state === b.state ? time(b) - time(a) : a.state === "available" ? -1 : 1));
@@ -150,7 +151,8 @@ export async function getPublicListing(id: string): Promise<PublicListing> {
   if (!listing) notFound();
   // Only now, once the row came back through the public rules: the video's path and her full files are hidden from
   // API users. Only the number of reference photos the buyer gets is read, never the files or their paths.
-  return { ...listing, video: await videoUrlFor(id), references: { total: await referenceCount(id), shown: shownRefs.get(id) ?? 0 } };
+  const avatar = (await avatarsFor([id])).get(id)?.url ?? null;
+  return { ...listing, avatar, video: await videoUrlFor(id), references: { total: await referenceCount(id), shown: shownRefs.get(id) ?? 0 } };
 }
 
 /** How many are available and sold, straight from the database function (exact, even for signed-out visitors). */

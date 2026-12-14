@@ -33,6 +33,7 @@ import {
 import type { EditorListing } from "@/lib/marketplace/admin-data";
 import type { LookLibrary, Looks } from "@/lib/marketplace/looks";
 import { LookPicker } from "@/components/marketplace/look-picker";
+import { ListingAvatarPicker } from "@/components/marketplace/listing-avatar-picker";
 import { savedAgo } from "@/lib/marketplace/view";
 import { listingPath, splitName } from "@/lib/marketplace/slug";
 import {
@@ -328,6 +329,7 @@ function EditorBody({
             <Input id="listing-last-name" className="h-11" value={last} maxLength={60} autoComplete="off" onChange={(e) => setLast(e.target.value)} />
           </div>
         </div>
+        <ListingAvatarPicker listingId={listing.id} avatar={listing.avatar} characterPhoto={ownImages.find((x) => x.which === "profile_photo")?.url ?? null} disabled={locked} />
         <div className="grid gap-1.5">
           <Label htmlFor="listing-tagline">Tagline</Label>
           <Input id="listing-tagline" className="h-11" value={tagline} maxLength={120} placeholder="One short line that sells her" onChange={(e) => setTagline(e.target.value)} />
