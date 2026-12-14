@@ -124,6 +124,7 @@ export function PersonaDetail({
     <div className="animate-fade-in">
       <Link
         href={backHref}
+        scroll={false}
         aria-label="Back to the marketplace"
         className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-full border border-neutral-700 bg-neutral-900/90 text-neutral-100 shadow-lg transition-all hover:border-neutral-500 hover:bg-neutral-800 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 max-sm:hidden"
       >
@@ -135,6 +136,7 @@ export function PersonaDetail({
         <div className="relative overflow-x-clip lg:sticky lg:top-28 lg:self-start">
           <Link
             href={backHref}
+            scroll={false}
             aria-label="Back to the marketplace"
             className="absolute top-2 left-0 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-neutral-700 bg-neutral-900/90 text-neutral-100 shadow-lg backdrop-blur transition-all active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:hidden"
           >

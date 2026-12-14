@@ -32,6 +32,7 @@ export function useSelection(all: string[]) {
     return n;
   }), []);
   const drop = useCallback((ids: string[]) => setPicked((s) => new Set([...s].filter((x) => !ids.includes(x)))), []);
+  const clear = useCallback(() => setPicked(new Set()), []);
   return {
     // Only ids still on screen count, so a deleted or paged-away image never lingers in the selection.
     picked: all.filter((id) => picked.has(id)),
@@ -39,7 +40,7 @@ export function useSelection(all: string[]) {
     toggle,
     drop,
     selectAll: () => setPicked(new Set(all)),
-    clear: () => setPicked(new Set()),
+    clear,
   };
 }
 

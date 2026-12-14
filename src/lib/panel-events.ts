@@ -63,3 +63,12 @@ export const GENERATION_DELETED_EVENT = "modelspawn:generation-deleted";
 export function generationDeleted(id: string) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(GENERATION_DELETED_EVENT, { detail: id }));
 }
+
+/** The Library's Refresh button asks the grid to load page 1 again (images finished on another device show up). */
+export const LIBRARY_REFRESH_EVENT = "modelspawn:library-refresh";
+/** The grid's answer: how many images are newer than the ones it had, or ok false when loading failed. */
+export const LIBRARY_REFRESHED_EVENT = "modelspawn:library-refreshed";
+export interface LibraryRefreshed {
+  ok: boolean;
+  newCount: number;
+}

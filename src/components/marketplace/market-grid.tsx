@@ -19,17 +19,20 @@ export function MarketGrid({
   stats,
   isAdmin,
   hrefFor,
+  still = false,
 }: {
   listings: PublicListing[];
   likes: Record<string, { likes: number; liked: boolean }>;
   stats: Record<string, ListingStat>;
   isAdmin: boolean;
   hrefFor: (l: PublicListing) => string;
+  /** Skip the fade-in (coming back to the page, where the cards should just be there). */
+  still?: boolean;
 }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 min-[1440px]:grid-cols-5!">
       {listings.map((l, i) => (
-        <li key={l.id} className="animate-fade-up min-w-0" style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}>
+        <li key={l.id} className={cn("min-w-0", !still && "animate-fade-up")} style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}>
           <GridCard listing={l} likes={likes[l.id] ?? { likes: 0, liked: false }} stat={stats[l.id] ?? { views: 0, likes: 0, rank: null }} isAdmin={isAdmin} href={hrefFor(l)} eager={i < 5} />
         </li>
       ))}

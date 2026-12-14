@@ -28,6 +28,7 @@ export function MarketCard({
   index,
   href,
   primary = true,
+  still = false,
 }: {
   listing: PublicListing;
   likes: { likes: number; liked: boolean };
@@ -37,6 +38,8 @@ export function MarketCard({
   index: number;
   /** Where the card opens (the persona page, remembering the tab, sort and view). */
   href: string;
+  /** Skip the fade-in (coming back to the page, where the card should just be there). */
+  still?: boolean;
   /** False for the repeated copies the looping carousel draws: only one copy may own the page-transition names. */
   primary?: boolean;
 }) {
@@ -49,7 +52,7 @@ export function MarketCard({
   // Her profile photo when she has one, else her cover.
   const face = listing.avatar ?? cover;
   return (
-    <div className="animate-fade-up" style={{ animationDelay: `${Math.min(index, 6) * 70}ms` }}>
+    <div className={still ? undefined : "animate-fade-up"} style={{ animationDelay: `${Math.min(index, 6) * 70}ms` }}>
       <article
         className={cn("group relative aspect-[3/4.4] overflow-hidden rounded-[2rem] bg-neutral-900 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.95)] ring-1 ring-white/10", CARD_WIDTH)}
         aria-label={listing.name}

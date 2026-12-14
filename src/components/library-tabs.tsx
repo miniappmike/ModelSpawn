@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -6,10 +7,11 @@ const TABS = [
   { id: "prompts", label: "Prompts", href: "/library?tab=prompts" },
 ] as const;
 
-/** Images and Prompts, the Library's two tabs. */
-export function LibraryTabs({ tab }: { tab: "images" | "prompts" }) {
+/** Images and Prompts, the Library's two tabs. `action` sits at the right end of the tab line (the Refresh icon). */
+export function LibraryTabs({ tab, action }: { tab: "images" | "prompts"; action?: ReactNode }) {
   return (
-    <div role="tablist" aria-label="Library" className="mt-5 flex gap-1 border-b border-neutral-800">
+    <div className="mt-5 flex items-end border-b border-neutral-800">
+      <div role="tablist" aria-label="Library" className="flex gap-1">
       {TABS.map((t) => (
         <Link
           key={t.id}
@@ -24,6 +26,8 @@ export function LibraryTabs({ tab }: { tab: "images" | "prompts" }) {
           {t.label}
         </Link>
       ))}
+      </div>
+      {action}
     </div>
   );
 }
