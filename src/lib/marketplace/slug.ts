@@ -44,3 +44,10 @@ export function freeSlug(name: string, taken: Iterable<string>): string {
 export function listingPath(l: { id: string; slug?: string | null }): string {
   return `/marketplace/${l.slug || l.id}`;
 }
+
+/** "Anastasia Valentina Montgomery-Rousseau" -> ["Anastasia", "Valentina Montgomery-Rousseau"]. */
+export function splitName(name: string): [string, string] {
+  const n = name.trim().replace(/\s+/g, " ");
+  const i = n.indexOf(" ");
+  return i < 0 ? [n, ""] : [n.slice(0, i), n.slice(i + 1)];
+}

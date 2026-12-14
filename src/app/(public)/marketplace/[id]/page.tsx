@@ -4,7 +4,7 @@ import { PersonaDetail } from "@/components/marketplace/persona-detail";
 import { entitlements } from "@/lib/entitlements";
 import { getLikeStates } from "@/lib/marketplace/likes";
 import { getListingStats } from "@/lib/marketplace/stats";
-import { marketQuery, parseSort, parseView } from "@/lib/marketplace/view";
+import { marketQuery, parseFilter, parseSort, parseView } from "@/lib/marketplace/view";
 import { getPublicListing, resolveListingKey } from "@/lib/marketplace/public-data";
 import { listingPath } from "@/lib/marketplace/slug";
 import { jsonLdScript, listingDescription, listingJsonLd, listingKeywords, listingTitle } from "@/lib/marketplace/listing-seo";
@@ -40,12 +40,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
 }
 
-export default async function PersonaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sort?: string; view?: string }> }) {
-  const [{ id: key }, { tab, sort, view }] = await Promise.all([params, searchParams]);
+export default async function PersonaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ id: key }, sp] = await Promise.all([params, searchParams]);
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const [tab, sort, view] = [one(sp.tab), one(sp.sort), one(sp.view)];
+  const filter = parseFilter(sp);
   const found = await resolveListingKey(key);
   if (!found) notFound();
   if (found.redirect && found.slug) {
-    permanentRedirect(`/marketplace/${found.slug}${marketQuery({ tab: tab === "sold" ? "sold" : "available", sort: parseSort(sort), view: parseView(view) }) || ""}`);
+    permanentRedirect(`/marketplace/${found.slug}${marketQuery({ tab: tab === "sold" ? "sold" : "available", sort: parseSort(sort), view: parseView(view), filter }) || ""}`);
   }
   const id = found.id;
   const listing = await getPublicListing(id);
@@ -62,7 +65,7 @@ export default async function PersonaPage({ params, searchParams }: { params: Pr
   const editHref = isAdmin ? await adminClient().from("marketplace_listings").select("source_character_id").eq("id", id).maybeSingle().then(({ data }) => (data?.source_character_id ? `/characters/${data.source_character_id}?list=1#marketplace` : null), () => null) : null;
   const backTab = tab === "sold" || listing.state === "sold" ? "sold" : "available";
   // The back arrow returns to the same tab, sort and view the shopper came from.
-  const backHref = `/marketplace${marketQuery({ tab: backTab, sort: parseSort(sort), view: parseView(view) })}`;
+  const backHref = `/marketplace${marketQuery({ tab: backTab, sort: parseSort(sort), view: parseView(view), filter })}`;
   const shareImage = listing.images.length ? `${SITE_URL}${listingPath(listing)}/share-image` : null;
   return (
     <>

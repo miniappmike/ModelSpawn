@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
+import { listingPath } from "@/lib/marketplace/slug";
+import { SharePopover } from "@/components/marketplace/share-popover";
 import { BookmarkIcon, ShareIcon } from "@/components/icons";
 import { BuyButton } from "@/components/marketplace/buy-button";
 import { PersonaCheckout } from "@/components/marketplace/persona-checkout";
@@ -49,8 +52,15 @@ export function PersonaActions({
     show(isSaved ? "Saved on this device." : "Removed from saved.");
   }
 
+  const [shareOpen, setShareOpen] = useState(false);
+  const closeShare = useCallback(() => setShareOpen(false), []);
   async function share() {
-    const url = window.location.href.split("?")[0];
+    const url = `${window.location.origin}${listingPath(listing)}`;
+    // Mouse and trackpad screens get the pop-up (copy, X, Reddit, Telegram); touch screens get the device's share sheet.
+    if (window.matchMedia("(pointer: fine)").matches) {
+      setShareOpen((o) => !o);
+      return;
+    }
     try {
       if (navigator.share) {
         await navigator.share({ title: `${listing.name} on ModelSpawn`, url });
@@ -70,7 +80,7 @@ export function PersonaActions({
   return (
     <>
       {/* items-start: the Buy panel opens under the button and the round buttons stay beside it. */}
-      <div className="flex items-start gap-2.5">
+      <div className="relative flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
           {listing.state === "sold" ? (
             <BuyButton listingId={listing.id} sold signedIn={signedIn} label="Sold" onBuy={() => {}} />
@@ -80,9 +90,17 @@ export function PersonaActions({
           )}
         </div>
         <HeartButton listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} variant="solid" className="!h-12 !min-w-12" />
-        <button type="button" onClick={share} aria-label={`Share ${listing.name}`} className={roundBtn}>
+        <button type="button" onClick={share} aria-label={`Share ${listing.name}`} aria-expanded={shareOpen} className={cn(roundBtn, shareOpen && "border-brand-500 bg-brand-500/15")}>
           <ShareIcon className="h-5 w-5" />
         </button>
+        {shareOpen && (
+          <SharePopover
+            name={listing.name}
+            url={`${typeof window === "undefined" ? "" : window.location.origin}${listingPath(listing)}`}
+            onClose={closeShare}
+            onCopied={(ok) => show(ok ? "Link copied." : "Copy the address from your browser's bar.")}
+          />
+        )}
         <button type="button" onClick={toggleSave} aria-pressed={saved} aria-label={saved ? `Remove ${listing.name} from saved` : `Save ${listing.name}`} className={roundBtn}>
           <BookmarkIcon className="h-5 w-5" filled={saved} />
         </button>

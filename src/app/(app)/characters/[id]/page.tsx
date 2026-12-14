@@ -14,9 +14,10 @@ import { referenceList } from "@/lib/character-images";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 import { selectCharacter } from "@/lib/sheet-pack";
 import { MAX_X_REFERENCES } from "@/lib/reference-limits";
-import type { CharacterProfile } from "@/lib/characters";
+import { fullName, type CharacterProfile } from "@/lib/characters";
+import { isUuid } from "@/lib/marketplace/slug";
 import { ListingEditor, type OwnImage } from "@/components/listing-editor";
-import { loadEditorListing } from "@/lib/marketplace/admin-data";
+import { loadEditorListing, loadLookLibrary } from "@/lib/marketplace/admin-data";
 import { updateCharacter } from "../actions";
 import { DeleteCharacterButton } from "@/components/character-card-actions";
 import { PhoneCard } from "@/components/phone-card";
@@ -73,6 +74,10 @@ export default async function EditCharacterPage({
   const buildCredits = (await hasOwnAiKey(supabase, user.id)) ? null : PROFILE_BUILD_CREDITS;
   // X Reference (placeholder): read on its own, so the page still opens before migration 0036/0037 is run.
   const { data: xRow } = await supabase.from("characters").select("x_reference_paths").eq("id", id).maybeSingle();
+  // Last name: read on its own too, so the page opens before migration 0044 is run.
+  const { data: lastRow } = await supabase.from("characters").select("last_name").eq("id", id).maybeSingle();
+  const lastName = (lastRow as { last_name?: string | null } | null)?.last_name ?? null;
+  const shownName = fullName({ name: c.name, last_name: lastName });
   const xRefs = ((xRow as { x_reference_paths?: string[] | null } | null)?.x_reference_paths ?? []).slice(0, MAX_X_REFERENCES);
   const phone = await loadPhone(supabase, c.id);
   const urls = await signedUrlMap(supabase, [c.profile_photo_path, c.face_sheet_path, c.body_sheet_path, ...c.reference_paths, ...xRefs, phone.path]);
@@ -80,7 +85,7 @@ export default async function EditCharacterPage({
 
   // The marketplace panel is for admins only. The listing data is read with the service role, after this admin check.
   const isAdmin = (await entitlements.planOf(user.id)) === "admin";
-  const listing = isAdmin ? await loadEditorListing(c.id) : null;
+  const [listing, library] = isAdmin ? await Promise.all([loadEditorListing(c.id), loadLookLibrary()]) : [null, null];
   // A draft that was never published doesn't take over her page: Edit is her normal profile. The marketplace panel shows
   // when the person pressed List (?list=1) or the listing is live, reserved, delisted or sold.
   const showListing = isAdmin && (listParam === "1" || (!!listing && listing.status !== "draft"));
@@ -138,7 +143,7 @@ export default async function EditCharacterPage({
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-300">Edit character</p>
-            <h1 className="truncate font-display text-3xl font-bold text-neutral-50 sm:text-4xl">{c.name}</h1>
+            <h1 className="truncate font-display text-3xl font-bold text-neutral-50 sm:text-4xl">{shownName}</h1>
             {profile.identity_line && <p className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-neutral-400">{profile.identity_line}</p>}
             <ul className="mt-1 flex flex-wrap gap-2">
               {chips.map((x) => (
@@ -163,13 +168,14 @@ export default async function EditCharacterPage({
         </p>
       )}
 
-      {showListing && (
+      {showListing && library && (
         <ListingEditor
           characterId={c.id}
           characterName={c.name}
           listing={listing}
           hasAssets={!!c.face_sheet_path || !!c.body_sheet_path || c.reference_paths.length > 0}
           ownImages={ownImages}
+          library={library}
         />
       )}
 
@@ -228,13 +234,14 @@ export default async function EditCharacterPage({
         <Card title="Details and profile" sub="Every prompt describes her from this." className="lg:sticky lg:top-28">
           <CharacterForm
             action={updateCharacter.bind(null, c.id)}
-            initial={{ ...c, profile }}
+            initial={{ ...c, last_name: lastName, profile }}
             submitLabel="Save character"
             characterId={c.id}
             canBuildProfile={referenceList(c).length > 0}
             buildCredits={buildCredits}
             buildsTotal={FREE_LIMITS.profile_builds}
             fromWizard={from === "wizard"}
+            marketLink={isAdmin ? { path: listing && listing.status !== "draft" && !isUuid(listing.path.split("/").pop() ?? "") ? listing.path : null } : undefined}
           />
         </Card>
       </div>

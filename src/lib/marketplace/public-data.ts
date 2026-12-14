@@ -6,6 +6,7 @@ import type { MarketCounts, PublicListing } from "./view";
 import { videoUrlFor } from "./video";
 import { compareFor, previewSourceOf } from "./listing-input";
 import { isSlug, isUuid } from "./slug";
+import { readLooks } from "./looks";
 
 // Only these columns may be read by the public (the database refuses any other), so they are named out loud.
 const BASE_COLUMNS = "id, name, price_cents, currency, status, reserved_until, published_at, sold_at, public_profile";
@@ -24,7 +25,7 @@ type Row = {
   reserved_until: string | null;
   published_at: string | null;
   sold_at: string | null;
-  public_profile: { tagline?: string; bio?: string; tags?: string[]; compareCents?: number | null } | null;
+  public_profile: { tagline?: string; bio?: string; tags?: string[]; looks?: unknown; compareCents?: number | null } | null;
 };
 
 const SIGNED_FOR_SECONDS = 3600;
@@ -48,6 +49,7 @@ function toPublic(r: Row, images: PublicListing["images"]): PublicListing | null
     tagline: typeof p.tagline === "string" ? p.tagline : "",
     bio: typeof p.bio === "string" ? p.bio : "",
     tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [],
+    looks: readLooks(p.looks),
     images,
     compareCents: compareFor(typeof p.compareCents === "number" ? p.compareCents : null),
   };

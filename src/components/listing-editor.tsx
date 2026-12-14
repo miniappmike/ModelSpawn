@@ -20,6 +20,7 @@ import {
   getOrCreateDraft,
   publishListing,
   discardDraft,
+  discardListingChanges,
   removePreview,
   removePreviewVideo,
   reorderPreviews,
@@ -30,6 +31,9 @@ import {
   suggestListingCopy,
 } from "@/app/(app)/characters/[id]/listing-actions";
 import type { EditorListing } from "@/lib/marketplace/admin-data";
+import type { LookLibrary, Looks } from "@/lib/marketplace/looks";
+import { LookPicker } from "@/components/marketplace/look-picker";
+import { savedAgo } from "@/lib/marketplace/view";
 import {
   MAX_PREVIEWS,
   MAX_PREVIEW_UPLOAD_BYTES,
@@ -71,12 +75,15 @@ export function ListingEditor({
   listing,
   hasAssets,
   ownImages,
+  library,
 }: {
   characterId: string;
   characterName: string;
   listing: EditorListing | null;
   hasAssets: boolean;
   ownImages: OwnImage[];
+  /** Every look used on a listing so far, with counts (Hair color, Skin tone, Eye color). */
+  library: LookLibrary;
 }) {
   const router = useRouter();
   const { toast, show } = useToast();
@@ -123,7 +130,7 @@ export function ListingEditor({
   }
 
   // Re-mount the form when the saved data changes underneath it (after a save, publish or reorder).
-  const formKey = `${listing.id}:${listing.status}:${listing.priceCents}:${listing.name}:${JSON.stringify(listing.publicProfile)}`;
+  const formKey = `${listing.id}:${listing.status}:${listing.priceCents}:${listing.name}:${JSON.stringify(listing.publicProfile)}:${listing.draft?.savedAt ?? ""}`;
   return wrap(
     <EditorBody
       key={formKey}
@@ -131,6 +138,7 @@ export function ListingEditor({
       listing={listing}
       hasAssets={hasAssets}
       ownImages={ownImages}
+      library={library}
       busy={busy}
       act={act}
       setError={setError}
@@ -145,6 +153,7 @@ function EditorBody({
   listing,
   hasAssets,
   ownImages,
+  library,
   busy,
   act,
   setError,
@@ -153,12 +162,16 @@ function EditorBody({
   listing: EditorListing;
   hasAssets: boolean;
   ownImages: OwnImage[];
+  library: LookLibrary;
   busy: boolean;
   act: Act;
   setError: (e: string | undefined) => void;
 }) {
-  const pp = listing.publicProfile;
-  const [name, setName] = useState(listing.name);
+  // A live listing's saved-but-unpublished edits fill the form; shoppers still see listing.publicProfile.
+  const pp = listing.draft?.publicProfile ?? listing.publicProfile;
+  const savedName = listing.draft?.name ?? listing.name;
+  const [name, setName] = useState(savedName);
+  const [looks, setLooks] = useState<Looks>(pp.looks ?? {});
   const [price, setPrice] = useState(centsToDollars(listing.priceCents));
   const [tagline, setTagline] = useState(pp.tagline ?? "");
   const [bio, setBio] = useState(pp.bio ?? "");
@@ -175,8 +188,11 @@ function EditorBody({
   const deal = priceCents !== null ? dealPercent(priceCents, compareFor(compareCents)) : null;
 
   const savedTags = pp.tags ?? [];
+  const onShow = listing.status !== "draft";
+  const savedLooks = pp.looks ?? {};
   const dirty =
-    name !== listing.name ||
+    name !== savedName ||
+    JSON.stringify(looks) !== JSON.stringify(savedLooks) ||
     (priceCents ?? -1) !== listing.priceCents ||
     tagline !== (pp.tagline ?? "") ||
     bio !== (pp.bio ?? "") ||
@@ -204,7 +220,7 @@ function EditorBody({
   function saveDetails() {
     if (priceCents === null) return setError("Enter the price in dollars, like 29.00.");
     if (compare.trim() && compareCents === null) return setError("Enter what other sites charge in dollars, like 249, or leave it empty.");
-    act(() => updateListingDetails(listing.id, { name, priceCents, publicProfile: { tagline, bio, tags, compareCents } }), "Saved");
+    act(() => updateListingDetails(listing.id, { name, priceCents, publicProfile: { tagline, bio, tags, looks, compareCents } }), onShow ? "Draft saved. Shoppers still see her live page." : "Draft saved");
   }
 
   // The AI reads her header and writes an "AI ..." tagline and a short bio; the fields fill, nothing is saved yet.
@@ -228,6 +244,7 @@ function EditorBody({
     <>
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${STATUS[listing.status].tone}`}>{STATUS[listing.status].label}</span>
+        {listing.draft && <span className="rounded-full bg-brand-500/15 px-2.5 py-1 text-xs font-semibold text-brand-300 ring-1 ring-brand-500/30">Unpublished changes</span>}
         {/* Delist / Relist right by the status. The price already has its own field below, so the inline editor is off here. */}
         {(live || listing.status === "reserved" || listing.status === "delisted") && (
           <AdminListingControls
@@ -293,8 +310,9 @@ function EditorBody({
           <Textarea id="listing-bio" rows={4} value={bio} maxLength={1200} placeholder="A few sentences about her look and personality" onChange={(e) => setBio(e.target.value)} />
           <span className="text-right text-xs text-neutral-500">{bio.length}/1200</span>
         </div>
+        <LookPicker library={library} value={looks} onChange={setLooks} disabled={locked} />
         <div className="grid gap-1.5">
-          <Label htmlFor="listing-tags">Tags</Label>
+          <Label htmlFor="listing-tags">Other tags</Label>
           <div className="flex flex-wrap gap-1.5">
             {tags.map((t) => (
               <span key={t} className="inline-flex items-center gap-1 rounded-full bg-neutral-800 py-1 pl-3 pr-1 text-xs text-neutral-200">
@@ -337,7 +355,7 @@ function EditorBody({
           <p className="text-xs text-neutral-500">Shown beside her tagline. Leave empty to compare with {"$" + centsToDollars(DEFAULT_COMPARE_CENTS).replace(/\.00$/, "")}, the lowest price of a model on Famebase.</p>
         </div>
         <Button type="button" variant="secondary" className="h-11 max-sm:w-full sm:w-fit" disabled={!dirty || busy} onClick={saveDetails}>
-          {busy ? "Saving..." : "Save changes"}
+          {busy ? "Saving..." : "Save draft"}
         </Button>
       </fieldset>
 
@@ -350,17 +368,40 @@ function EditorBody({
 
       {!sold && (
         <div className="grid gap-2 border-t border-neutral-800 pt-4">
+          {listing.draft && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-brand-500/35 bg-brand-500/[0.07] p-3.5">
+              <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-400" />
+              <div className="grid gap-0.5">
+                <span className="text-sm font-semibold text-neutral-100">Draft saved {savedAgo(listing.draft.savedAt)}</span>
+                <span className="text-xs text-neutral-400">Shoppers still see her live page. Your changes go public when you press Update listing.</span>
+              </div>
+            </div>
+          )}
           <Button
             className="h-11 max-sm:w-full sm:w-fit"
             disabled={!canPublish}
             onClick={() => {
               // A first publish puts her in front of every shopper, so it asks first; leaving without it keeps her a regular character.
               if (!live && !window.confirm(`Publish ${listing.name || "her"} to the marketplace for ${centsToDollars(listing.priceCents) ? "$" + centsToDollars(listing.priceCents) : "her price"}? Shoppers will see her small watermarked pictures and profile right away.`)) return;
-              act(() => publishListing(listing.id), { text: live ? "Listing updated" : "Published to the marketplace", link: { href: `/marketplace/${listing.id}`, label: "View her page" } });
+              act(() => publishListing(listing.id), { text: live ? "Listing updated" : "Published to the marketplace", link: { href: listing.path, label: "View her page" } });
             }}
           >
             {busy ? "Working..." : live ? "Update listing" : "Publish to marketplace"}
           </Button>
+          {listing.draft && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 text-neutral-300 max-sm:w-full sm:w-fit"
+              disabled={busy}
+              onClick={() => {
+                if (!window.confirm("Discard your unpublished changes? Her live page stays as it is.")) return;
+                act(() => discardListingChanges(listing.id), "Changes discarded");
+              }}
+            >
+              Discard changes
+            </Button>
+          )}
           {listing.status === "draft" && (
             <Button
               type="button"

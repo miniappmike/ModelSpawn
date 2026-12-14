@@ -15,7 +15,7 @@ export function TabPills<T extends string>({
   value,
   onChange,
 }: {
-  tabs: { key: T; label: string; count: number }[];
+  tabs: { key: T; label: string; count: number; accent?: boolean }[];
   value: T;
   onChange: (t: T) => void;
 }) {
@@ -38,7 +38,7 @@ export function TabPills<T extends string>({
             )}
           >
             {t.label}
-            <span className={cn("rounded-full px-1.5 py-px text-xs font-semibold tabular-nums", on ? "bg-neutral-950/10 text-neutral-700" : "bg-neutral-800 text-neutral-400")}>{t.count}</span>
+            <span className={cn("rounded-full px-1.5 py-px text-xs font-semibold tabular-nums", t.accent && t.count ? "bg-brand-500 text-white" : on ? "bg-neutral-950/10 text-neutral-700" : "bg-neutral-800 text-neutral-400")}>{t.count}</span>
           </button>
         );
       })}

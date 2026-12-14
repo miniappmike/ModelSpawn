@@ -8,10 +8,13 @@ import { MarketCard } from "@/components/marketplace/market-card";
 import { MarketGrid } from "@/components/marketplace/market-grid";
 import { SortControl, TabPills, ViewToggle } from "@/components/marketplace/market-controls";
 import { MarketProgress } from "@/components/marketplace/market-progress";
+import { FiltersButton, FiltersPanel } from "@/components/marketplace/market-filters";
+import { DraftGrid } from "@/components/marketplace/draft-grid";
+import type { DraftCard } from "@/lib/marketplace/admin-data";
 import { listingPath } from "@/lib/marketplace/slug";
-import { marketQuery, sortListings, type ListingStat, type MarketCounts, type PublicListing, type SortKey, type ViewMode } from "@/lib/marketplace/view";
+import { filterCount, marketQuery, matchesFilter, NO_FILTER, sortListings, type ListingStat, type MarketCounts, type MarketFilter, type PublicListing, type SortKey, type ViewMode } from "@/lib/marketplace/view";
 
-type Tab = "available" | "sold";
+type Tab = "available" | "sold" | "drafts";
 
 /**
  * The browse screen: title, live progress, Available/Sold tabs, a row of round "story" bubbles and the coverflow.
@@ -26,6 +29,8 @@ export function MarketBrowser({
   initialTab = "available",
   initialSort = "trending",
   initialView = "cards",
+  initialFilter = NO_FILTER,
+  drafts = null,
 }: {
   listings: PublicListing[];
   counts: MarketCounts;
@@ -36,21 +41,30 @@ export function MarketBrowser({
   initialTab?: Tab;
   initialSort?: SortKey;
   initialView?: ViewMode;
+  /** Looks and search from the address (?hair=pink&q=...). */
+  initialFilter?: MarketFilter;
+  /** Admins only: drafts and live listings with unpublished edits, for the Drafts tab. */
+  drafts?: DraftCard[] | null;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<Tab>(initialTab === "drafts" && !drafts ? "available" : initialTab);
+  const [filter, setFilter] = useState<MarketFilter>(initialFilter);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const nFilters = filterCount(filter);
   const [sort, setSort] = useState<SortKey>(initialSort);
   const [view, setView] = useState<ViewMode>(initialView);
   const [active, setActive] = useState(0);
   const api = useRef<CoverflowApi>(null);
-  // Sorting only changes the order; every persona on the tab is still shown.
-  const shown = useMemo(() => sortListings(listings.filter((l) => l.state === tab), stats, sort), [listings, stats, tab, sort]);
+  const onTab = useMemo(() => listings.filter((l) => l.state === tab), [listings, tab]);
+  // Filters narrow the tab; sorting only changes the order.
+  const shown = useMemo(() => sortListings(onTab.filter((l) => matchesFilter(l, filter)), stats, sort, filter.q), [onTab, stats, sort, filter]);
   const nAvailable = listings.filter((l) => l.state === "available").length;
   const nSold = listings.length - nAvailable;
 
   // Remember the tab, sort and view in the address, so a refresh or Back from a persona page returns here. No navigation needed.
-  function remember(next: { tab: Tab; sort: SortKey; view: ViewMode }) {
+  function remember(next: { tab: Tab; sort: SortKey; view: ViewMode; filter?: MarketFilter }) {
     try {
-      history.replaceState(null, "", `/marketplace${marketQuery(next)}`);
+      const q = marketQuery({ tab: next.tab === "drafts" ? undefined : next.tab, sort: next.sort, view: next.view, filter: next.filter ?? filter });
+      history.replaceState(null, "", `/marketplace${next.tab === "drafts" ? (q ? `${q}&tab=drafts` : "?tab=drafts") : q}`);
     } catch {
       // not important
     }
@@ -65,6 +79,15 @@ export function MarketBrowser({
     setActive(0);
     remember({ tab, sort: next, view });
   }
+  function pickFilter(next: MarketFilter) {
+    setFilter(next);
+    setActive(0);
+    // A search with no sort picked shows the best matches first.
+    const nextSort = next.q.trim() && !filter.q.trim() && sort === "trending" ? "best" : sort;
+    if (nextSort !== sort) setSort(nextSort);
+    remember({ tab, sort: nextSort, view, filter: next });
+  }
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
   function pickView(next: ViewMode) {
     setView(next);
     remember({ tab, sort, view: next });
@@ -73,7 +96,7 @@ export function MarketBrowser({
   const onActive = useCallback((i: number) => setActive(i), []);
   const edge = (i: number) => (dir: -1 | 1) => api.current?.scrollToIndex(i + dir);
   // Persona links remember where you came from, so the back arrow returns to the same tab, sort and view.
-  const hrefFor = (l: PublicListing) => `${listingPath(l)}${marketQuery({ tab, sort, view }) || ""}`;
+  const hrefFor = (l: PublicListing) => `${listingPath(l)}${marketQuery({ tab: tab === "drafts" ? undefined : tab, sort, view, filter }) || ""}`;
 
   return (
     <div>
@@ -90,17 +113,46 @@ export function MarketBrowser({
           tabs={[
             { key: "available", label: "Available", count: nAvailable },
             { key: "sold", label: "Sold", count: nSold },
+            ...(drafts ? [{ key: "drafts" as const, label: "Drafts", count: drafts.length, accent: true }] : []),
           ]}
           value={tab}
           onChange={pick}
         />
-        <div className="flex items-center gap-3">
-          <SortControl value={sort} onChange={pickSort} />
-          <ViewToggle value={view} onChange={pickView} />
-        </div>
+        {tab !== "drafts" && (
+          <div className="flex items-center gap-3">
+            <FiltersButton count={nFilters} open={filtersOpen} onClick={() => setFiltersOpen((o) => !o)} controls="market-filters" />
+            <SortControl value={sort} onChange={pickSort} />
+            <ViewToggle value={view} onChange={pickView} />
+          </div>
+        )}
       </div>
+      {tab !== "drafts" && (
+        <FiltersPanel id="market-filters" open={filtersOpen} listings={onTab} filter={filter} onChange={pickFilter} onClose={closeFilters} sort={sort} onSort={pickSort} matches={shown.length} />
+      )}
 
-      {shown.length === 0 ? (
+      {tab === "drafts" && drafts ? (
+        drafts.length ? (
+          <div className="mt-6">
+            <p className="mb-3 font-mono text-xs tracking-[0.18em] text-neutral-400 uppercase">
+              {drafts.length} {drafts.length === 1 ? "draft" : "drafts"} · only you can see these
+            </p>
+            <DraftGrid drafts={drafts} />
+          </div>
+        ) : (
+          <div className="panel animate-fade-up mx-auto mt-8 max-w-md p-8 text-center">
+            <p className="font-display text-lg font-semibold text-neutral-100">No drafts</p>
+            <p className="mt-1.5 text-sm text-neutral-400">Press List on marketplace on a character to start one.</p>
+          </div>
+        )
+      ) : shown.length === 0 && nFilters > 0 ? (
+        <div className="panel animate-fade-up mx-auto mt-8 max-w-md p-8 text-center">
+          <p className="font-display text-lg font-semibold text-neutral-100">No models match these filters</p>
+          <p className="mt-1.5 text-sm text-neutral-400">Try fewer looks or a different search.</p>
+          <button type="button" onClick={() => pickFilter(NO_FILTER)} className="mt-4 inline-flex h-10 items-center rounded-full border border-neutral-700 px-4 text-sm font-semibold text-neutral-100 hover:border-neutral-500">
+            Clear filters
+          </button>
+        </div>
+      ) : shown.length === 0 ? (
         <div className="panel animate-fade-up mx-auto mt-8 max-w-md p-8 text-center">
           <p className="font-display text-lg font-semibold text-neutral-100">{tab === "available" ? "The shelf is empty right now" : "Nothing sold yet"}</p>
           <p className="mt-1.5 text-sm text-neutral-400">
@@ -111,7 +163,7 @@ export function MarketBrowser({
         view === "grid" ? (
           <div className="mt-6">
             <p className="mb-3 font-mono text-xs tracking-[0.18em] text-neutral-400 uppercase">
-              {tab === "available" ? `${shown.length} ${shown.length === 1 ? "persona" : "personas"} available` : `${shown.length} sold`}
+              {nFilters ? `${shown.length} ${shown.length === 1 ? "persona matches" : "personas match"}` : tab === "available" ? `${shown.length} ${shown.length === 1 ? "persona" : "personas"} available` : `${shown.length} sold`}
             </p>
             <MarketGrid key={`${tab}-${sort}`} listings={shown} likes={likes} stats={stats} isAdmin={isAdmin} hrefFor={hrefFor} />
           </div>

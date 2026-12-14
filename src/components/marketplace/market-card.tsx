@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PosterName } from "@/components/marketplace/poster-name";
 import { useRouter } from "next/navigation";
 import { Fragment, ViewTransition } from "react";
 import { cn } from "@/lib/utils";
@@ -90,7 +91,7 @@ export function MarketCard({
           <Vt {...vt(`persona-name-${listing.id}`)}>
             <h2 className="font-poster text-[3.4rem] leading-[0.88] tracking-wide text-white uppercase [text-wrap:balance] sm:text-[4.2rem]">
               <Link href={href} className="pointer-events-auto break-words rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                {listing.name}
+                <PosterName name={listing.name} />
               </Link>
             </h2>
           </Vt>

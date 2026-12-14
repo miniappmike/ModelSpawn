@@ -7,9 +7,9 @@ import { SITE_URL } from "@/lib/seo";
 import { listingPath } from "./slug";
 import { formatPrice, type PublicListing } from "./view";
 
-type SeoListing = Pick<PublicListing, "id" | "slug" | "name" | "priceCents" | "state" | "tagline" | "bio" | "tags" | "publishedAt">;
+type SeoListing = Pick<PublicListing, "id" | "slug" | "name" | "priceCents" | "state" | "tagline" | "bio" | "tags" | "publishedAt"> & { looks?: Looks | null };
 
-/** Her looks, from tags written as "<value> hair", "<value> eyes" or "<value> skin" (e.g. "red hair", "green eyes"). */
+/** Her looks: the picked ones (public_profile.looks) first, then any tag written "<value> hair", "<value> eyes" or "<value> skin". */
 export type Looks = { hair?: string; eyes?: string; skin?: string };
 
 const LOOK = /^(.{1,20}?)\s+(hair|eyes?|skin(?:\s+tone)?)$/i;
@@ -49,7 +49,7 @@ export function listingTitle(l: SeoListing): string {
  * Leads with her name and looks (what people search for), then her tagline, then the offer:
  * "Sienna Rossi: red hair, green eyes. Rooftop golden hour. A one-of-a-kind AI model for sale for $149, sold to one owner only."
  */
-export function listingDescription(l: SeoListing, looks: Looks = looksFrom(l.tags)): string {
+export function listingDescription(l: SeoListing, looks: Looks = looksFrom(l.tags, l.looks)): string {
   const phrase = looksPhrase(looks);
   const head = phrase ? `${l.name}: ${phrase}.` : `${l.name}.`;
   const offer =
@@ -63,7 +63,7 @@ export function listingDescription(l: SeoListing, looks: Looks = looksFrom(l.tag
 }
 
 /** Her tags and looks, then the words people use for this kind of page. Duplicates (any case) removed. */
-export function listingKeywords(l: SeoListing, looks: Looks = looksFrom(l.tags)): string[] {
+export function listingKeywords(l: SeoListing, looks: Looks = looksFrom(l.tags, l.looks)): string[] {
   const words = [l.name, ...l.tags, ...looksPhrase(looks).split(", ").filter(Boolean), "AI model", "AI influencer", "virtual model", "AI persona for sale"];
   const seen = new Set<string>();
   return words.filter((w) => {
@@ -75,7 +75,7 @@ export function listingKeywords(l: SeoListing, looks: Looks = looksFrom(l.tags))
 }
 
 /** schema.org Product (with Offer and her looks as properties) and a BreadcrumbList, as one JSON-LD graph. */
-export function listingJsonLd(l: SeoListing, image: string | null, looks: Looks = looksFrom(l.tags)) {
+export function listingJsonLd(l: SeoListing, image: string | null, looks: Looks = looksFrom(l.tags, l.looks)) {
   const url = `${SITE_URL}${listingPath(l)}`;
   const props = (
     [

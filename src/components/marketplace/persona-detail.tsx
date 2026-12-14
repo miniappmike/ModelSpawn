@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PosterName } from "@/components/marketplace/poster-name";
 import { ViewTransition, useEffect, useState } from "react";
 import { BackIcon } from "@/components/icons";
 import { AdminListingControls } from "@/components/admin-listing-controls";
@@ -108,7 +109,9 @@ export function PersonaDetail({
         <div className="min-w-0 space-y-6 lg:pt-6">
           <div className="text-center lg:text-left">
             <ViewTransition name={`persona-name-${listing.id}`} share="persona-morph" default="none">
-              <h1 className="font-poster text-[4.6rem] leading-[0.85] tracking-wide text-white uppercase [text-wrap:balance] sm:text-[6rem] lg:text-[7.5rem]">{listing.name}</h1>
+              <h1 className="font-poster text-[4.6rem] leading-[0.85] tracking-wide text-white uppercase [text-wrap:balance] sm:text-[6rem] lg:text-[7.5rem]">
+                <PosterName name={listing.name} />
+              </h1>
             </ViewTransition>
             {(listing.tagline || deal !== null) && (
               <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-base text-neutral-300 lg:justify-start">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { looksSchema } from "./looks";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 
 /** Plain helpers and rules for the admin "List on marketplace" flow. No server code here, so the editor can use them too. */
@@ -46,6 +47,8 @@ export const publicProfileSchema = z.object({
    * a small "-N% vs. other model sites" tag. null or left out: DEFAULT_COMPARE_CENTS ($197).
    */
   compareCents: z.number().int().min(MIN_PRICE_CENTS).max(MAX_PRICE_CENTS, "The highest price is $100,000.").nullable().optional(),
+  /** Her looks, one value per category (hair, skin, eyes), picked from the shared library. */
+  looks: looksSchema.optional(),
   // No age: the marketplace doesn't show or ask for one. Zod drops unknown keys, so an old stored age is ignored.
 });
 export type PublicProfile = z.infer<typeof publicProfileSchema>;

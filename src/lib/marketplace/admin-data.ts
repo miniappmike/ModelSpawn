@@ -2,6 +2,8 @@ import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { previewSourceOf, type ListingStatus, type PreviewSource } from "./listing-input";
 import { videoUrlFor } from "./video";
+import { buildLibrary, readLooks, type LookLibrary, type Looks } from "./looks";
+import { listingPath } from "./slug";
 
 /** What the admin's listing editor needs for one character. Only call after checking the caller is an admin. */
 export interface EditorListing {
@@ -11,22 +13,39 @@ export interface EditorListing {
   status: ListingStatus;
   /** True while someone's checkout hold is still running. */
   holdActive: boolean;
-  publicProfile: { tagline?: string; bio?: string; tags?: string[]; compareCents?: number | null };
+  publicProfile: { tagline?: string; bio?: string; tags?: string[]; looks?: Looks; compareCents?: number | null };
+  /**
+   * Edits saved on a listing that is already on show but not published yet (shoppers still see publicProfile).
+   * Null when there are none, or before migration 0044.
+   */
+  draft: { name: string; publicProfile: EditorListing["publicProfile"]; savedAt: string } | null;
+  /** Her address on the marketplace (slug or id). */
+  path: string;
   /** `source`: which of her pictures it was made from (null for an upload). */
   previews: { id: string; url: string; source: PreviewSource | null }[];
   /** A link to her optional preview video, or null. */
   video: string | null;
 }
 
+function profileOf(raw: unknown): EditorListing["publicProfile"] {
+  const p = (raw ?? {}) as EditorListing["publicProfile"] & { looks?: unknown };
+  return { ...p, looks: readLooks(p.looks) };
+}
+
+function draftOf(raw: unknown): EditorListing["draft"] {
+  if (!raw || typeof raw !== "object") return null;
+  const d = raw as { name?: unknown; publicProfile?: unknown; savedAt?: unknown };
+  if (typeof d.name !== "string" || typeof d.savedAt !== "string") return null;
+  return { name: d.name, publicProfile: profileOf(d.publicProfile), savedAt: d.savedAt };
+}
+
 export async function loadEditorListing(characterId: string): Promise<EditorListing | null> {
   const db = adminClient();
-  const { data } = await db
-    .from("marketplace_listings")
-    .select("id, name, price_cents, status, reserved_until, public_profile")
-    .eq("source_character_id", characterId)
-    .order("created_at", { ascending: false })
-    .limit(1);
-  const l = data?.[0];
+  const read = (cols: string) => db.from("marketplace_listings").select(cols).eq("source_character_id", characterId).order("created_at", { ascending: false }).limit(1);
+  // draft and slug come with migration 0044; before it, read without them.
+  let { data, error } = await read("id, name, price_cents, status, reserved_until, public_profile, draft, slug");
+  if (error) ({ data, error } = await read("id, name, price_cents, status, reserved_until, public_profile"));
+  const l = (data as unknown as { id: string; name: string; price_cents: number; status: ListingStatus; reserved_until: string | null; public_profile: unknown; draft?: unknown; slug?: string | null }[] | null)?.[0];
   if (!l) return null;
   const { data: imgs } = await db.from("listing_images").select("id, storage_path").eq("listing_id", l.id).order("sort_order");
   const rows = imgs ?? [];
@@ -41,8 +60,61 @@ export async function loadEditorListing(characterId: string): Promise<EditorList
     priceCents: l.price_cents,
     status: l.status,
     holdActive: l.status === "reserved" && !!l.reserved_until && new Date(l.reserved_until).getTime() > Date.now(),
-    publicProfile: (l.public_profile ?? {}) as EditorListing["publicProfile"],
+    publicProfile: profileOf(l.public_profile),
+    draft: draftOf(l.draft),
+    path: listingPath({ id: l.id, slug: l.slug }),
     previews: rows.flatMap((r) => (urlByPath.get(r.storage_path) ? [{ id: r.id, url: urlByPath.get(r.storage_path)!, source: previewSourceOf(r.storage_path) }] : [])),
     video,
   };
+}
+
+/**
+ * The shared look library for the editor: every look on any listing, with how many listed models (sold and unsold)
+ * have it. Service role; call only after the admin check.
+ */
+export async function loadLookLibrary(): Promise<LookLibrary> {
+  const { data } = await adminClient().from("marketplace_listings").select("status, public_profile").limit(5000);
+  const rows = (data ?? []) as { status: string; public_profile: { looks?: unknown } | null }[];
+  return buildLibrary(rows.map((r) => ({ status: r.status, looks: readLooks(r.public_profile?.looks) })));
+}
+
+/** A listing waiting on the admin: never published (a draft), or live with saved edits not published yet. */
+export interface DraftCard {
+  id: string;
+  name: string;
+  priceCents: number;
+  cover: string | null;
+  kind: "draft" | "changes";
+  savedAt: string | null;
+  editHref: string;
+}
+
+/** Every draft and every live listing with unpublished edits, newest change first. Service role: admins only. */
+export async function listDraftListings(): Promise<DraftCard[]> {
+  const db = adminClient();
+  const read = (cols: string) => db.from("marketplace_listings").select(cols).neq("status", "sold").order("updated_at", { ascending: false }).limit(200);
+  let { data, error } = await read("id, name, price_cents, status, updated_at, source_character_id, draft");
+  if (error) ({ data, error } = await read("id, name, price_cents, status, updated_at, source_character_id"));
+  type Row = { id: string; name: string; price_cents: number; status: string; updated_at: string | null; source_character_id: string | null; draft?: { name?: string; savedAt?: string } | null };
+  const rows = ((data ?? []) as unknown as Row[]).filter((r) => r.status === "draft" || (r.draft && typeof r.draft.savedAt === "string"));
+  if (!rows.length) return [];
+  const { data: imgs } = await db.from("listing_images").select("listing_id, storage_path, sort_order").in("listing_id", rows.map((r) => r.id)).order("sort_order");
+  const first = new Map<string, string>();
+  for (const i of imgs ?? []) if (!first.has(i.listing_id)) first.set(i.listing_id, i.storage_path);
+  const { data: signed } = first.size ? await db.storage.from("marketplace-previews").createSignedUrls([...first.values()], 3600) : { data: [] };
+  const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  const cards = rows.map((r): DraftCard => {
+    const changes = r.status !== "draft";
+    const path = first.get(r.id);
+    return {
+      id: r.id,
+      name: (changes && r.draft?.name) || r.name,
+      priceCents: r.price_cents,
+      cover: path ? (url.get(path) ?? null) : null,
+      kind: changes ? "changes" : "draft",
+      savedAt: changes ? (r.draft?.savedAt ?? null) : r.updated_at,
+      editHref: r.source_character_id ? `/characters/${r.source_character_id}?list=1#marketplace` : "/characters",
+    };
+  });
+  return cards.sort((a, b) => new Date(b.savedAt ?? 0).getTime() - new Date(a.savedAt ?? 0).getTime());
 }

@@ -1,3 +1,5 @@
+-- Readable marketplace addresses, draft edits for listings that are live, and last names for characters (all read by the app only once this has run).
+--
 -- Readable marketplace addresses: modelspawn.com/marketplace/sienna-rossi instead of /marketplace/<uuid>.
 --
 -- slug: the listing's current address, made from her name when she is published (and again when a live listing's
@@ -34,3 +36,14 @@ begin
 end $$;
 
 grant select (slug, old_slugs) on public.marketplace_listings to anon, authenticated;
+
+-- Edits to a listing that is already on show, saved but not published yet: {"name", "publicProfile", "savedAt"}.
+-- Shoppers keep seeing public_profile until Update listing applies the draft. Private: only admins (service role) read it.
+alter table public.marketplace_listings add column if not exists draft jsonb;
+
+-- Her last name (optional), set on the character page. Her full name is "name last_name"; a new listing starts from it,
+-- so her marketplace address becomes firstname-lastname. Characters are already private to their owner (row policy).
+alter table public.characters add column if not exists last_name text;
+do $$ begin
+  alter table public.characters add constraint characters_last_name_length check (last_name is null or char_length(last_name) <= 60);
+exception when duplicate_object then null; end $$;

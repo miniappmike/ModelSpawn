@@ -14,12 +14,14 @@ import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 import { ImageSlot, type SlotImage } from "@/components/image-slot";
 import { useToast } from "@/components/toast";
 import { PROFILE_FIELDS, type CharacterProfile } from "@/lib/characters";
+import { slugify } from "@/lib/marketplace/slug";
 import type { CharacterFormState } from "@/app/(app)/characters/actions";
 import { buildProfile } from "@/app/(app)/characters/ai-actions";
 import { tokenGate } from "@/components/out-of-tokens";
 
 type Initial = {
   name?: string;
+  last_name?: string | null;
   always_keep?: string | null;
   height?: string | null;
   weight?: string | null;
@@ -37,6 +39,7 @@ export function CharacterForm({
   buildCredits = null,
   buildsTotal,
   fromWizard = false,
+  marketLink,
 }: {
   action: (state: CharacterFormState, formData: FormData) => Promise<CharacterFormState>;
   initial?: Initial;
@@ -51,12 +54,17 @@ export function CharacterForm({
   buildsTotal?: number;
   /** Arrived straight from the Create Model wizard: point at Build profile, the last step. */
   fromWizard?: boolean;
+  /** Admins: show her marketplace address under the name. `path` is her live listing's address, if she has one. */
+  marketLink?: { path?: string | null };
 }) {
   const router = useRouter();
   const [state, formAction, pendingAction] = useActionState(action, {});
   const [submitting, startSubmit] = useTransition();
   const pending = pendingAction || submitting;
   const [dirty, setDirty] = useState(false);
+  const [first, setFirst] = useState(initial.name ?? "");
+  const [last, setLast] = useState(initial.last_name ?? "");
+  const shownAs = [first.trim(), last.trim()].filter(Boolean).join(" ");
   // Image boxes on the edit page sit outside this form: they announce uploads, removals and reordering.
   useEffect(() => {
     const on = () => setDirty(true);
@@ -144,9 +152,27 @@ export function CharacterForm({
       {wizardToast.toast}
       <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="name">Name</Label>
-          <Input id="name" name="name" defaultValue={initial.name} required maxLength={80} />
+          <Label htmlFor="name">First name</Label>
+          <Input id="name" name="name" value={first} onChange={(e) => setFirst(e.target.value)} required maxLength={80} />
         </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="last_name">
+            Last name <span className="font-normal text-neutral-500">(optional)</span>
+          </Label>
+          <Input id="last_name" name="last_name" value={last} onChange={(e) => setLast(e.target.value)} maxLength={60} autoComplete="off" />
+        </div>
+        {shownAs && (last.trim() || marketLink) && (
+          <p className="-mt-3 text-xs text-neutral-400 sm:col-span-2 sm:-mt-1">
+            Shown as <span className="font-semibold text-neutral-50">{shownAs}</span>.
+            {marketLink && (
+              <>
+                {" "}
+                Her marketplace link:{" "}
+                <span className="inline-block max-w-full truncate align-bottom">modelspawn.com{marketLink.path ?? `/marketplace/${slugify(shownAs)}`}</span>
+              </>
+            )}
+          </p>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="always_keep">Always keep</Label>
           <Input id="always_keep" name="always_keep" defaultValue={initial.always_keep ?? ""} placeholder="e.g. gold chain" />

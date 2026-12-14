@@ -20,6 +20,7 @@ function parseForm(formData: FormData) {
     height: formData.get("height") ?? "",
     weight: formData.get("weight") ?? "",
     lore: formData.get("lore") ?? "",
+    last_name: formData.get("last_name") ?? undefined,
     provenance: formData.get("provenance") ?? undefined,
   });
   return parsed;
@@ -32,8 +33,15 @@ function parseFormEdit(formData: FormData) {
     height: formData.get("height") ?? "",
     weight: formData.get("weight") ?? "",
     lore: formData.get("lore") ?? "",
+    last_name: formData.get("last_name") ?? undefined,
   });
 }
+
+/** True when the database hasn't got the last_name column yet (migration 0044 not run). */
+function missingLastName(error: { message: string } | null): boolean {
+  return !!error && /last_name/.test(error.message);
+}
+const LAST_NAME_SOON = "Last names can be saved once the database update (migration 0044) has been run.";
 
 export async function createCharacter(_: CharacterFormState, formData: FormData): Promise<CharacterFormState> {
   const { supabase, user } = await requireUser();
@@ -43,13 +51,16 @@ export async function createCharacter(_: CharacterFormState, formData: FormData)
   const draft = readDraftImages(formData, user.id);
   if (!draft.ok) return { error: draft.error };
 
-  const { provenance: _p, ...fields } = parsed.data;
+  const { provenance: _p, last_name, ...rest } = parsed.data;
+  // Only sent when filled in, so creating a character still works before migration 0044.
+  const fields = last_name ? { ...rest, last_name } : rest;
   const profile = parseProfile(formData);
   const { data, error } = await supabase
     .from("characters")
     .insert({ ...fields, ...draft.images, user_id: user.id, profile, provenance_attested_at: new Date().toISOString() })
     .select("id")
     .single();
+  if (missingLastName(error)) return { error: LAST_NAME_SOON };
   if (error) return { error: error.message.includes("character_limit_reached") ? limitMessage("characters") : error.message };
 
   revalidatePath("/characters");
@@ -69,13 +80,20 @@ export async function updateCharacter(id: string, _: CharacterFormState, formDat
   const parsed = parseFormEdit(formData);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const fields = parsed.data;
+  const { last_name, ...fields } = parsed.data;
   const profile = parseProfile(formData);
+  const save = (withLastName: boolean) =>
+    supabase
+      .from("characters")
+      .update({ ...fields, ...(withLastName ? { last_name: last_name ?? null } : {}), profile, updated_at: new Date().toISOString() })
+      .eq("id", id);
 
-  const { error } = await supabase
-    .from("characters")
-    .update({ ...fields, profile, updated_at: new Date().toISOString() })
-    .eq("id", id);
+  let { error } = await save(last_name !== undefined);
+  // Before migration 0044 there's no last_name column: an empty last name saves everything else as before.
+  if (missingLastName(error)) {
+    if (last_name) return { error: LAST_NAME_SOON };
+    ({ error } = await save(false));
+  }
   if (error) return { error: error.message };
 
   revalidatePath("/characters");

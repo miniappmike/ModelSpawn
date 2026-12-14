@@ -3,6 +3,7 @@
 import { CheckoutButton } from "@/components/checkout-button";
 import { formatPrice } from "@/lib/marketplace/view";
 import { PERSONA_HOLD_MINUTES, personaStars } from "@/lib/plans";
+import { splitName } from "@/lib/marketplace/slug";
 
 /**
  * A persona's Buy button (her page and the dashboard's trending card): the shared `CheckoutButton` with her 15-minute
@@ -36,7 +37,7 @@ export function PersonaCheckout({
     look === "pill" ? (
       <>
         <span className="sm:hidden">Buy {price}</span>
-        <span className="max-sm:hidden">Buy {name} · {price}</span>
+        <span className="max-sm:hidden">Buy {splitName(name)[0]} · {price}</span>
       </>
     ) : (
       <>Buy for {price}</>
