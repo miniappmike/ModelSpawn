@@ -59,7 +59,7 @@ export function CharacterCard({ c, canList = false, canDuplicate = false }: { c:
           </div>
         )}
       </CharacterCoverButton>
-      <CharacterImagesButton name={c.name} characterId={c.id} refCount={c.refCount ?? MAX_REFERENCE_PHOTOS} />
+      <CharacterImagesButton name={c.name} characterId={c.id} refCount={c.refCount ?? MAX_REFERENCE_PHOTOS} references={c.images.filter((i) => i.label.startsWith("Reference "))} />
       {/* Phones: straight into Inject with her picked. */}
       <Link
         href={`/inject?character=${c.id}`}
