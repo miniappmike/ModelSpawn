@@ -13,6 +13,8 @@ export interface LibraryImage {
   downloadUrl: string | null;
   prompt: string | null;
   expiresAt: string;
+  /** When it was made; the Refresh button marks images newer than the ones already seen. */
+  createdAt: string;
   characterId: string | null;
 }
 export interface LibraryPage {
@@ -41,7 +43,7 @@ export async function listLibrary(input: { offset: number; limit: number; charac
   const characterId = typeof input.characterId === "string" && input.characterId ? input.characterId : null;
   let query = supabase
     .from("generations")
-    .select("id, character_id, kind, prompt, output_path, expires_at", { count: "exact" })
+    .select("id, character_id, kind, prompt, output_path, expires_at, created_at", { count: "exact" })
     .eq("status", "complete")
     .not("output_path", "is", null)
     .gt("expires_at", now);
@@ -90,6 +92,7 @@ export async function listLibrary(input: { offset: number; limit: number; charac
           downloadUrl: save.data?.signedUrl ?? null,
           prompt: (r.prompt as string | null) ?? null,
           expiresAt: r.expires_at as string,
+          createdAt: r.created_at as string,
           characterId: (r.character_id as string | null) ?? null,
         };
       }),
