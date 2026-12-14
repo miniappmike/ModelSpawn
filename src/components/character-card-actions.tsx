@@ -13,7 +13,7 @@ import { GENERATION_DELETED_EVENT, viewImage } from "@/lib/panel-events";
 import { ImageBulkBar, SelectBox, useSelection } from "@/components/image-bulk-bar";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 import { shortTimeLeft } from "@/lib/retention";
-import { saveImage } from "@/lib/download";
+import { saveImages } from "@/lib/download";
 import { Download, Pin as PinIcon, Sparkles } from "lucide-react";
 
 export interface CardImage {
@@ -287,7 +287,7 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { 
 }
 
 /**
- * Download her reference sheets (face, then body), one file every 3 seconds. Browsers bundle or block several
+ * Download her reference sheets (face, then body), one file every 3 seconds (on phones, one share sheet with both). Browsers bundle or block several
  * downloads fired at once, so they are spaced out.
  */
 export function DownloadSheetsButton({ name, sheets, icon = false }: { name: string; sheets: { label: string; url: string }[]; icon?: boolean }) {
@@ -296,11 +296,7 @@ export function DownloadSheetsButton({ name, sheets, icon = false }: { name: str
   const run = async () => {
     setBusy(true);
     try {
-      for (let i = 0; i < sheets.length; i++) {
-        if (i > 0) await new Promise((r) => setTimeout(r, 3000));
-        const s = sheets[i];
-        await saveImage(s.url, `${name}-${s.label}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
-      }
+      await saveImages(sheets.map((s) => ({ url: s.url, name: `${name}-${s.label}`.toLowerCase().replace(/[^a-z0-9]+/g, "-") })), 3000);
     } finally {
       setBusy(false);
     }
