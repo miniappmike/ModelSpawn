@@ -15,13 +15,6 @@ export type Looks = Partial<Record<LookKey, string>>;
 export const LOOK_KEYS = LOOK_CATEGORIES.map((c) => c.key) as LookKey[];
 export const MAX_LOOK_LENGTH = 24;
 
-/** Offered from day one (count 0) so the cloud isn't empty before anything is tagged. */
-const STARTERS: Record<LookKey, string[]> = {
-  hair: ["Black", "Brunette", "Blonde", "Red", "Auburn", "Pink", "Platinum"],
-  skin: ["Fair", "Light", "Olive", "Tan", "Brown", "Deep"],
-  eyes: ["Brown", "Blue", "Green", "Hazel", "Grey", "Amber"],
-};
-
 // Swatch colors by name (any category). Unknown names get a neutral dot.
 const SWATCH: Record<string, string> = {
   black: "#1b1716", "jet black": "#141212", brunette: "#5a3a26", brown: "#6b4528", "dark brown": "#3d2617", "light brown": "#8a6343",
@@ -74,7 +67,7 @@ export type LookLibrary = Record<LookKey, LibraryTag[]>;
 
 /**
  * The shared library: every value ever used, per category, with how many listed models have it (sold and unsold).
- * Starter values are included with 0. Most used first, then A to Z.
+ * It starts empty and grows only from looks you add (a look only on a draft shows with 0). Most used first, then A to Z.
  */
 export function buildLibrary(rows: { looks: Looks; status: string }[]): LookLibrary {
   const lib = {} as LookLibrary;
@@ -85,7 +78,6 @@ export function buildLibrary(rows: { looks: Looks; status: string }[]): LookLibr
       if (!m.has(key)) m.set(key, { value, count: 0, sold: 0, swatch: swatchFor(value) });
       return m.get(key)!;
     };
-    for (const s of STARTERS[k]) add(s);
     for (const r of rows) {
       const v = r.looks[k];
       if (!v) continue;
