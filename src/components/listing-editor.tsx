@@ -34,6 +34,7 @@ import type { EditorListing } from "@/lib/marketplace/admin-data";
 import type { LookLibrary, Looks } from "@/lib/marketplace/looks";
 import { LookPicker } from "@/components/marketplace/look-picker";
 import { savedAgo } from "@/lib/marketplace/view";
+import { splitName } from "@/lib/marketplace/slug";
 import {
   MAX_PREVIEWS,
   MAX_PREVIEW_UPLOAD_BYTES,
@@ -72,6 +73,7 @@ const STATUS: Record<ListingStatus, { label: string; tone: string }> = {
 export function ListingEditor({
   characterId,
   characterName,
+  characterLastName = null,
   listing,
   hasAssets,
   ownImages,
@@ -79,6 +81,8 @@ export function ListingEditor({
 }: {
   characterId: string;
   characterName: string;
+  /** Her last name from the character page; fills the listing's Last name (new listings and "Fill from her profile"). */
+  characterLastName?: string | null;
   listing: EditorListing | null;
   hasAssets: boolean;
   ownImages: OwnImage[];
@@ -135,6 +139,8 @@ export function ListingEditor({
     <EditorBody
       key={formKey}
       characterId={characterId}
+      characterName={characterName}
+      characterLastName={characterLastName}
       listing={listing}
       hasAssets={hasAssets}
       ownImages={ownImages}
@@ -150,6 +156,8 @@ type Act = <T extends { ok: boolean }>(fn: () => Promise<T | { ok: false; error:
 
 function EditorBody({
   characterId,
+  characterName,
+  characterLastName,
   listing,
   hasAssets,
   ownImages,
@@ -159,6 +167,8 @@ function EditorBody({
   setError,
 }: {
   characterId: string;
+  characterName: string;
+  characterLastName: string | null;
   listing: EditorListing;
   hasAssets: boolean;
   ownImages: OwnImage[];
@@ -170,7 +180,13 @@ function EditorBody({
   // A live listing's saved-but-unpublished edits fill the form; shoppers still see listing.publicProfile.
   const pp = listing.draft?.publicProfile ?? listing.publicProfile;
   const savedName = listing.draft?.name ?? listing.name;
-  const [name, setName] = useState(savedName);
+  // Her name is First name + optional Last name. A listing not on show yet takes her last name from her character.
+  const [savedFirst, savedLast] = splitName(savedName);
+  const [first, setFirst] = useState(savedFirst);
+  const [last, setLast] = useState(
+    !savedLast && listing.status === "draft" && characterLastName && savedFirst.toLowerCase() === characterName.trim().toLowerCase() ? characterLastName : savedLast,
+  );
+  const name = [first.trim(), last.trim()].filter(Boolean).join(" ");
   const [looks, setLooks] = useState<Looks>(pp.looks ?? {});
   const [price, setPrice] = useState(centsToDollars(listing.priceCents));
   const [tagline, setTagline] = useState(pp.tagline ?? "");
@@ -191,7 +207,7 @@ function EditorBody({
   const onShow = listing.status !== "draft";
   const savedLooks = pp.looks ?? {};
   const dirty =
-    name !== savedName ||
+    name !== savedName.trim().replace(/\s+/g, " ") ||
     JSON.stringify(looks) !== JSON.stringify(savedLooks) ||
     (priceCents ?? -1) !== listing.priceCents ||
     tagline !== (pp.tagline ?? "") ||
@@ -233,6 +249,8 @@ function EditorBody({
       if (!r.ok) return setError(r.error);
       setTagline(r.tagline);
       setBio(r.bio);
+      setFirst(characterName);
+      setLast(characterLastName ?? "");
     } catch {
       setError("Couldn't write a tagline and bio. Try again.");
     } finally {
@@ -297,9 +315,17 @@ function EditorBody({
           <h3 className="text-sm font-semibold">What shoppers see</h3>
           <Button type="button" size="sm" variant="outline" onClick={fillFromProfile} disabled={filling}>{filling ? "Writing..." : "Fill from her profile"}</Button>
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="listing-name">Name</Label>
-          <Input id="listing-name" className="h-11" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="listing-name">First name</Label>
+            <Input id="listing-name" className="h-11" value={first} maxLength={40} onChange={(e) => setFirst(e.target.value)} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="listing-last-name">
+              Last name <span className="font-normal text-neutral-500">(optional)</span>
+            </Label>
+            <Input id="listing-last-name" className="h-11" value={last} maxLength={60} autoComplete="off" onChange={(e) => setLast(e.target.value)} />
+          </div>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="listing-tagline">Tagline</Label>

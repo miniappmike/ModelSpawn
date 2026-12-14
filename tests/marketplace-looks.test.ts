@@ -27,6 +27,11 @@ describe("looks", () => {
     expect(lib.hair.find((t) => t.value === "Teal")).toMatchObject({ count: 0 });
     expect(lib.hair[0].value.toLowerCase()).toBe("pink");
   });
+
+  it("starts empty: only looks that were added are offered", () => {
+    expect(buildLibrary([])).toEqual({ hair: [], skin: [], eyes: [] });
+    expect(buildLibrary([{ looks: { eyes: "Violet" }, status: "available" }]).eyes.map((t) => t.value)).toEqual(["Violet"]);
+  });
 });
 
 describe("shopper filters", () => {

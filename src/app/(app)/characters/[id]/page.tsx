@@ -172,6 +172,7 @@ export default async function EditCharacterPage({
         <ListingEditor
           characterId={c.id}
           characterName={c.name}
+          characterLastName={lastName}
           listing={listing}
           hasAssets={!!c.face_sheet_path || !!c.body_sheet_path || c.reference_paths.length > 0}
           ownImages={ownImages}
