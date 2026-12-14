@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { DraftCard } from "@/lib/marketplace/admin-data";
+import { DraftDeleteButton } from "@/components/marketplace/draft-delete-button";
 import { formatPrice, savedAgo } from "@/lib/marketplace/view";
 
 /**
@@ -28,17 +29,24 @@ export function DraftGrid({ drafts }: { drafts: DraftCard[] }) {
               </div>
             </article>
             <div className="flex items-center justify-between gap-2 rounded-b-2xl border border-white/10 bg-neutral-900 px-3 py-2.5 transition-colors group-hover:border-white/25">
-              <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold text-neutral-100">
+              {/* The label never shrinks (it used to show as "D…" on phones); the saved time gives way instead. */}
+              <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] font-semibold text-neutral-100">
                 <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
-                <span className="truncate">{d.kind === "draft" ? "Draft" : "Edits"}</span>
+                {d.kind === "draft" ? "Draft" : "Edits"}
               </span>
-              {d.savedAt && <span className="shrink-0 text-xs text-neutral-500">Saved {savedAgo(d.savedAt)}</span>}
+              {d.savedAt && (
+                <span className="min-w-0 truncate text-right text-xs text-neutral-500">
+                  <span className="max-sm:hidden">Saved </span>
+                  {savedAgo(d.savedAt)}
+                </span>
+              )}
             </div>
           </Link>
-          <div className="mt-2 flex justify-center">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
             <Link href={d.editHref} className="inline-flex h-8 items-center rounded-full border border-neutral-800 px-3 text-xs font-semibold text-neutral-200 hover:border-neutral-600">
               Edit draft
             </Link>
+            <DraftDeleteButton id={d.id} name={d.name} kind={d.kind} />
           </div>
         </li>
       ))}
