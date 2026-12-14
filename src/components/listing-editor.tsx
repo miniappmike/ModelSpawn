@@ -34,7 +34,7 @@ import type { EditorListing } from "@/lib/marketplace/admin-data";
 import type { LookLibrary, Looks } from "@/lib/marketplace/looks";
 import { LookPicker } from "@/components/marketplace/look-picker";
 import { savedAgo } from "@/lib/marketplace/view";
-import { splitName } from "@/lib/marketplace/slug";
+import { listingPath, splitName } from "@/lib/marketplace/slug";
 import {
   MAX_PREVIEWS,
   MAX_PREVIEW_UPLOAD_BYTES,
@@ -95,7 +95,7 @@ export function ListingEditor({
   const [error, setError] = useState<string>();
 
   /** Runs a server action, shows its error or a toast, and reloads the page data. */
-  function act<T extends { ok: boolean }>(fn: () => Promise<T | { ok: false; error: string }>, done?: string | { text: string; link: ToastLink }, after?: () => void) {
+  function act<T extends { ok: boolean }>(fn: () => Promise<T | { ok: false; error: string }>, done?: string | { text: string; link: ToastLink }, after?: (r: T) => void) {
     setError(undefined);
     startTransition(async () => {
       const r = await fn();
@@ -103,8 +103,8 @@ export function ListingEditor({
       else {
         if (typeof done === "string") show(done);
         else if (done) show(done.text, done.link);
-        after?.();
         router.refresh();
+        after?.(r as T);
       }
     });
   }
@@ -152,7 +152,7 @@ export function ListingEditor({
   );
 }
 
-type Act = <T extends { ok: boolean }>(fn: () => Promise<T | { ok: false; error: string }>, done?: string | { text: string; link: ToastLink }, after?: () => void) => void;
+type Act = <T extends { ok: boolean }>(fn: () => Promise<T | { ok: false; error: string }>, done?: string | { text: string; link: ToastLink }, after?: (r: T) => void) => void;
 
 function EditorBody({
   characterId,
@@ -177,6 +177,7 @@ function EditorBody({
   act: Act;
   setError: (e: string | undefined) => void;
 }) {
+  const router = useRouter();
   // A live listing's saved-but-unpublished edits fill the form; shoppers still see listing.publicProfile.
   const pp = listing.draft?.publicProfile ?? listing.publicProfile;
   const savedName = listing.draft?.name ?? listing.name;
@@ -409,7 +410,12 @@ function EditorBody({
             onClick={() => {
               // A first publish puts her in front of every shopper, so it asks first; leaving without it keeps her a regular character.
               if (!live && !window.confirm(`Publish ${listing.name || "her"} to the marketplace for ${centsToDollars(listing.priceCents) ? "$" + centsToDollars(listing.priceCents) : "her price"}? Shoppers will see her small watermarked pictures and profile right away.`)) return;
-              act(() => publishListing(listing.id), { text: live ? "Listing updated" : "Published to the marketplace", link: { href: listing.path, label: "View her page" } });
+              // Once she's on show, go straight to her public page (her readable address when she has one).
+              act(
+                () => publishListing(listing.id),
+                live ? "Listing updated" : "Published to the marketplace",
+                (r) => router.push(listingPath({ id: listing.id, slug: (r as { slug?: string | null }).slug ?? null })),
+              );
             }}
           >
             {busy ? "Working..." : live ? "Update listing" : "Publish to marketplace"}
