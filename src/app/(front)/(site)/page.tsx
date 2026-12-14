@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ArrowRight, Fingerprint, KeyRound, ScanFace, UserRoundPlus, WandSparkles, Syringe } from "lucide-react";
 import { FaqSection } from "@/components/front/faq";
 import { HeroCollage } from "@/components/front/hero-collage";
-import { ClosingCta, FeatureCard, GhostLink, GLASS, IconBadge, JoinButton, SectionHeading } from "@/components/front/parts";
+import { ModelFaces, ViewModelsButton } from "@/components/front/view-models-button";
+import { ClosingCta, FeatureCard, GLASS, IconBadge, JoinButton, SectionHeading } from "@/components/front/parts";
+import { landingFaces } from "@/lib/marketplace/landing-faces";
 import { FREE_CREDITS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +13,9 @@ export const metadata = {
   description: "A creation suite for AI models. ModelSpawn writes the prompts, locks her identity into every picture and scores the results for likeness.",
   alternates: { canonical: "/" },
 };
+
+// Rebuilt every half hour, so the faces above View Models follow new listings (their signed links last two hours).
+export const revalidate = 1800;
 
 const FEATURES = [
   { icon: Fingerprint, title: "Identity lock, built in", body: "Her face and body sheets go into every prompt, so she is the same woman in picture one and picture one hundred." },
@@ -25,7 +30,8 @@ const STEPS = [
   { icon: ScanFace, title: "Check it, then post", body: "Score the result for likeness, fix what drifted, and keep the ones that are really her." },
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const faces = await landingFaces(5);
   return (
     <>
       {/* Headline on the left, the wall of pictures climbing up beside it. */}
@@ -40,9 +46,13 @@ export default function LandingPage() {
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
               Create your AI model once. ModelSpawn writes the prompts, locks her identity into every picture, and scores any picture for likeness before you post.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <JoinButton arrow />
-              <GhostLink href="#how-it-works">See How It Works</GhostLink>
+            {/* Phones: two full-width bars. Wider: side by side, lined up along the bottom. The faces sit on View Models. */}
+            <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-end sm:gap-3">
+              <JoinButton arrow className="w-full sm:w-auto" />
+              <div className="flex flex-col items-center sm:min-w-[15.5rem]">
+                <ModelFaces faces={faces} className="relative z-10 -mb-1.5" />
+                <ViewModelsButton className="w-full" />
+              </div>
             </div>
             <p className="mt-4 text-sm text-white/70">{FREE_CREDITS} free tokens when you join. No card needed.</p>
           </div>
