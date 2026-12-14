@@ -77,7 +77,7 @@ export function MarketCard({
               {!sold && listing.publishedAt ? ` · ${listedAgo(listing.publishedAt)}` : ""}
             </span>
           </span>
-          <HeartButton className="pointer-events-auto relative z-20" listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} variant="overlay" />
+          <HeartButton className="pointer-events-auto relative z-20" listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} unlimited={isAdmin} variant="overlay" />
         </div>
 
         {sold && (

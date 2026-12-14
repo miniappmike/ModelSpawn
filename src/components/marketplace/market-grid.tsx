@@ -119,7 +119,7 @@ function GridCard({
           </span>
         )}
         <div className="absolute top-1.5 right-1.5 z-20">
-          <HeartButton listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} variant="overlay" />
+          <HeartButton listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} unlimited={isAdmin} variant="overlay" />
         </div>
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 p-3">

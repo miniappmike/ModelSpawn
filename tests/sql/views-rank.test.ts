@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bootDb } from "./boot";
 
-// Views (every visit to her page counts) and the Virality Rank (views + likes, unsold only), against the real migrations.
+// Views (every visit to her page counts, up to 5 per person) and the Virality Rank (views + likes, unsold only), against the real migrations.
 let t: Awaited<ReturnType<typeof bootDb>>;
 const q = <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => t.db.query<T>(sql, params);
 const who = (n: number) => `v:${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
@@ -52,6 +52,17 @@ describe("views", () => {
     expect((await q("select * from public.listing_views where listing_id = $1", [draft])).rows).toHaveLength(0);
   });
 
+  it("count each person at most 5 times, recorded or read (visits from before the cap too)", async () => {
+    const a = await listing("A");
+    for (let i = 0; i < 8; i++) await view(a, who(1));
+    await view(a, who(2));
+    expect((await stats([a]))[a].views).toBe(6);
+    expect((await q("select * from public.listing_views where listing_id = $1 and viewer = $2", [a, who(1)])).rows).toHaveLength(5);
+    // Rows written before the cap existed are capped when counted.
+    await q("insert into public.listing_views (listing_id, viewer) select $1, $2 from generate_series(1, 4)", [a, who(1)]);
+    expect((await stats([a]))[a].views).toBe(6);
+  });
+
   it("only the server records them, and nobody can see who viewed what", async () => {
     const a = await listing("A");
     for (const role of ["anon", "authenticated"] as const) {
@@ -89,6 +100,22 @@ describe("virality rank", () => {
     await like(a, who(9));
     const t2 = await stats();
     expect([t2[a].rank, t2[b].rank]).toEqual([1, 2]);
+  });
+
+  it("counts every admin press, so the rank follows them", async () => {
+    const a = await listing("A", "available", 5);
+    const b = await listing("B", "available", 3);
+    await view(a, who(1));
+    await view(a, who(2));
+    const admin = "u:aaaaaaaa-0000-4000-8000-000000000000";
+    for (let i = 0; i < 3; i++) {
+      await t.as(null, "service_role");
+      await q("select * from public.add_listing_like($1, $2)", [b, admin]);
+      await t.db.exec("reset role");
+    }
+    const s = await stats();
+    expect(s[b]).toEqual({ views: 0, likes: 3, rank: 1 });
+    expect(s[a]).toEqual({ views: 2, likes: 0, rank: 2 });
   });
 
   it("is readable by everyone, can be asked for a few personas, and hides drafts", async () => {
