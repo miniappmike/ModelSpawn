@@ -12,7 +12,7 @@ import { PersonaActions } from "@/components/marketplace/persona-actions";
 import { PersonaCheckout } from "@/components/marketplace/persona-checkout";
 import { splitName } from "@/lib/marketplace/slug";
 import { StatCards, type Stat } from "@/components/marketplace/stat-cards";
-import { recordView } from "@/lib/marketplace/view-actions";
+import { liveStats, recordView, type LiveStats } from "@/lib/marketplace/view-actions";
 import {
   daysSince,
   formatPrice,
@@ -55,8 +55,22 @@ export function PersonaDetail({
   backHref?: string;
 }) {
   // Count this visit once the page is open (every visit counts; errors are ignored).
+  // Her stat cards stay live: this visit's view, the visitor's own heart at once, and everyone else's views and hearts
+  // every 15 seconds while the page is on screen. Views count at most 5 per person.
+  const [live, setLive] = useState<LiveStats>({ views: stat.views, likes: likes.likes, rank: stat.rank, liked: likes.liked });
   useEffect(() => {
-    void recordView(listing.id).catch(() => {});
+    let gone = false;
+    const take = (s: LiveStats | null) => {
+      if (s && !gone) setLive(s);
+    };
+    void recordView(listing.id).then(take, () => {});
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void liveStats(listing.id).then(take, () => {});
+    }, 15_000);
+    return () => {
+      gone = true;
+      window.clearInterval(timer);
+    };
   }, [listing.id]);
 
   const sold = listing.state === "sold";
@@ -75,25 +89,25 @@ export function PersonaDetail({
     // Virality Rank: 1 = the most viewed and liked persona still for sale. Sold personas have no rank.
     sold
       ? { label: "Rank", value: "Sold" }
-      : stat.rank === null
+      : live.rank === null
         ? { label: "Rank", value: "-", caption: "by views + likes" }
         : {
             label: "Rank",
-            value: stat.rank,
+            value: live.rank,
             prefix: "#",
             caption: "by views + likes",
           },
     {
       label: "Views",
-      value: stat.views,
-      unit: stat.views === 1 ? "view" : "views",
+      value: live.views,
+      unit: live.views === 1 ? "view" : "views",
       caption: "times her page was opened",
     },
     // Same number as the heart beside the Buy button.
     {
       label: "Likes",
-      value: likes.likes,
-      unit: likes.likes === 1 ? "like" : "likes",
+      value: live.likes,
+      unit: live.likes === 1 ? "like" : "likes",
     },
     age === null
       ? { label: "Listed", value: "New" }
@@ -239,7 +253,13 @@ export function PersonaDetail({
             )}
           </div>
 
-          <PersonaActions listing={listing} signedIn={signedIn} likes={likes} />
+          <PersonaActions
+            listing={listing}
+            signedIn={signedIn}
+            likes={{ likes: live.likes, liked: live.liked }}
+            isAdmin={isAdmin}
+            onLikeChange={(l) => setLive((s) => ({ ...s, ...l }))}
+          />
 
           {listing.bio && <Bio text={listing.bio} />}
 

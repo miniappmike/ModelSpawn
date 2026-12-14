@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toggleLike } from "@/lib/marketplace/like-actions";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,9 @@ export const formatLikes = (n: number) => (n < 1000 ? String(n) : n < 10000 ? `$
 /**
  * A heart with the persona's public count. Anyone can tap it, signed in or not; the count updates at once and is
  * corrected by the server's answer. Sits on top of a card image (variant "overlay") or in a row of buttons ("solid").
+ * One heart each, a second tap takes it back; for admins (`unlimited`) every tap adds one. The server makes the same
+ * check, this only makes the count move the right way at once. `onChange` tells the page (for its Likes card), and new
+ * initial values from the page (its live refresh) are taken in.
  */
 export function HeartButton({
   listingId,
@@ -17,6 +20,8 @@ export function HeartButton({
   initialLikes,
   initialLiked,
   variant = "overlay",
+  unlimited = false,
+  onChange,
   className,
 }: {
   listingId: string;
@@ -24,24 +29,36 @@ export function HeartButton({
   initialLikes: number;
   initialLiked: boolean;
   variant?: "overlay" | "solid";
+  /** Admins: every tap adds a heart, none takes one back. */
+  unlimited?: boolean;
+  onChange?: (state: { likes: number; liked: boolean }) => void;
   className?: string;
 }) {
-  const [state, setState] = useState({ likes: initialLikes, liked: initialLiked });
+  const [state, setStateOnly] = useState({ likes: initialLikes, liked: initialLiked });
+  useEffect(() => setStateOnly({ likes: initialLikes, liked: initialLiked }), [initialLikes, initialLiked]);
+  const setState = (s: { likes: number; liked: boolean }) => {
+    setStateOnly(s);
+    onChange?.(s);
+  };
   const [pop, setPop] = useState(0);
   const [error, setError] = useState<string>();
   const [, start] = useTransition();
+  // Quick taps (admins) can answer out of order: only the newest tap's answer is used.
+  const seq = useRef(0);
 
   function tap(e: React.MouseEvent) {
     // On a card the heart sits inside the link to her page: hearting must not open it.
     e.preventDefault();
     e.stopPropagation();
     const before = state;
-    const next = { liked: !before.liked, likes: Math.max(0, before.likes + (before.liked ? -1 : 1)) };
+    const next = unlimited ? { liked: true, likes: before.likes + 1 } : { liked: !before.liked, likes: Math.max(0, before.likes + (before.liked ? -1 : 1)) };
     setState(next);
     if (next.liked) setPop((p) => p + 1);
     setError(undefined);
+    const mine = ++seq.current;
     start(async () => {
       const r = await toggleLike(listingId);
+      if (mine !== seq.current) return;
       if (r.ok) setState({ liked: r.liked, likes: r.likes });
       else {
         setState(before);
@@ -55,7 +72,7 @@ export function HeartButton({
       type="button"
       onClick={tap}
       aria-pressed={state.liked}
-      aria-label={`${state.liked ? "Remove your heart from" : "Heart"} ${name}. ${state.likes} ${state.likes === 1 ? "heart" : "hearts"}.`}
+      aria-label={`${state.liked && !unlimited ? "Remove your heart from" : "Heart"} ${name}. ${state.likes} ${state.likes === 1 ? "heart" : "hearts"}.`}
       title={error}
       className={cn(
         "group/heart inline-flex items-center gap-1.5 rounded-full font-semibold tabular-nums transition-all active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",

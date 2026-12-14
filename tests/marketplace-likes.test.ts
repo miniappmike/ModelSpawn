@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   set: vi.fn(),
   rpc: vi.fn(),
   limit: vi.fn(),
+  plan: "free" as "free" | "pro" | "admin",
 }));
 
 vi.mock("server-only", () => ({}));
@@ -25,6 +26,7 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createUserClient: async () => ({ auth: { getUser: async () => ({ data: { user: h.user } }) } }) }));
 vi.mock("@/lib/supabase/admin", () => ({ adminClient: () => ({ rpc: h.rpc }) }));
 vi.mock("@/lib/ratelimit", () => ({ enforceRateLimit: h.limit }));
+vi.mock("@/lib/entitlements", () => ({ entitlements: { planOf: async () => h.plan } }));
 
 import { toggleLike } from "@/lib/marketplace/like-actions";
 import { formatLikes } from "@/components/marketplace/heart-button";
@@ -33,6 +35,7 @@ import { RateLimitError } from "@/lib/errors";
 beforeEach(() => {
   vi.clearAllMocks();
   h.user = null;
+  h.plan = "free";
   h.cookies.clear();
   h.limit.mockResolvedValue(undefined);
   h.rpc.mockResolvedValue({ data: [{ liked: true, likes: 7 }], error: null });
@@ -65,6 +68,30 @@ describe("toggleLike", () => {
     expect(h.limit).toHaveBeenCalledWith("ip:203.0.113.9", "like-ip", 120, 60);
     h.limit.mockRejectedValueOnce(new RateLimitError(20));
     expect(await toggleLike(L)).toEqual({ ok: false, error: "Slow down a little, then try again." });
+  });
+
+  it("an admin's every press adds a heart (never takes one back), with a looser rate limit", async () => {
+    h.user = { id: USER };
+    h.plan = "admin";
+    expect(await toggleLike(L)).toEqual({ ok: true, liked: true, likes: 7 });
+    expect(h.rpc).toHaveBeenCalledWith("add_listing_like", { p_listing: L, p_liker: `u:${USER}` });
+    expect(h.limit).toHaveBeenCalledWith(`u:${USER}`, "like-admin", 240, 60);
+    expect(h.limit).not.toHaveBeenCalledWith("ip:203.0.113.9", "like-ip", 120, 60);
+  });
+
+  it("before migration 0045 an admin hearts once like everyone else", async () => {
+    h.user = { id: USER };
+    h.plan = "admin";
+    h.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function public.add_listing_like" } });
+    expect(await toggleLike(L)).toEqual({ ok: true, liked: true, likes: 7 });
+    expect(h.rpc).toHaveBeenLastCalledWith("toggle_listing_like", { p_listing: L, p_liker: `u:${USER}` });
+  });
+
+  it("pro and free accounts heart once", async () => {
+    h.user = { id: USER };
+    h.plan = "pro";
+    await toggleLike(L);
+    expect(h.rpc).toHaveBeenCalledWith("toggle_listing_like", { p_listing: L, p_liker: `u:${USER}` });
   });
 
   it("explains hidden personas, and rejects bad ids before doing anything", async () => {

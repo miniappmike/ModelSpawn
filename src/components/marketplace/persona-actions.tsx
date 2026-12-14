@@ -30,10 +30,16 @@ export function PersonaActions({
   listing,
   signedIn,
   likes,
+  isAdmin = false,
+  onLikeChange,
 }: {
   listing: PublicListing;
   signedIn: boolean;
   likes: { likes: number; liked: boolean };
+  /** Admins' hearts add one per press. */
+  isAdmin?: boolean;
+  /** Tells the page the heart changed, so the Likes card follows it. */
+  onLikeChange?: (likes: { likes: number; liked: boolean }) => void;
 }) {
   const { toast, show } = useToast();
   const [saved, setSaved] = useState(false);
@@ -89,7 +95,7 @@ export function PersonaActions({
             <PersonaCheckout listingId={listing.id} name={listing.name} priceCents={listing.priceCents} signedIn={signedIn} />
           )}
         </div>
-        <HeartButton listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} variant="solid" className="!h-12 !min-w-12" />
+        <HeartButton listingId={listing.id} name={listing.name} initialLikes={likes.likes} initialLiked={likes.liked} unlimited={isAdmin} onChange={onLikeChange} variant="solid" className="!h-12 !min-w-12" />
         <button type="button" onClick={share} aria-label={`Share ${listing.name}`} aria-expanded={shareOpen} className={cn(roundBtn, shareOpen && "border-brand-500 bg-brand-500/15")}>
           <ShareIcon className="h-5 w-5" />
         </button>

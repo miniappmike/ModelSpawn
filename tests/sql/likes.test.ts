@@ -56,6 +56,28 @@ describe("hearts", () => {
     expect(await counts([draft], null)).toEqual([]);
   });
 
+  it("an admin's presses each add a heart; everyone else's second press takes theirs back", async () => {
+    const id = await listing();
+    const add = async (liker: string) => {
+      await t.as(null, "service_role");
+      const r = (await q<{ liked: boolean; likes: number }>("select * from public.add_listing_like($1, $2)", [id, liker])).rows[0];
+      await t.db.exec("reset role");
+      return r;
+    };
+    expect(await add(U1)).toEqual({ liked: true, likes: 1 });
+    expect(await add(U1)).toEqual({ liked: true, likes: 2 });
+    expect(await add(U1)).toEqual({ liked: true, likes: 3 });
+    expect(await toggle(id, V1)).toEqual({ liked: true, likes: 4 });
+    expect(await toggle(id, V1)).toEqual({ liked: false, likes: 3 });
+    expect(await counts([id], U1)).toEqual([{ listing_id: id, likes: 3, liked: true }]);
+    // Only accounts (never signed-out browsers) can press more than once, and only through the server.
+    await expect(add(V1)).rejects.toThrow(/like_bad_liker/);
+    const user = await t.newUser("presser@x.com");
+    await t.as(user, "authenticated");
+    await expect(q("select * from public.add_listing_like($1, $2)", [id, U1])).rejects.toThrow(/permission denied/);
+    await t.db.exec("reset role");
+  });
+
   it("rejects made-up likers", async () => {
     const id = await listing();
     await expect(toggle(id, "anything")).rejects.toThrow(/like_bad_liker/);
