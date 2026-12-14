@@ -79,6 +79,17 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
+  /* No blinking typing cursor on text you can't type in. Chrome and Edge's caret browsing (F7) draws one wherever you
+     click on plain text, and a read-only box (share link, invite link) shows one too. Only places you can actually type
+     keep it. This sits in the base layer so a field's own caret class (tag-textarea's caret-neutral-100) still wins. */
+  html {
+    caret-color: transparent;
+  }
+  input:not([readonly]),
+  textarea:not([readonly]),
+  [contenteditable]:not([contenteditable="false"]) {
+    caret-color: auto;
+  }
   body {
     /* Sideways on a phone, the page stays clear of the notch. */
     padding-left: env(safe-area-inset-left, 0px);
