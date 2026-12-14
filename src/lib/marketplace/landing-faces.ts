@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase/admin";
+import { avatarsFor } from "@/lib/marketplace/avatar";
 
 export interface LandingFace {
   id: string;
@@ -43,8 +44,10 @@ export async function landingFaces(count = 3): Promise<LandingFace[]> {
       .storage.from("marketplace-previews")
       .createSignedUrls(picked.map((l) => cover.get(l.id)!), SIGNED_FOR_SECONDS);
     const urlByPath = new Map((signed ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
+    // Her profile photo when she has one, else her cover.
+    const avatars = await avatarsFor(picked.map((l) => l.id), SIGNED_FOR_SECONDS);
     return picked.flatMap((l) => {
-      const signedUrl = urlByPath.get(cover.get(l.id)!);
+      const signedUrl = avatars.get(l.id)?.url ?? urlByPath.get(cover.get(l.id)!);
       return signedUrl ? [{ id: l.id, name: l.name, url: signedUrl }] : [];
     });
   } catch {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ChevronIcon } from "@/components/icons";
 import { slideStep } from "@/lib/marketplace/view";
@@ -14,6 +14,9 @@ import { slideStep } from "@/lib/marketplace/view";
  * - Arrows, dots and the arrow keys all work; the arrows and dots never trigger the card's link.
  * - An optional `video` (her page only) is the first slide: silent, looping, playing by itself while it's showing. A tap
  *   or click pauses and resumes it (so does the "Preview video" button and Space). With reduced motion it starts paused.
+ * - On her page (`variant="hero"`) the slides are a deck of cards: the next two peek out behind the front one, and moving
+ *   on throws the front card off to the left (going back brings it back in). It loops: past the last slide is the first
+ *   again. An optional `end` slide comes last (the locked "her full set" card). With reduced motion the cards just fade.
  */
 export function ListingSlideshow({
   images: pictures,
@@ -26,6 +29,7 @@ export function ListingSlideshow({
   className,
   jumpTo,
   onIndexChange,
+  end,
 }: {
   images: { id: string; url: string }[];
   /** A link to her preview video, shown first. Leave out (cards) for pictures only. */
@@ -41,6 +45,8 @@ export function ListingSlideshow({
   jumpTo?: { index: number; n: number };
   /** Told the slide on show whenever it changes, so her page's thumbnails can follow swipes. */
   onIndexChange?: (index: number) => void;
+  /** Her page: one more slide after the pictures (its own content, in the same card). */
+  end?: { label: string; content: ReactNode };
 }) {
   const [index, setIndex] = useState(0);
   const [dragX, setDragX] = useState(0);
@@ -54,10 +60,16 @@ export function ListingSlideshow({
   const hasVideo = !!video && !videoFailed;
   // The video is slide 0; pictures follow. Without one, this is just the pictures.
   const images: { id: string; url: string; video?: true }[] = hasVideo ? [{ id: "preview-video", url: video, video: true }, ...pictures] : pictures;
-  const many = images.length > 1;
+  const hero = variant === "hero";
+  // Her page: a looping deck of cards.
+  const deck = hero;
+  const total = images.length + (end ? 1 : 0);
+  const many = total > 1;
   const onVideo = hasVideo && index === 0;
+  const onEnd = !!end && index === images.length;
+  const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    if (jumpTo && jumpTo.index >= 0 && jumpTo.index < images.length) setIndex(jumpTo.index);
+    if (jumpTo && jumpTo.index >= 0 && jumpTo.index < total) setIndex(jumpTo.index);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpTo?.n]);
   useEffect(() => {
@@ -67,7 +79,10 @@ export function ListingSlideshow({
 
   // People who ask for reduced motion get the video paused until they start it.
   useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPaused(true);
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setPaused(true);
+      setReduced(true);
+    }
   }, []);
   // It plays only while it's the slide on show and nobody paused it.
   useEffect(() => {
@@ -85,6 +100,10 @@ export function ListingSlideshow({
   }
 
   function go(dir: -1 | 1) {
+    if (deck) {
+      if (total > 1) setIndex((index + dir + total) % total);
+      return;
+    }
     const step = slideStep(index, dir, images.length);
     setIndex(step.index);
     if (step.edge) onEdge?.(step.edge);
@@ -92,6 +111,8 @@ export function ListingSlideshow({
 
   function down(e: React.PointerEvent) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // A pop-up opened from inside a slide (the Buy dialog) isn't part of the swipe area, even though its events pass by here.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     gesture.current = { x: e.clientX, y: e.clientY, id: e.pointerId, claimed: false, moved: 0 };
   }
   function move(e: React.PointerEvent) {
@@ -108,7 +129,7 @@ export function ListingSlideshow({
     }
     if (g.claimed) {
       // Pulling past the first or last picture is stiffer, so it's clear you're at the end.
-      const atEdge = (index === 0 && dx > 0) || (index === images.length - 1 && dx < 0);
+      const atEdge = !deck && ((index === 0 && dx > 0) || (index === images.length - 1 && dx < 0));
       setDragX(atEdge ? dx * 0.35 : dx);
     }
   }
@@ -133,6 +154,7 @@ export function ListingSlideshow({
     setDragX(0);
   }
   function key(e: React.KeyboardEvent) {
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if (onVideo && e.key === " " && e.target === e.currentTarget) {
       e.preventDefault();
       return togglePause();
@@ -144,7 +166,6 @@ export function ListingSlideshow({
     go(e.key === "ArrowRight" ? 1 : -1);
   }
 
-  const hero = variant === "hero";
   const visible = images.map((img, i) => ({ img, i })).filter(({ i }) => Math.abs(i - index) <= 1);
 
   return (
@@ -161,9 +182,11 @@ export function ListingSlideshow({
         onPointerUp={up}
         onPointerCancel={cancel}
         className={cn(
-          "absolute inset-0 overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70",
+          "absolute inset-0 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70",
           // With one picture there is nothing to swipe, so the page and the carousel keep their own scrolling.
           many ? "touch-pan-y" : "touch-manipulation",
+          // The deck's cards peek out and fly off past its edges; each card clips its own picture.
+          deck ? "isolate rounded-[2rem] focus-visible:ring-offset-0" : "overflow-hidden",
           onTap && "cursor-pointer",
         )}
       >
@@ -172,7 +195,53 @@ export function ListingSlideshow({
             {name.slice(0, 1).toUpperCase()}
           </div>
         )}
-        {visible.map(({ img, i }) =>
+        {deck &&
+          [...images.map((img, i) => ({ key: img.id, img, i })), ...(end ? [{ key: "end", img: null, i: images.length }] : [])].map(({ key, img, i }) => (
+            <div
+              key={key}
+              aria-hidden={i !== index || undefined}
+              inert={i !== index}
+              className={cn(
+                "absolute inset-0 overflow-hidden rounded-[2rem] bg-neutral-900 shadow-[0_40px_70px_-20px_rgb(0_0_0/0.95)] ring-1 ring-white/10 [backface-visibility:hidden]",
+                !dragging && (reduced ? "transition-opacity duration-200" : "transition-[transform,opacity] duration-[600ms] ease-[cubic-bezier(0.65,0,0.35,1)]"),
+              )}
+              style={deckPose((i - index + total) % total, total, reduced, dragX)}
+            >
+              {!img ? (
+                end?.content
+              ) : img.video ? (
+                <video
+                  ref={player}
+                  src={img.url}
+                  poster={pictures[0]?.url}
+                  muted
+                  loop
+                  playsInline
+                  autoPlay={!paused}
+                  preload="auto"
+                  disablePictureInPicture
+                  aria-label={`${name} preview video`}
+                  onError={() => setVideoFailed(true)}
+                  onTimeUpdate={(e) => {
+                    const v = e.currentTarget;
+                    setProgress(v.duration ? v.currentTime / v.duration : 0);
+                  }}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element -- signed storage links, not optimisable by next/image
+                <img
+                  src={img.url}
+                  alt={`${name} preview ${hasVideo ? i : i + 1}`}
+                  loading={i === 0 && eager ? "eager" : "lazy"}
+                  decoding="async"
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              )}
+            </div>
+          ))}
+        {!deck && visible.map(({ img, i }) =>
           img.video ? (
             <video
               key={img.id}
@@ -253,11 +322,12 @@ export function ListingSlideshow({
       {many && (
         <>
           <p className="sr-only" aria-live="polite">
-            {hasVideo ? (index === 0 ? "Preview video" : `Photo ${index} of ${pictures.length}`) : `Photo ${index + 1} of ${images.length}`}
+            {onEnd ? end.label : hasVideo ? (index === 0 ? "Preview video" : `Photo ${index} of ${pictures.length}`) : `Photo ${index + 1} of ${images.length}`}
           </p>
           {(["prev", "next"] as const).map((side) => {
             const dir = side === "prev" ? -1 : 1;
-            const disabled = side === "prev" ? index === 0 : index === images.length - 1;
+            // The deck loops, so its arrows always work.
+            const disabled = deck ? false : side === "prev" ? index === 0 : index === images.length - 1;
             return (
               <button
                 key={side}
@@ -282,13 +352,13 @@ export function ListingSlideshow({
             );
           })}
           <div className={cn("absolute inset-x-0 z-20 flex justify-center gap-1.5 px-10", hero ? "-bottom-7" : "top-2.5")} role="tablist" aria-label="Choose photo">
-            {images.map((img, i) => (
+            {[...images, ...(end ? [{ id: "end", url: "", video: undefined }] : [])].map((img, i) => (
               <button
                 key={img.id}
                 type="button"
                 role="tab"
                 aria-selected={i === index}
-                aria-label={hasVideo ? (i === 0 ? "Show the preview video" : `Show photo ${i}`) : `Show photo ${i + 1}`}
+                aria-label={img.id === "end" ? `Show: ${end?.label}` : hasVideo ? (i === 0 ? "Show the preview video" : `Show photo ${i}`) : `Show photo ${i + 1}`}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -310,4 +380,17 @@ export function ListingSlideshow({
       )}
     </div>
   );
+}
+
+/**
+ * Where a card of her page's deck rests, `k` places after the one on show (of `n`). The front card follows a drag; the
+ * next two peek out to the right, tilted and a little smaller; the one before is off to the left, faded out, so moving
+ * on throws the front card there and going back brings it in. With reduced motion only the front card shows.
+ */
+function deckPose(k: number, n: number, reduced: boolean, dragX: number): CSSProperties {
+  if (reduced) return { opacity: k === 0 ? 1 : 0, zIndex: k === 0 ? 2 : 1 };
+  if (k === 0) return { transform: `translate3d(${dragX}px, 0, 0) rotate(${dragX / 24}deg)`, opacity: 1, zIndex: 30 };
+  if (n > 2 && k === n - 1) return { transform: "translate3d(-125%, 20px, 0) rotate(-18deg) scale(0.96)", opacity: 0, zIndex: 40 };
+  const d = Math.min(k, 2);
+  return { transform: `translate3d(${14 * d}px, 0, 0) rotate(${4 * d}deg) scale(${1 - 0.05 * d})`, opacity: k > 2 ? 0 : 1, zIndex: 30 - k };
 }

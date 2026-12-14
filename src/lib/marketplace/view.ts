@@ -24,6 +24,8 @@ export interface PublicListing {
   /** Her looks (hair, skin, eyes), for the shopper filters, search and SEO. */
   looks: Looks;
   images: { id: string; url: string }[];
+  /** Her profile photo for the round pictures (bubbles, her card's header), or null to use her cover. */
+  avatar?: string | null;
   /** Her optional preview video (a one-hour link), only on her own page; cards never get one. */
   video?: string | null;
   /** What other model sites charge for a model like her (cents; $197 unless her listing sets another), for the "-N% vs. other model sites" tag. */

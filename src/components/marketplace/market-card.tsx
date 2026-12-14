@@ -46,6 +46,8 @@ export function MarketCard({
   const vt = (name: string) => (primary ? { name, share: "persona-morph", default: "none" as const } : {});
   const sold = listing.state === "sold";
   const cover = listing.images[0]?.url;
+  // Her profile photo when she has one, else her cover.
+  const face = listing.avatar ?? cover;
   return (
     <div className="animate-fade-up" style={{ animationDelay: `${Math.min(index, 6) * 70}ms` }}>
       <article
@@ -65,9 +67,9 @@ export function MarketCard({
         {/* Header row: avatar, name and meta on the left, heart on the right. */}
         <div className="pointer-events-none absolute inset-x-0 top-7 z-10 flex items-center gap-2.5 px-4">
           <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-neutral-800 ring-2 ring-white/70">
-            {cover && (
+            {face && (
               // eslint-disable-next-line @next/next/no-img-element -- signed storage link
-              <img src={cover} alt="" className="h-full w-full object-cover" loading="lazy" draggable={false} />
+              <img src={face} alt="" className="h-full w-full object-cover" loading="lazy" draggable={false} />
             )}
           </span>
           <span className="min-w-0 flex-1 leading-tight">

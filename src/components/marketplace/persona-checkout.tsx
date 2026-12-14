@@ -22,6 +22,7 @@ export function PersonaCheckout({
   inline = look === "pill",
   className,
   buttonClassName,
+  label: labelOverride,
 }: {
   listingId: string;
   name: string;
@@ -31,17 +32,20 @@ export function PersonaCheckout({
   inline?: boolean;
   className?: string;
   buttonClassName?: string;
+  /** Other button text (her deck's locked card has room for "Buy Nova · $149" even on phones). */
+  label?: React.ReactNode;
 }) {
   const price = formatPrice(priceCents);
   const label =
-    look === "pill" ? (
+    labelOverride ??
+    (look === "pill" ? (
       <>
         <span className="sm:hidden">Buy {price}</span>
         <span className="max-sm:hidden">Buy {splitName(name)[0]} · {price}</span>
       </>
     ) : (
       <>Buy for {price}</>
-    );
+    ));
   return (
     <CheckoutButton
       input={{ kind: "persona", listingId }}

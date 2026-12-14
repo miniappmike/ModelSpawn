@@ -1,6 +1,7 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { previewSourceOf, type ListingStatus, type PreviewSource } from "./listing-input";
+import { avatarsFor, type AvatarSource } from "@/lib/marketplace/avatar";
 import { videoUrlFor } from "./video";
 import { buildLibrary, readLooks, type LookLibrary, type Looks } from "./looks";
 import { listingPath } from "./slug";
@@ -25,6 +26,8 @@ export interface EditorListing {
   previews: { id: string; url: string; source: PreviewSource | null }[];
   /** A link to her optional preview video, or null. */
   video: string | null;
+  /** Her profile photo for the round pictures (a link, and whether it's her character's or uploaded), or null. */
+  avatar: { url: string; source: AvatarSource } | null;
 }
 
 function profileOf(raw: unknown): EditorListing["publicProfile"] {
@@ -53,7 +56,7 @@ export async function loadEditorListing(characterId: string): Promise<EditorList
     ? await db.storage.from("marketplace-previews").createSignedUrls(rows.map((r) => r.storage_path), 3600)
     : { data: [] };
   const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
-  const video = await videoUrlFor(l.id);
+  const [video, avatars] = await Promise.all([videoUrlFor(l.id), avatarsFor([l.id])]);
   return {
     id: l.id,
     name: l.name,
@@ -65,6 +68,7 @@ export async function loadEditorListing(characterId: string): Promise<EditorList
     path: listingPath({ id: l.id, slug: l.slug }),
     previews: rows.flatMap((r) => (urlByPath.get(r.storage_path) ? [{ id: r.id, url: urlByPath.get(r.storage_path)!, source: previewSourceOf(r.storage_path) }] : [])),
     video,
+    avatar: avatars.get(l.id) ?? null,
   };
 }
 
