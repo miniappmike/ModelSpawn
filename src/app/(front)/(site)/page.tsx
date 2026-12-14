@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ArrowRight, Fingerprint, KeyRound, ScanFace, UserRoundPlus, WandSparkles, Syringe } from "lucide-react";
 import { FaqSection } from "@/components/front/faq";
 import { HeroCollage } from "@/components/front/hero-collage";
-import { ClosingCta, FeatureCard, GhostLink, GLASS, IconBadge, JoinButton, SectionHeading } from "@/components/front/parts";
+import { ViewModelsButton } from "@/components/front/view-models-button";
+import { ClosingCta, FeatureCard, GLASS, IconBadge, JoinButton, SectionHeading } from "@/components/front/parts";
+import { landingFaces } from "@/lib/marketplace/landing-faces";
 import { FREE_CREDITS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +13,9 @@ export const metadata = {
   description: "A creation suite for AI models. ModelSpawn writes the prompts, locks her identity into every picture and scores the results for likeness.",
   alternates: { canonical: "/" },
 };
+
+// Rebuilt every half hour, so the faces on View Models follow new listings (their signed links last two hours).
+export const revalidate = 1800;
 
 const FEATURES = [
   { icon: Fingerprint, title: "Identity lock, built in", body: "Her face and body sheets go into every prompt, so she is the same woman in picture one and picture one hundred." },
@@ -25,7 +30,8 @@ const STEPS = [
   { icon: ScanFace, title: "Check it, then post", body: "Score the result for likeness, fix what drifted, and keep the ones that are really her." },
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const faces = await landingFaces();
   return (
     <>
       {/* Headline on the left, the wall of pictures climbing up beside it. */}
@@ -42,7 +48,7 @@ export default function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <JoinButton arrow />
-              <GhostLink href="#how-it-works">See How It Works</GhostLink>
+              <ViewModelsButton faces={faces} />
             </div>
             <p className="mt-4 text-sm text-white/70">{FREE_CREDITS} free tokens when you join. No card needed.</p>
           </div>
