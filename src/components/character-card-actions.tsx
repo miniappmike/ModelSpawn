@@ -14,7 +14,7 @@ import { ImageBulkBar, SelectBox, useSelection } from "@/components/image-bulk-b
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 import { shortTimeLeft } from "@/lib/retention";
 import { saveImage } from "@/lib/download";
-import { Download } from "lucide-react";
+import { Download, Pin as PinIcon, Sparkles } from "lucide-react";
 
 export interface CardImage {
   label: string;
@@ -91,9 +91,9 @@ export function DuplicateCharacterButton({ id, name, icon = false }: { id: strin
 }
 
 /**
- * A magnifying glass over her card. It opens a panel with every image generated for her that is still on the server
- * (kept 72 hours), newest first; tapping one opens it full screen, and the arrow keys step through them. Her reference
- * photos are a separate pack (what she has pinned) and live on her own page.
+ * A magnifying glass over her card. It opens a panel with two tabs: "Reference images" (her reference photos, what she
+ * has pinned; opens first) and "Latest generations" (every image generated for her that is still on the server, kept 72
+ * hours, newest first). Tapping one opens it full screen, and the arrow keys step through the open tab's images.
  */
 const OPEN_IMAGES_EVENT = "modelspawn:open-character-images";
 
@@ -106,8 +106,10 @@ export function CharacterCoverButton({ characterId, name, className, children }:
   );
 }
 
-export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERENCE_PHOTOS }: { name: string; characterId: string; refCount?: number }) {
+export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERENCE_PHOTOS, references = [] }: { name: string; characterId: string; refCount?: number; references?: CardImage[] }) {
   const [open, setOpen] = useState(false);
+  // Two tabs: her reference photos (opens first) and the images made for her in the last 72 hours.
+  const [tab, setTab] = useState<"references" | "generations">("references");
   // Reference photos she has now: starts from the card, goes up as images are pinned from this panel.
   const [pinned, setPinned] = useState(0);
   const [images, setImages] = useState<CardImage[] | null>(null);
@@ -120,6 +122,7 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
   useEffect(() => {
     if (!open) return;
     let alive = true;
+    setTab("references");
     setImages(null);
     void getCharacterGenerations(characterId)
       .then((list) => alive && setImages(list.map((g) => ({ label: `${g.label} · ${shortTimeLeft(g.expiresAt)}`, url: g.url, generationId: g.id, downloadUrl: g.downloadUrl, prompt: g.prompt, kind: g.kind }))))
@@ -156,16 +159,44 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
             <div aria-hidden="true" onClick={() => setOpen(false)} className="absolute inset-0 animate-fade-in bg-black/75 backdrop-blur-sm" />
             <div className="panel relative flex max-h-[88dvh] w-full max-w-5xl animate-pop-in flex-col overflow-hidden max-sm:rounded-b-none sm:max-h-[90dvh]">
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-neutral-800 px-5 py-3">
-                <h2 className="font-display text-lg font-bold text-neutral-50">{name}&apos;s images <span className="text-sm font-medium text-neutral-500">{images?.length ?? ""}</span></h2>
+                <h2 className="font-display text-lg font-bold text-neutral-50">{name}&apos;s images</h2>
                 <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>Close</Button>
               </div>
-              <div className="min-h-0 flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
-                {images === null ? (
+              <div role="tablist" aria-label={`${name}'s images`} className="flex shrink-0 border-b border-neutral-800 px-5 sm:gap-7">
+                {([
+                  ["references", "Reference images", references.length, PinIcon],
+                  ["generations", "Latest generations", images?.length, Sparkles],
+                ] as const).map(([key, label, count, Icon]) => {
+                  const on = tab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={on}
+                      onClick={() => setTab(key)}
+                      className={`-mb-px flex h-[46px] items-center gap-2 border-b-2 text-[13.5px] font-semibold transition-colors max-sm:flex-1 max-sm:justify-center sm:text-sm ${on ? "border-brand-500 text-neutral-50" : "border-transparent text-neutral-400 hover:text-neutral-200"}`}
+                    >
+                      <Icon aria-hidden="true" className={`h-[15px] w-[15px] max-sm:hidden ${on ? "text-brand-400" : ""}`} />
+                      {label}
+                      {count !== undefined && <span className={`text-xs font-medium ${on ? "text-brand-300" : "text-neutral-500"}`}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div role="tabpanel" className="min-h-0 flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
+                {tab === "references" ? (
+                  references.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-neutral-400">{name} has no reference photos yet. Pin her best images from Latest generations.</p>
+                  ) : (
+                    <ImageStrip key="references" name={name} images={references} characterId={characterId} freeSlots={0} onPinned={() => {}} hint="Tap a photo to see it full size. Pin more from Latest generations." />
+                  )
+                ) : images === null ? (
                   <p className="py-10 text-center text-sm text-neutral-400" role="status">Loading…</p>
                 ) : images.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-neutral-400">No images made for {name} in the last 72 hours. Her reference photos are on her page.</p>
+                  <p className="py-10 text-center text-sm text-neutral-400">No images made for {name} in the last 72 hours.</p>
                 ) : (
-                  <ImageStrip name={name} images={images} characterId={characterId} freeSlots={Math.max(0, MAX_REFERENCE_PHOTOS - refCount - pinned)} onPinned={(n) => setPinned((p) => p + n)} />
+                  <ImageStrip key="generations" name={name} images={images} characterId={characterId} freeSlots={Math.max(0, MAX_REFERENCE_PHOTOS - refCount - pinned)} onPinned={(n) => setPinned((p) => p + n)} />
                 )}
               </div>
             </div>
@@ -177,7 +208,7 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
 }
 
 /** The images in one sideways-scrolling row, with arrow buttons on wide screens (phones just swipe). */
-function ImageStrip({ name, images, characterId, freeSlots, onPinned }: { name: string; images: CardImage[]; characterId: string; freeSlots: number; onPinned: (n: number) => void }) {
+function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { name: string; images: CardImage[]; characterId: string; freeSlots: number; onPinned: (n: number) => void; hint?: string }) {
   const ids = images.flatMap((i) => (i.generationId ? [i.generationId] : []));
   const sel = useSelection(ids);
   const row = useRef<HTMLUListElement>(null);
@@ -209,6 +240,10 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned }: { name: 
   const arrow = "absolute top-[calc(50%-1.25rem)] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-neutral-950/85 text-neutral-50 shadow-lg ring-1 ring-white/20 backdrop-blur transition-all hover:scale-105 hover:bg-brand-500 disabled:pointer-events-none disabled:opacity-0 max-sm:hidden";
   return (
     <div>
+      {/* Download, pin and delete are for generated images; reference photos get a short hint instead. */}
+      {ids.length === 0 ? (
+        <p className="mb-3 px-1 text-xs text-neutral-500">{hint}</p>
+      ) : (
       <ImageBulkBar
         className="mb-3"
         items={images.flatMap((i) => (i.generationId ? [{ id: i.generationId, url: i.url, downloadUrl: i.downloadUrl, characterId, kind: i.kind }] : []))}
@@ -219,6 +254,7 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned }: { name: 
         slots={() => freeSlots}
         onPinned={(_, n) => onPinned(n)}
       />
+      )}
       <div className="relative">
       <button type="button" aria-label="Scroll left" disabled={edge.start} onClick={() => go(-1)} className={arrow + " -left-3"}>
         <ChevronIcon className="h-5 w-5 rotate-180" />
