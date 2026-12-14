@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 const RATIO: Record<LandingImage["ratio"], string> = { "1/1": "aspect-square", "3/4": "aspect-[3/4]", "4/5": "aspect-[4/5]", "2/3": "aspect-[2/3]" };
 
 /** How far down each column starts: a staircase that climbs to the right, beside the headline on wide screens. */
-const OFFSET = ["mt-16 xl:mt-[36rem]", "mt-8 xl:mt-[33rem]", "mt-0 xl:mt-[30rem]", "md:mt-12 xl:mt-[11rem]", "md:mt-6 xl:mt-[6rem]", "md:mt-0 xl:mt-[2rem]"];
+const OFFSET = ["mt-16 xl:mt-[36rem]", "mt-8 xl:mt-[33rem]", "mt-0 xl:mt-[30rem]", "mt-16 md:mt-12 xl:mt-[11rem]", "mt-8 md:mt-6 xl:mt-[6rem]", "mt-0 xl:mt-[2rem]"];
 
 function Tile({ image, eager }: { image: LandingImage; eager: boolean }) {
   return (
@@ -23,12 +23,12 @@ function Tile({ image, eager }: { image: LandingImage; eager: boolean }) {
   );
 }
 
-/** The wall of pictures on the landing page. Three columns on a phone, six on a wide screen. */
+/** The wall of pictures on the landing page. The right-hand three columns on a phone, all six on a wider screen. */
 export function HeroCollage({ className }: { className?: string }) {
   return (
     <div className={cn("stagger flex gap-3 sm:gap-4", className)}>
       {HERO_COLUMNS.map((column, i) => (
-        <div key={i} className={cn("min-w-0 flex-1 flex-col gap-3 sm:gap-4", i < 3 ? "flex" : "hidden md:flex", OFFSET[i])}>
+        <div key={i} className={cn("min-w-0 flex-1 flex-col gap-3 sm:gap-4", i < 3 ? "hidden md:flex" : "flex", OFFSET[i])}>
           {column.map((image, j) => (
             <Tile key={image.alt} image={image} eager={j === 0} />
           ))}

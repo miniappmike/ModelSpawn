@@ -14,7 +14,7 @@ export interface LandingImage {
 
 export const HERO_COLUMNS: LandingImage[][] = [
   [
-    { src: "/landing/romper.webp", alt: "Smiling by a giant paper rose in a polka-dot romper", ratio: "3/4" },
+    { src: "/landing/beach-robe.webp", alt: "Walking on a beach in a navy paisley robe", ratio: "3/4" },
     { src: "/landing/garden.webp", alt: "In a garden at night", ratio: "3/4" },
   ],
   [
@@ -37,6 +37,6 @@ export const HERO_COLUMNS: LandingImage[][] = [
   [
     { src: "/landing/brick-wall.webp", alt: "Against a brick wall in an off-shoulder top", ratio: "2/3" },
     { src: "/landing/striped-sweater.webp", alt: "In a striped off-shoulder sweater and choker", ratio: "2/3" },
-    { src: "/landing/beach-robe.webp", alt: "Walking on a beach in a navy paisley robe", ratio: "1/1" },
+    { src: "/landing/clothing-store.webp", alt: "Shopping in a clothing store in a brown slip dress", ratio: "1/1" },
   ],
 ];
