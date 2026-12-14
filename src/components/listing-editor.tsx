@@ -29,6 +29,8 @@ import {
   updateListingDetails,
   updateListingPrice,
   suggestListingCopy,
+  getListingCounts,
+  setListingCounts,
 } from "@/app/(app)/characters/[id]/listing-actions";
 import type { EditorListing } from "@/lib/marketplace/admin-data";
 import type { LookLibrary, Looks } from "@/lib/marketplace/looks";
@@ -388,6 +390,8 @@ function EditorBody({
         </Button>
       </fieldset>
 
+      <CountsEditor listingId={listing.id} busy={busy} act={act} setError={setError} />
+
       </div>
       <div className="min-w-0">
         <PreviewPicker listing={listing} ownImages={ownImages} locked={locked} busy={busy} act={act} setError={setError} />
@@ -464,6 +468,50 @@ function EditorBody({
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * Admins set the Views and Likes her page shows. Saved at once (not part of the draft); new real views and hearts keep
+ * adding on top. Needs migration 0046.
+ */
+function CountsEditor({ listingId, busy, act, setError }: { listingId: string; busy: boolean; act: Act; setError: (e: string | undefined) => void }) {
+  const [saved, setSaved] = useState<{ views: number; likes: number } | null>(null);
+  const [views, setViews] = useState("");
+  const [likes, setLikes] = useState("");
+  useEffect(() => {
+    void getListingCounts(listingId).then((r) => {
+      if (!r.ok) return;
+      setSaved({ views: r.views, likes: r.likes });
+      setViews(String(r.views));
+      setLikes(String(r.likes));
+    });
+  }, [listingId]);
+  const num = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : null);
+  const dirty = saved !== null && (num(views) !== saved.views || num(likes) !== saved.likes);
+  function save() {
+    const v = num(views);
+    const l = num(likes);
+    if (v === null || l === null) return setError("Enter whole numbers for views and likes, 0 or more.");
+    act(() => setListingCounts(listingId, v, l), "Views and likes saved", (r) => setSaved({ views: r.views, likes: r.likes }));
+  }
+  return (
+    <fieldset className="grid gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="listing-views">Views</Label>
+          <Input id="listing-views" inputMode="numeric" className="h-11 w-32" value={views} disabled={saved === null} onChange={(e) => setViews(e.target.value)} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="listing-likes">Likes</Label>
+          <Input id="listing-likes" inputMode="numeric" className="h-11 w-32" value={likes} disabled={saved === null} onChange={(e) => setLikes(e.target.value)} />
+        </div>
+        <Button type="button" variant="secondary" className="h-11" disabled={!dirty || busy} onClick={save}>
+          Save counts
+        </Button>
+      </div>
+      <p className="text-xs text-neutral-500">What her page shows now. Saving goes live at once; new views and likes keep adding on top.</p>
+    </fieldset>
   );
 }
 

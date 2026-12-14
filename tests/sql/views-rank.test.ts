@@ -126,4 +126,28 @@ describe("virality rank", () => {
       expect(Object.keys(s)).toEqual([a]);
     }
   });
+
+  it("admin-set views and likes show, new ones add on top, and the rank follows", async () => {
+    const a = await listing("A", "available", 5);
+    const b = await listing("B", "available", 3);
+    await view(a, who(1));
+    await like(a, who(1));
+    await t.as(null, "service_role");
+    await q("select * from public.set_listing_counts($1, 100, 7)", [b]);
+    await q("select * from public.set_listing_counts($1, 0, 0)", [a]);
+    await t.db.exec("reset role");
+    let s = await stats();
+    expect(s[b]).toEqual({ views: 100, likes: 7, rank: 1 });
+    expect(s[a]).toEqual({ views: 0, likes: 0, rank: 2 });
+    await view(b, who(2));
+    await like(b, who(2));
+    s = await stats();
+    expect(s[b]).toEqual({ views: 101, likes: 8, rank: 1 });
+    // A taken-back heart after a reset never shows below 0.
+    await like(a, who(1));
+    expect((await stats())[a].likes).toBe(0);
+    await t.as(null, "authenticated");
+    await expect(q("select * from public.set_listing_counts($1, 1, 1)", [a])).rejects.toThrow(/permission denied/);
+    await t.db.exec("reset role");
+  });
 });
