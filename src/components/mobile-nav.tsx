@@ -15,7 +15,7 @@ import { BackIcon, CharactersIcon, CreateModelIcon, GridIcon, InjectIcon, Likene
 import { DOCK_MORE, DOCK_NAV } from "@/lib/nav";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  "/home": LayoutDashboard,
+  "/dashboard": LayoutDashboard,
   "/characters": CharactersIcon,
   "/inject": InjectIcon,
   "/director": SparkIcon,
@@ -78,13 +78,13 @@ export function MobileTitle() {
         <button
           type="button"
           aria-label="Back"
-          onClick={() => (history.length > 1 ? router.back() : router.push("/home"))}
+          onClick={() => (history.length > 1 ? router.back() : router.push("/dashboard"))}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900 text-neutral-200 transition-transform active:scale-95"
         >
           <BackIcon />
         </button>
       ) : (
-        <Link href="/home" aria-label="ModelSpawn home" className="-ml-1 flex h-10 w-9 shrink-0 items-center justify-center max-[379px]:hidden">
+        <Link href="/dashboard" aria-label="ModelSpawn dashboard" className="-ml-1 flex h-10 w-9 shrink-0 items-center justify-center max-[379px]:hidden">
           <Logo withName={false} small />
         </Link>
       )}

@@ -54,7 +54,7 @@ export async function proxy(request: NextRequest) {
     const last = appLaunch ? resumablePath(request.cookies.get(LAST_PAGE_COOKIE)?.value) : null;
     if (last) return NextResponse.redirect(new URL(last, request.nextUrl.origin));
     const url = request.nextUrl.clone();
-    url.pathname = "/home";
+    url.pathname = "/dashboard";
     url.search = "";
     return NextResponse.redirect(url);
   }

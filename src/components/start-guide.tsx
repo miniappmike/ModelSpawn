@@ -37,7 +37,7 @@ function Footer() {
         <p className="max-w-md text-sm text-neutral-400">Make more of her with Inject, describe a shot in Director, or get new takes on a picture you love in Variants.</p>
         <div className="flex flex-wrap justify-center gap-2">
           <Link href="/inject" className="glow-brand inline-flex h-10 items-center rounded-lg bg-brand-500 px-4 text-sm font-semibold text-white hover:bg-brand-400">Open Inject</Link>
-          <Link href="/home" className="inline-flex h-10 items-center rounded-lg border border-neutral-700 px-4 text-sm font-semibold text-neutral-100 hover:border-neutral-500">Back to Home</Link>
+          <Link href="/dashboard" className="inline-flex h-10 items-center rounded-lg border border-neutral-700 px-4 text-sm font-semibold text-neutral-100 hover:border-neutral-500">Back to Dashboard</Link>
         </div>
       </div>
       <p className="text-center text-xs text-neutral-500">Last updated {START_GUIDE_UPDATED}</p>

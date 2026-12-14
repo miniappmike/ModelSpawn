@@ -12,7 +12,7 @@ import { DISCORD_URL } from "@/lib/links";
 import { IMAGE_CREDITS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Home" };
+export const metadata = { title: "Dashboard" };
 // Finishes any image that completed while you were away, so it shows under Recent images.
 export const maxDuration = 60;
 
@@ -20,7 +20,7 @@ const STAT = "panel flex flex-col gap-1 p-4";
 const SMALL = "text-xs text-neutral-400";
 
 /** The signed-in home: the model you're working on, what to do next, what's about to expire, and the way to everything else. */
-export default async function HomePage() {
+export default async function DashboardPage() {
   const { supabase, user } = await requireUser();
   const [d, plan] = await Promise.all([loadDashboard(supabase, user), entitlements.planOf(user.id)]);
   const pro = plan !== "free";
@@ -28,7 +28,7 @@ export default async function HomePage() {
 
   return (
     <div>
-      <h1 className="page-title">Home</h1>
+      <h1 className="page-title">Dashboard</h1>
       <div className="mt-5 grid grid-cols-6 gap-3 max-sm:mt-2 sm:gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_auto]">
         <Studio
           characters={d.characters}
