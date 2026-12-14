@@ -1,10 +1,13 @@
 /** Plain helpers and types for the public marketplace screens. No server code here, so client components can use them. */
 
 import type { ListingStatus } from "./listing-input";
+import { LOOK_KEYS, lookWords, type LookKey, type Looks } from "./looks";
 
 /** One persona as the public sees it. Only the columns anyone may read, plus signed preview image links. */
 export interface PublicListing {
   id: string;
+  /** Her readable address (/marketplace/<slug>); null until she is published after migration 0044. */
+  slug: string | null;
   name: string;
   priceCents: number;
   /** The raw database status. A reservation whose hold ran out is still "reserved" here; use `state` for display. */
@@ -18,6 +21,8 @@ export interface PublicListing {
   tagline: string;
   bio: string;
   tags: string[];
+  /** Her looks (hair, skin, eyes), for the shopper filters, search and SEO. */
+  looks: Looks;
   images: { id: string; url: string }[];
   /** Her optional preview video (a one-hour link), only on her own page; cards never get one. */
   video?: string | null;
@@ -45,6 +50,20 @@ export function daysSince(iso: string | null, now = Date.now()): number | null {
   const t = new Date(iso).getTime();
   if (Number.isNaN(t)) return null;
   return Math.max(0, Math.floor((now - t) / 86_400_000));
+}
+
+/** "just now", "2 min ago", "3 hours ago", "yesterday", "5 days ago": when a draft was last saved. */
+export function savedAgo(iso: string | null, now = Date.now()): string {
+  if (!iso) return "";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "";
+  const min = Math.max(0, Math.floor((now - t) / 60_000));
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} ${h === 1 ? "hour" : "hours"} ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
 }
 
 /** "Today", "Yesterday", "5 days ago". */
@@ -108,6 +127,7 @@ export const NO_STAT: ListingStat = { views: 0, likes: 0, rank: null };
 
 export const SORTS = [
   { key: "trending", label: "Trending" },
+  { key: "best", label: "Best match" },
   { key: "newest", label: "Newest" },
   { key: "liked", label: "Most liked" },
   { key: "price-low", label: "Price: low to high" },
@@ -121,17 +141,87 @@ export const parseSort = (v: string | null | undefined): SortKey => SORTS.find((
 /** Reads ?view= safely: anything but "grid" means Cards. */
 export const parseView = (v: string | null | undefined): ViewMode => (v === "grid" ? "grid" : "cards");
 
+/** What the shopper narrowed the shelf to: picked looks per category (lower case) and a search. */
+export interface MarketFilter {
+  looks: Partial<Record<LookKey, string[]>>;
+  q: string;
+}
+export const NO_FILTER: MarketFilter = { looks: {}, q: "" };
+
+/** How many filters are on (each picked look counts, a search counts once). */
+export function filterCount(f: MarketFilter): number {
+  return LOOK_KEYS.reduce((n, k) => n + (f.looks[k]?.length ?? 0), 0) + (f.q.trim() ? 1 : 0);
+}
+
+/** Reads ?hair=pink,red&eyes=green&q=... safely (unknown categories ignored, values lower-cased, at most 20 each). */
+export function parseFilter(params: Record<string, string | string[] | undefined>): MarketFilter {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const looks: MarketFilter["looks"] = {};
+  for (const k of LOOK_KEYS) {
+    const vals = one(params[k]).split(",").map((x) => x.trim().toLowerCase().slice(0, 24)).filter(Boolean).slice(0, 20);
+    if (vals.length) looks[k] = [...new Set(vals)];
+  }
+  return { looks, q: one(params.q).slice(0, 80) };
+}
+
 /**
  * The query string for a browse or persona link, leaving out anything that is the default
- * (available tab, Trending, Cards). "" when everything is default.
+ * (available tab, Trending, Cards, no filters). "" when everything is default.
  */
-export function marketQuery({ tab, sort, view }: { tab?: "available" | "sold"; sort?: SortKey; view?: ViewMode }): string {
+export function marketQuery({ tab, sort, view, filter }: { tab?: "available" | "sold"; sort?: SortKey; view?: ViewMode; filter?: MarketFilter }): string {
   const q = new URLSearchParams();
   if (tab === "sold") q.set("tab", "sold");
   if (sort && sort !== "trending") q.set("sort", sort);
   if (view === "grid") q.set("view", "grid");
-  const s = q.toString();
+  if (filter) {
+    for (const k of LOOK_KEYS) if (filter.looks[k]?.length) q.set(k, filter.looks[k]!.join(","));
+    if (filter.q.trim()) q.set("q", filter.q.trim());
+  }
+  const s = q.toString().replace(/%2C/g, ",");
   return s ? `?${s}` : "";
+}
+
+/** Everything a search looks through: name, tagline, tags and looks ("pink hair"). Lower case. */
+function haystack(l: PublicListing): string {
+  return [l.name, l.tagline, ...l.tags, ...lookWords(l.looks ?? {})].join(" \n ").toLowerCase();
+}
+
+/** How well she matches the search: one point per word found (0 when there is no search). */
+export function searchScore(l: PublicListing, q: string): number {
+  const words = q.toLowerCase().split(/[\s,]+/).filter((w) => w.length > 0);
+  if (!words.length) return 0;
+  const h = haystack(l);
+  return words.filter((w) => h.includes(w)).length;
+}
+
+/**
+ * True when she passes the filters: within a category any picked value matches (Pink OR Red hair); across categories
+ * all must match (pink hair AND green eyes). A search needs at least one of its words found.
+ */
+export function matchesFilter(l: PublicListing, f: MarketFilter): boolean {
+  for (const k of LOOK_KEYS) {
+    const want = f.looks[k];
+    if (want?.length && !want.includes((l.looks?.[k] ?? "").toLowerCase())) return false;
+  }
+  return !f.q.trim() || searchScore(l, f.q) > 0;
+}
+
+/** Per category, each look among these personas with how many have it. Most common first, then A to Z. */
+export function lookCounts(listings: PublicListing[]): Record<LookKey, { value: string; key: string; count: number }[]> {
+  const out = {} as Record<LookKey, { value: string; key: string; count: number }[]>;
+  for (const k of LOOK_KEYS) {
+    const m = new Map<string, { value: string; key: string; count: number }>();
+    for (const l of listings) {
+      const v = l.looks?.[k];
+      if (!v) continue;
+      const key = v.toLowerCase();
+      const e = m.get(key) ?? { value: v, key, count: 0 };
+      e.count++;
+      m.set(key, e);
+    }
+    out[k] = [...m.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  }
+  return out;
 }
 
 const published = (l: PublicListing) => (l.publishedAt ? new Date(l.publishedAt).getTime() || 0 : 0);
@@ -141,19 +231,22 @@ const published = (l: PublicListing) => (l.publishedAt ? new Date(l.publishedAt)
  * name, so the order is the same on every refresh. Trending uses the Virality Rank (1 first); personas with no rank
  * (sold ones) go by views + likes.
  */
-export function sortListings(listings: PublicListing[], stats: Record<string, ListingStat>, sort: SortKey): PublicListing[] {
+export function sortListings(listings: PublicListing[], stats: Record<string, ListingStat>, sort: SortKey, query = ""): PublicListing[] {
   const st = (l: PublicListing) => stats[l.id] ?? NO_STAT;
   const score = (l: PublicListing) => st(l).views + st(l).likes;
   const byNewest = (a: PublicListing, b: PublicListing) => published(b) - published(a) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  const trending = (a: PublicListing, b: PublicListing) => {
+    const ra = st(a).rank;
+    const rb = st(b).rank;
+    if (ra !== null && rb !== null) return ra - rb;
+    if (ra !== null) return -1;
+    if (rb !== null) return 1;
+    return score(b) - score(a);
+  };
   const primary: (a: PublicListing, b: PublicListing) => number = {
-    trending: (a: PublicListing, b: PublicListing) => {
-      const ra = st(a).rank;
-      const rb = st(b).rank;
-      if (ra !== null && rb !== null) return ra - rb;
-      if (ra !== null) return -1;
-      if (rb !== null) return 1;
-      return score(b) - score(a);
-    },
+    trending,
+    // Most search words found first; without a search it is the same as Trending.
+    best: (a: PublicListing, b: PublicListing) => searchScore(b, query) - searchScore(a, query) || trending(a, b),
     newest: () => 0,
     liked: (a: PublicListing, b: PublicListing) => st(b).likes - st(a).likes,
     "price-low": (a: PublicListing, b: PublicListing) => a.priceCents - b.priceCents,

@@ -31,7 +31,7 @@ const call = (id, job, feature, model, cost, min, key = 'byok', status = 'succee
 const tables = {
   generations: MODE === 'new' ? [] : Array.from({ length: 30 }, (_, k) => gen(k + 1, 2 + k * 2.2)),
   prompt_history: MODE === 'new' ? [] : Array.from({ length: 13 }, (_, k) => hist(k + 1)),
-  marketplace_listings: [{ id: LID, name: 'Nova', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: '2026-11-01T00:00:00Z', sold_at: null, public_profile: { tagline: 'Sunset-chasing travel creator with a film camera.', bio: '', tags: [] }, preview_video_path: `${LID}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webm` }],
+  marketplace_listings: [{ id: LID, name: 'Nova', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: '2026-11-01T00:00:00Z', sold_at: null, slug: 'nova', old_slugs: [], public_profile: { tagline: 'Sunset-chasing travel creator with a film camera.', bio: '', tags: ['Red hair', 'Green eyes', 'Olive skin'] }, preview_video_path: `${LID}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webm` }],
   listing_images: [{ id: '55555555-5555-4555-8555-555555555555', listing_id: LID, storage_path: `${LID}/cover.png`, sort_order: 0 }],
   api_ledger: ACTIVITY ? [call(41, 'image', 'image:inject', 'seedream-4', 0.03, 12), call(40, 'llm', 'prompt', 'deepseek/v4.1-flash/chat', 0.0007, 13), call(39, 'vision', 'likeness', 'gemini-2.5-flash', 0.0021, 70, 'server'), call(38, 'llm', 'profile', 'deepseek/v4.1-flash/chat', 0.0034, 27 * 60)] : MODE === 'done' ? [{ id: 1 }] : [],
   orders,
@@ -80,7 +80,7 @@ if (process.env.MOCK_ADMIN) {
   tables.crm_emails = [em(1, 'jordan@example.com', 'Quick check-in on the beta', 'followup', 50, true), em(2, 'sam@example.com', 'Your Pro renews on December 15', 'followup', 300, false), em(3, 'riley@example.com', "You're out of tokens, Riley", 'followup', 1500, true), em(4, 'preview@example.com', '[Test] Welcome to ModelSpawn, Preview', 'test', 2000, true), em(5, 'tess@example.com', 'Still thinking it over?', 'followup', 3000, false, 'failed', 'Invalid login: 535-5.7.8 Username and Password not accepted')];
   tables.crm_blasts = [{ id: 'ddddddd1-0000-4000-8000-000000000000', listing_id: LID, image_path: `${LID}/cover.png`, image_bucket: 'marketplace-previews', frame: { x: 0.5, y: 0.3, zoom: 1 }, audience: {}, subject: 'Meet Nova! - New Drop | ModelSpawn', status: 'sent', total: 9, sent_count: 9, failed_count: 0, created_at: ago(20 * 24 * 60), updated_at: ago(20 * 24 * 60), sent_at: ago(20 * 24 * 60) }];
   const L2 = '44444444-4444-4444-8444-444444444445';
-  tables.marketplace_listings.push({ id: L2, name: 'Sienna', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: ago(5 * 60), created_at: ago(6 * 60), sold_at: null, public_profile: { tagline: 'Rooftop golden hour.' } });
+  tables.marketplace_listings.push({ id: L2, name: 'Sienna', price_cents: 14900, currency: 'usd', status: 'available', reserved_until: null, published_at: ago(5 * 60), created_at: ago(6 * 60), sold_at: null, slug: 'sienna', old_slugs: ['sienna-old'], public_profile: { tagline: 'Rooftop golden hour.' } });
   const photos = ['hotel', 'satin-dress', 'street', 'romper'];
   photos.forEach((n, i) => tables.listing_images.push({ id: `5555555${i}-5555-4555-8555-55555555555${i}`, listing_id: L2, storage_path: `${L2}/${n}.webp`, sort_order: i }));
   tables.listing_views = [{ viewer: `u:${more[0].id}`, day: '2026-12-12' }, { viewer: `u:${more[3].id}`, day: '2026-12-10' }];
@@ -128,6 +128,8 @@ http.createServer((req, res) => {
           if (v.startsWith('eq.')) rows = rows.filter((r) => String(r[k]) === v.slice(3));
           else if (v.startsWith('neq.')) rows = rows.filter((r) => String(r[k]) !== v.slice(4));
           else if (v.startsWith('in.(')) { const vs = v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, '')); rows = rows.filter((r) => vs.includes(String(r[k]))); }
+          else if (v.startsWith('cs.{')) { const vs = v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, '')); rows = rows.filter((r) => Array.isArray(r[k]) && vs.every((x) => r[k].includes(x))); }
+          else if (v.startsWith('like.')) { const re = new RegExp('^' + v.slice(5).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'); rows = rows.filter((r) => re.test(String(r[k] ?? ''))); }
         }
         if (req.method === 'POST') {
           const j = body ? JSON.parse(body) : {}; const list = Array.isArray(j) ? j : [j];

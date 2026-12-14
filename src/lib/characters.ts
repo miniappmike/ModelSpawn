@@ -26,7 +26,20 @@ const characterFields = z.object({
   height: optionalText,
   weight: optionalText,
   lore: optionalText,
+  // Optional; her full name is "name last_name". Missing from older forms, so it may be absent.
+  last_name: z
+    .string()
+    .trim()
+    .max(60, "Last name can be at most 60 characters")
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional(),
 });
+
+/** "Ava" + "Monroe" -> "Ava Monroe". */
+export function fullName(c: { name: string; last_name?: string | null }): string {
+  return [c.name, c.last_name].map((s) => s?.trim()).filter(Boolean).join(" ");
+}
 
 // New characters must confirm where the photos come from; editing one that already did doesn't ask again.
 export const characterInput = characterFields.extend({

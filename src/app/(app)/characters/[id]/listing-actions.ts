@@ -25,8 +25,8 @@ import { ActionError, firstIssue, friendly, parseId, run, type Result } from "@/
 import { getUserTextClient } from "@/lib/ai/text-client";
 import { askJson } from "@/lib/ai/json";
 import { listingPitchPrompt, parseListingPitch } from "@/lib/ai/prompts/listing-pitch";
-import type { CharacterProfile } from "@/lib/characters";
-import { holdIsLive, loadListing, mustNotBeSold, revalidateListing as revalidate, savePrice, type ListingRow } from "@/lib/marketplace/listing-core";
+import { fullName, type CharacterProfile } from "@/lib/characters";
+import { holdIsLive, loadListing, mustNotBeSold, revalidateListing as revalidate, savePrice, syncListingSlug, type ListingRow } from "@/lib/marketplace/listing-core";
 
 /**
  * The admin "List on marketplace" actions. Listing columns like profile_snapshot and full_assets are hidden from every
@@ -92,9 +92,13 @@ export async function getOrCreateDraft(characterId: string): Promise<Result<{ li
       .order("created_at", { ascending: false })
       .limit(1);
     if (existing?.length) return { listingId: (existing[0] as { id: string }).id };
+    // Her full name (first + last) names the listing, so her address becomes firstname-lastname.
+    // Read on its own: before migration 0044 there's no last_name column and the first name is used.
+    const { data: lastRow } = await db.from("characters").select("last_name").eq("id", id).maybeSingle();
+    const name = fullName({ name: c.name, last_name: (lastRow as { last_name?: string | null } | null)?.last_name }).slice(0, 80);
     const { data, error } = await db
       .from("marketplace_listings")
-      .insert({ source_character_id: id, name: c.name, price_cents: DEFAULT_PRICE_CENTS, status: "draft" })
+      .insert({ source_character_id: id, name, price_cents: DEFAULT_PRICE_CENTS, status: "draft" })
       .select("id")
       .single();
     if (error || !data) throw new ActionError("Couldn't start the listing. Try again.");
@@ -103,25 +107,62 @@ export async function getOrCreateDraft(characterId: string): Promise<Result<{ li
   });
 }
 
-/** Saves the name, price and the public profile together. */
+/**
+ * Saves the name, price and the public profile. A listing that isn't on show yet (a draft) is saved straight away.
+ * One that is on show keeps what shoppers see: the edits are kept as its draft until Update listing publishes them
+ * (`draft: true` in the result). Before migration 0044 there is nowhere to keep a draft, so they go live as before.
+ */
 export async function updateListingDetails(
   listingId: string,
-  details: { name: string; priceCents: number; publicProfile: { tagline: string; bio: string; tags: string[]; compareCents?: number | null } },
-): Promise<Result> {
+  details: { name: string; priceCents: number; publicProfile: { tagline: string; bio: string; tags: string[]; looks?: Record<string, string>; compareCents?: number | null } },
+): Promise<Result<{ draft: boolean }>> {
   return run(async () => {
     const id = parseId(listingId);
     const parsed = detailsSchema.safeParse(details);
     if (!parsed.success) throw new ActionError(firstIssue(parsed.error));
     const l = await loadListing(id);
     mustNotBeSold(l);
+    if (l.status !== "draft") {
+      const draft = { name: parsed.data.name, publicProfile: parsed.data.publicProfile, savedAt: new Date().toISOString() };
+      const { error } = await adminClient().from("marketplace_listings").update({ draft }).eq("id", id);
+      if (!error) {
+        revalidate(l.source_character_id);
+        return { draft: true };
+      }
+    }
     const { error } = await adminClient()
       .from("marketplace_listings")
       .update({ name: parsed.data.name, price_cents: parsed.data.priceCents, public_profile: parsed.data.publicProfile })
       .eq("id", id);
     if (error) throw new ActionError(friendly(error.message));
+    // A live listing's address follows her name (the old address redirects). Drafts get one when published.
+    if (l.status !== "draft") await syncListingSlug(id, parsed.data.name);
+    revalidate(l.source_character_id);
+    return { draft: false };
+  });
+}
+
+/** Throws away a live listing's unpublished edits; shoppers never saw them. */
+export async function discardListingChanges(listingId: string): Promise<Result> {
+  return run(async () => {
+    const id = parseId(listingId);
+    const l = await loadListing(id);
+    mustNotBeSold(l);
+    const { error } = await adminClient().from("marketplace_listings").update({ draft: null }).eq("id", id);
+    if (error) throw new ActionError(friendly(error.message));
     revalidate(l.source_character_id);
     return {};
   });
+}
+
+/** A live listing's saved but unpublished edits, or null (also before migration 0044). */
+async function pendingDraft(listingId: string): Promise<{ name: string; publicProfile: unknown } | null> {
+  const { data, error } = await adminClient().from("marketplace_listings").select("draft").eq("id", listingId).maybeSingle();
+  if (error || !data) return null;
+  const d = (data as { draft?: { name?: unknown; publicProfile?: unknown } | null }).draft;
+  if (!d || typeof d.name !== "string") return null;
+  const parsed = detailsSchema.pick({ name: true, publicProfile: true }).safeParse(d);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Saves just the price. Someone mid-checkout keeps the price they saw (the database holds it for them). */
@@ -245,7 +286,7 @@ export async function reorderPreviews(listingId: string, orderedImageIds: string
  * files are copied into the locked-down assets bucket and the profile text is frozen, so later edits to the character
  * never change what a buyer receives. Publishing again (Update listing) takes a fresh snapshot.
  */
-export async function publishListing(listingId: string): Promise<Result> {
+export async function publishListing(listingId: string): Promise<Result<{ slug: string | null }>> {
   return run(async (adminId) => {
     const id = parseId(listingId);
     const l = await loadListing(id);
@@ -254,6 +295,9 @@ export async function publishListing(listingId: string): Promise<Result> {
       throw new ActionError("Someone is checking out with this persona right now. Try again in a few minutes.");
     }
     const c = await loadOwnCharacter(l.source_character_id, adminId);
+    // Saved edits that weren't published yet go live with this update.
+    const draft = await pendingDraft(id);
+    if (draft) l.name = draft.name;
     if (!l.name.trim()) throw new ActionError("Give her a name first.");
     if (!(l.price_cents >= 50)) throw new ActionError("Set a price first.");
     const refs = (c.reference_paths ?? []).filter(Boolean);
@@ -282,11 +326,12 @@ export async function publishListing(listingId: string): Promise<Result> {
     const snapshot = { lore: c.lore, always_keep: c.always_keep, height: c.height, weight: c.weight, profile: c.profile ?? {} };
     const { error } = await db
       .from("marketplace_listings")
-      .update({ full_assets: fullAssets, profile_snapshot: snapshot, status: "available" })
+      .update({ full_assets: fullAssets, profile_snapshot: snapshot, status: "available", ...(draft ? { name: draft.name, public_profile: draft.publicProfile, draft: null } : {}) })
       .eq("id", id);
     if (error) throw new ActionError(friendly(error.message));
+    const slug = await syncListingSlug(id, l.name);
     revalidate(l.source_character_id);
-    return {};
+    return { slug };
   });
 }
 

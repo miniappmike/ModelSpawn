@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { PUBLIC_PAGES, SITE_URL } from "@/lib/seo";
+import { listingPath } from "@/lib/marketplace/slug";
 
 // Rebuilt at most once an hour, so a newly published marketplace model shows up the same day.
 export const revalidate = 3600;
@@ -24,15 +25,15 @@ async function listingPages(): Promise<MetadataRoute.Sitemap> {
   if (!url || !key) return [];
   try {
     const supabase = createClient(url, key, { auth: { persistSession: false } });
-    const { data, error } = await supabase
-      .from("marketplace_listings")
-      .select("id, status, published_at, sold_at")
-      .in("status", ["available", "sold", "reserved"])
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(5000);
+    const read = (cols: string) =>
+      supabase.from("marketplace_listings").select(cols).in("status", ["available", "sold", "reserved"]).order("published_at", { ascending: false, nullsFirst: false }).limit(5000);
+    // slug comes with migration 0044; until then her address is her id.
+    let { data, error } = await read("id, slug, status, published_at, sold_at");
+    if (error) ({ data, error } = await read("id, status, published_at, sold_at"));
     if (error || !data) return [];
-    return data.map((l) => ({
-      url: `${SITE_URL}/marketplace/${l.id}`,
+    const rows = data as unknown as { id: string; slug?: string | null; status: string; published_at: string | null; sold_at: string | null }[];
+    return rows.map((l) => ({
+      url: `${SITE_URL}${listingPath(l)}`,
       lastModified: (l.status === "sold" ? l.sold_at : l.published_at) ?? undefined,
       changeFrequency: "weekly" as const,
       priority: l.status === "sold" ? 0.3 : 0.6,

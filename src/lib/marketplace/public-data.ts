@@ -5,19 +5,27 @@ import { createUserClient } from "@/lib/supabase/server";
 import type { MarketCounts, PublicListing } from "./view";
 import { videoUrlFor } from "./video";
 import { compareFor, previewSourceOf } from "./listing-input";
+import { isSlug, isUuid } from "./slug";
+import { readLooks } from "./looks";
 
 // Only these columns may be read by the public (the database refuses any other), so they are named out loud.
-const COLUMNS = "id, name, price_cents, currency, status, reserved_until, published_at, sold_at, public_profile";
+const BASE_COLUMNS = "id, name, price_cents, currency, status, reserved_until, published_at, sold_at, public_profile";
+// slug and old_slugs come with migration 0044. Until it is run the select fails on them, so the pages read without them
+// (her address is then her id, as before) instead of breaking.
+const COLUMNS = `${BASE_COLUMNS}, slug, old_slugs`;
+const missingSlugs = (e: { message?: string; code?: string } | null) => !!e && (e.code === "42703" || /slug/i.test(e.message ?? ""));
 
 type Row = {
   id: string;
+  slug?: string | null;
+  old_slugs?: string[] | null;
   name: string;
   price_cents: number;
   status: PublicListing["status"];
   reserved_until: string | null;
   published_at: string | null;
   sold_at: string | null;
-  public_profile: { tagline?: string; bio?: string; tags?: string[]; compareCents?: number | null } | null;
+  public_profile: { tagline?: string; bio?: string; tags?: string[]; looks?: unknown; compareCents?: number | null } | null;
 };
 
 const SIGNED_FOR_SECONDS = 3600;
@@ -30,6 +38,7 @@ function toPublic(r: Row, images: PublicListing["images"]): PublicListing | null
   const p = r.public_profile ?? {};
   return {
     id: r.id,
+    slug: r.slug ?? null,
     name: r.name,
     priceCents: r.price_cents,
     status: r.status,
@@ -40,6 +49,7 @@ function toPublic(r: Row, images: PublicListing["images"]): PublicListing | null
     tagline: typeof p.tagline === "string" ? p.tagline : "",
     bio: typeof p.bio === "string" ? p.bio : "",
     tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [],
+    looks: readLooks(p.looks),
     images,
     compareCents: compareFor(typeof p.compareCents === "number" ? p.compareCents : null),
   };
@@ -89,12 +99,11 @@ async function referenceCount(id: string): Promise<number> {
 /** Everything on the shelf: available first (newest first), then sold (most recently sold first). */
 export async function listPublicListings(): Promise<PublicListing[]> {
   const supabase = await createUserClient();
-  const { data } = await supabase
-    .from("marketplace_listings")
-    .select(COLUMNS)
-    .in("status", ["available", "sold", "reserved"])
-    .order("published_at", { ascending: false, nullsFirst: false });
-  const rows = (data ?? []) as Row[];
+  const read = (cols: string) =>
+    supabase.from("marketplace_listings").select(cols).in("status", ["available", "sold", "reserved"]).order("published_at", { ascending: false, nullsFirst: false });
+  let { data, error } = await read(COLUMNS);
+  if (missingSlugs(error)) ({ data, error } = await read(BASE_COLUMNS));
+  const rows = (data ?? []) as unknown as Row[];
   const images = await imagesFor(rows.map((r) => r.id));
   const list = rows.flatMap((r) => {
     const l = toPublic(r, images.get(r.id) ?? []);
@@ -104,15 +113,40 @@ export async function listPublicListings(): Promise<PublicListing[]> {
   return list.sort((a, b) => (a.state === b.state ? time(b) - time(a) : a.state === "available" ? -1 : 1));
 }
 
+/**
+ * Which listing an address points to. `key` is her slug or her id. Returns her id and current slug, or `redirect` when
+ * the address is an old one (her id once she has a slug, or a slug from before a rename). Null: no public listing there.
+ */
+export async function resolveListingKey(key: string): Promise<{ id: string; slug: string | null; redirect: boolean } | null> {
+  const supabase = await createUserClient();
+  if (isUuid(key)) {
+    const { data, error } = await supabase.from("marketplace_listings").select("id, slug").eq("id", key).maybeSingle();
+    if (missingSlugs(error)) return { id: key, slug: null, redirect: false };
+    if (!data) return null;
+    const row = data as { id: string; slug: string | null };
+    return { id: row.id, slug: row.slug, redirect: !!row.slug };
+  }
+  if (!isSlug(key)) return null;
+  const { data, error } = await supabase.from("marketplace_listings").select("id, slug").eq("slug", key).maybeSingle();
+  if (error) return null;
+  if (data) return { id: (data as { id: string }).id, slug: key, redirect: false };
+  // An address from before she was renamed.
+  const { data: old } = await supabase.from("marketplace_listings").select("id, slug").contains("old_slugs", [key]).limit(1).maybeSingle();
+  if (!old) return null;
+  const row = old as { id: string; slug: string | null };
+  return { id: row.id, slug: row.slug, redirect: true };
+}
+
 /** One persona by id, or the 404 page when it isn't visible to the public (draft, delisted, held, or not real). */
 export async function getPublicListing(id: string): Promise<PublicListing> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const supabase = await createUserClient();
-  const { data } = await supabase.from("marketplace_listings").select(COLUMNS).eq("id", id).maybeSingle();
+  let { data, error } = await supabase.from("marketplace_listings").select(COLUMNS).eq("id", id).maybeSingle();
+  if (missingSlugs(error)) ({ data, error } = await supabase.from("marketplace_listings").select(BASE_COLUMNS).eq("id", id).maybeSingle());
   if (!data) notFound();
   const shownRefs = new Map<string, number>();
   const images = await imagesFor([id], shownRefs);
-  const listing = toPublic(data as Row, images.get(id) ?? []);
+  const listing = toPublic(data as unknown as Row, images.get(id) ?? []);
   if (!listing) notFound();
   // Only now, once the row came back through the public rules: the video's path and her full files are hidden from
   // API users. Only the number of reference photos the buyer gets is read, never the files or their paths.

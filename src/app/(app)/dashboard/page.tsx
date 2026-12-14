@@ -1,4 +1,5 @@
 import { PersonaCheckout } from "@/components/marketplace/persona-checkout";
+import { listingPath } from "@/lib/marketplace/slug";
 import Link from "next/link";
 import { ArrowRight, Flame, Settings } from "lucide-react";
 import { Studio } from "@/components/dashboard/studio";
@@ -61,7 +62,7 @@ export default async function DashboardPage() {
           {d.trending ? (
             // No zoom on hover (it showed the picture's edges): the glowing Buy button rises beside her name instead.
             <div className="group relative w-28 shrink-0 sm:w-32 lg:aspect-[2/3] lg:w-full lg:flex-1">
-            <Link href={`/marketplace/${d.trending.id}`} className="absolute inset-0 block bg-gradient-to-br from-neutral-800 to-neutral-950">
+            <Link href={listingPath(d.trending)} className="absolute inset-0 block bg-gradient-to-br from-neutral-800 to-neutral-950">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {d.trending.image && <img src={d.trending.image} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />}
               <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-neutral-950/95 to-transparent" />

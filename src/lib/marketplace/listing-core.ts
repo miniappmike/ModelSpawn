@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { adminClient } from "@/lib/supabase/admin";
 import { ActionError, firstIssue, friendly, parseId } from "./admin-guard";
 import { priceCentsSchema } from "./listing-input";
+import { freeSlug, slugFitsName, slugify } from "./slug";
 
 /** Listing lookups and changes shared by the character-page actions and the marketplace admin actions. Callers must have passed requireAdmin() first. */
 
@@ -50,4 +51,40 @@ export async function savePrice(listingId: unknown, priceCents: unknown): Promis
   const { error } = await adminClient().from("marketplace_listings").update({ price_cents: price.data }).eq("id", id);
   if (error) throw new ActionError(friendly(error.message));
   revalidateListing(l.source_character_id);
+}
+
+/**
+ * Gives a listing on show its readable address (/marketplace/<slug>), or a new one when her name changed, keeping the
+ * old one in old_slugs so links to it still redirect. Returns her slug (null when migration 0044 isn't run yet: then her
+ * address stays her id and nothing fails). Two listings racing for one slug: the unique index refuses one, it retries.
+ */
+export async function syncListingSlug(listingId: string, name: string): Promise<string | null> {
+  // Never let the address stop a publish or a save: without one her page is at her id, as before.
+  try {
+    return await assignSlug(listingId, name);
+  } catch {
+    return null;
+  }
+}
+
+async function assignSlug(listingId: string, name: string): Promise<string | null> {
+  const db = adminClient();
+  const { data, error } = await db.from("marketplace_listings").select("slug, old_slugs").eq("id", listingId).maybeSingle();
+  if (error || !data) return null;
+  const row = data as { slug: string | null; old_slugs: string[] | null };
+  if (slugFitsName(row.slug, name)) return row.slug;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const base = slugify(name);
+    const { data: taken } = await db.from("marketplace_listings").select("slug").like("slug", `${base}%`).neq("id", listingId);
+    // Her own old addresses can be reused (a rename back), so they don't count as taken.
+    const slug = freeSlug(name, (taken ?? []).map((t) => (t as { slug: string }).slug).filter(Boolean));
+    const old = [...new Set([...(row.old_slugs ?? []), ...(row.slug ? [row.slug] : [])])].filter((s) => s !== slug);
+    const { error: e } = await db.from("marketplace_listings").update({ slug, old_slugs: old }).eq("id", listingId);
+    if (!e) {
+      revalidatePath(`/marketplace/${slug}`);
+      return slug;
+    }
+    if (!/duplicate|unique/i.test(e.message)) return null;
+  }
+  return null;
 }
