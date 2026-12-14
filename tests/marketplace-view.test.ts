@@ -121,11 +121,9 @@ describe("sortListings", () => {
     const s1 = L("s1", { state: "sold" }), s2 = L("s2", { state: "sold" });
     expect(ids(sortListings([s1, s2], { s1: S(5, 5, null), s2: S(50, 1, null) }, "trending"))).toBe("s2s1");
   });
-  it("newest, liked and price", () => {
+  it("newest and liked", () => {
     expect(ids(sortListings([a, b, c], stats, "newest"))).toBe("bca");
     expect(ids(sortListings([a, b, c], stats, "liked"))).toBe("cba");
-    expect(ids(sortListings([a, b, c], stats, "price-low"))).toBe("bca");
-    expect(ids(sortListings([a, b, c], stats, "price-high"))).toBe("acb");
   });
   it("never drops or mutates, and copes with missing stats", () => {
     const input = [a, b, c];
@@ -138,14 +136,18 @@ describe("sortListings", () => {
 describe("sort and view in the address", () => {
   it("parses safely", () => {
     expect(parseSort("newest")).toBe("newest");
-    expect(parseSort("nope")).toBe("trending");
-    expect(parseSort(undefined)).toBe("trending");
+    expect(parseSort("trending")).toBe("trending");
+    expect(parseSort("nope")).toBe("newest");
+    expect(parseSort(undefined)).toBe("newest");
+    // Retired sorts from old links fall back to Newest.
+    for (const old of ["best", "price-low", "price-high"]) expect(parseSort(old)).toBe("newest");
     expect(parseView("grid")).toBe("grid");
     expect(parseView("x")).toBe("cards");
   });
   it("leaves defaults out", () => {
     expect(marketQuery({})).toBe("");
-    expect(marketQuery({ tab: "available", sort: "trending", view: "cards" })).toBe("");
+    expect(marketQuery({ tab: "available", sort: "newest", view: "cards" })).toBe("");
+    expect(marketQuery({ sort: "trending" })).toBe("?sort=trending");
     expect(marketQuery({ tab: "sold", sort: "liked", view: "grid" })).toBe("?tab=sold&sort=liked&view=grid");
   });
 });
