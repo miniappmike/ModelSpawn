@@ -266,6 +266,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const [step, setStep] = useState(1);
   const [reached, setReached] = useState(1);
   const [name, setName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [attested, setAttested] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -326,7 +327,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
     setError(undefined);
     if (character) return go(2);
     setBusy(true);
-    const r = await createPersona({ name, attested });
+    const r = await createPersona({ name, lastName, attested });
     setBusy(false);
     if (!r.ok) return setError(tokenGate(r.error));
     setList((l) => [...l, { id: r.id, name: r.name, faceSheet: null, bodySheet: null, photo: null }]);
@@ -369,9 +370,17 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
 
           {isNew && (
             <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1.5 sm:max-w-sm">
-                <Label htmlFor="wz-name">Her name</Label>
-                <Input id="wz-name" value={name} maxLength={80} placeholder="e.g. Holly" onChange={(e) => setName(e.target.value)} />
+              <div className="grid gap-3 sm:max-w-2xl sm:grid-cols-2 sm:gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="wz-name">First name</Label>
+                  <Input id="wz-name" value={name} maxLength={80} placeholder="e.g. Holly" onChange={(e) => setName(e.target.value)} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="wz-last-name">
+                    Last name <span className="font-normal text-neutral-500">(optional)</span>
+                  </Label>
+                  <Input id="wz-last-name" value={lastName} maxLength={60} placeholder="e.g. Rivers" autoComplete="off" onChange={(e) => setLastName(e.target.value)} />
+                </div>
               </div>
               <label className="flex items-start gap-2 text-sm text-neutral-300">
                 <input type="checkbox" className="mt-1" checked={attested} onChange={(e) => setAttested(e.target.checked)} />
@@ -405,7 +414,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
             next={() => void finishStep1()}
             nextLabel={busy ? "Starting..." : isNew ? "Start her & continue" : "Continue"}
             nextDisabled={busy || facePhoto?.busy || (isNew ? !name.trim() || !attested || !facePhoto?.path : !facePhoto?.path && !savedFace)}
-            note={isNew && (!name.trim() || !attested || !facePhoto?.path) ? "Add her name, tick the box and add a face photo to continue." : undefined}
+            note={isNew && (!name.trim() || !attested || !facePhoto?.path) ? "Add her first name, tick the box and add a face photo to continue." : undefined}
           />
         </StepCard>
       )}

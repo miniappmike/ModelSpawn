@@ -31,6 +31,8 @@ export async function saveReferenceSheet(raw: unknown): Promise<({ ok: true; pat
 
 const personaInput = z.object({
   name: z.string().trim().min(1, "Give her a name first.").max(80, "That name is too long."),
+  // Optional last name: her full name is "name last_name".
+  lastName: z.string().trim().max(60, "That last name is too long.").optional(),
   // The same promise the New character form asks for.
   attested: z.literal(true, { error: "Tick the box to confirm first." }),
 });
@@ -45,11 +47,22 @@ export async function createPersona(raw: unknown): Promise<{ ok: true; id: strin
   try {
     const { supabase, user } = await requireUser();
     await enforceRateLimit(user.id, "persona-create", 10, 60);
-    const { data, error } = await supabase
-      .from("characters")
-      .insert({ user_id: user.id, name: parsed.data.name, profile: {}, provenance_attested_at: new Date().toISOString() })
-      .select("id")
-      .single();
+    const lastName = parsed.data.lastName || null;
+    const insert = (withLastName: boolean) =>
+      supabase
+        .from("characters")
+        .insert({
+          user_id: user.id,
+          name: parsed.data.name,
+          ...(withLastName ? { last_name: lastName } : {}),
+          profile: {},
+          provenance_attested_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
+    let { data, error } = await insert(!!lastName);
+    // Before migration 0044 there's no last_name column: start her with her first name rather than fail.
+    if (lastName && error && /last_name/.test(error.message)) ({ data, error } = await insert(false));
     if (error || !data) {
       return { ok: false, error: error?.message.includes("character_limit_reached") ? limitMessage("characters") : "Couldn't start her. Try again." };
     }
