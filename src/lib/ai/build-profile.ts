@@ -20,8 +20,14 @@ export type BuildCode = "no_images" | "no_key" | "limit" | "failed";
 
 // Reads the character's images, asks the user's vision model for a profile and saves it to the character.
 // On the platform's key it costs PROFILE_BUILD_CREDITS, given back if nothing useful came out; with their own key
-// (Pro) it's free.
-export async function runProfileBuild(supabase: SupabaseClient, userId: string, characterId: string): Promise<ProfileBuildResult> {
+// (Pro) it's free. `save: false` (a rebuild over a profile she already has) only returns it: the page asks
+// "Save character" or "Cancel" and saves it with saveBuiltProfile.
+export async function runProfileBuild(
+  supabase: SupabaseClient,
+  userId: string,
+  characterId: string,
+  opts: { save?: boolean } = {},
+): Promise<ProfileBuildResult> {
   let spend: CreditSpend = NO_SPEND;
   try {
     await enforceRateLimit(userId, "llm", 10, 60);
@@ -44,15 +50,7 @@ export async function runProfileBuild(supabase: SupabaseClient, userId: string, 
     const profile = parseProfileResponse(reply);
 
     // Saved right away so the user can stay on the page and generate again.
-    const { error } = await supabase
-      .from("characters")
-      .update({ profile, updated_at: new Date().toISOString() })
-      .eq("id", characterId);
-    if (error) throw new Error("The profile was generated but could not be saved. Try again.");
-    // Her sheets are read again into the sheet pack, after the reply, so the first Generate doesn't wait for it. Always
-    // re-read (not only when missing): rebuilding the profile is how someone refreshes what the app knows about her, and
-    // the pack's body words go into every swap and identity block.
-    if (c.face_sheet_path || c.body_sheet_path) after(() => ensureSheetPack(supabase, userId, c, { force: true }).catch(() => null));
+    if (opts.save !== false) await saveBuiltProfile(supabase, userId, { ...c, id: characterId }, profile);
     return { ok: true, profile };
   } catch (e) {
     await spend.refund().catch(() => {});
@@ -60,6 +58,23 @@ export async function runProfileBuild(supabase: SupabaseClient, userId: string, 
     const code: BuildCode = f.redirectTo ? "no_key" : e instanceof LimitReachedError || e instanceof InsufficientCreditsError ? "limit" : "failed";
     return { ...f, code };
   }
+}
+
+/** Saves a built profile to her and, after the reply, re-reads her sheets into the sheet pack. */
+export async function saveBuiltProfile(
+  supabase: SupabaseClient,
+  userId: string,
+  c: PackCharacter,
+  profile: CharacterProfile,
+): Promise<void> {
+  const { error } = await supabase
+    .from("characters")
+    .update({ profile, updated_at: new Date().toISOString() })
+    .eq("id", c.id);
+  if (error) throw new Error("The profile was generated but could not be saved. Try again.");
+  // Always re-read (not only when missing): rebuilding the profile is how someone refreshes what the app knows about
+  // her, and the pack's body words go into every swap and identity block. After the reply, so Generate doesn't wait.
+  if (c.face_sheet_path || c.body_sheet_path) after(() => ensureSheetPack(supabase, userId, c, { force: true }).catch(() => null));
 }
 
 /** The images the profile is built from, in the artifact's order and with its roles: face sheet, body sheet, photos. */

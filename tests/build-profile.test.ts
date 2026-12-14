@@ -55,6 +55,15 @@ describe("runProfileBuild", () => {
     expect(release).not.toHaveBeenCalled();
   });
 
+  it("only returns the profile when save is false (a rebuild waits for Save character)", async () => {
+    modelReplies('{"identity":"Tall brunette"}');
+    const { client, updates } = fakeSupabase();
+    const r = await runProfileBuild(client, "u", "c", { save: false });
+    expect(r).toEqual({ ok: true, profile: { identity_line: "Tall brunette" } });
+    expect(updates).toHaveLength(0);
+    expect(release).not.toHaveBeenCalled();
+  });
+
   it("costs nothing on their own key (Pro)", async () => {
     vi.mocked(hasOwnAiKey).mockResolvedValue(true);
     modelReplies('{"identity":"Tall brunette"}');

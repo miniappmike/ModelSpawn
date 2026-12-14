@@ -15,7 +15,7 @@ import { ImageSlot, type SlotImage } from "@/components/image-slot";
 import { useToast } from "@/components/toast";
 import { PROFILE_FIELDS, type CharacterProfile } from "@/lib/characters";
 import type { CharacterFormState } from "@/app/(app)/characters/actions";
-import { buildProfile } from "@/app/(app)/characters/ai-actions";
+import { buildProfile, saveProfile } from "@/app/(app)/characters/ai-actions";
 import { tokenGate } from "@/components/out-of-tokens";
 
 type Initial = {
@@ -100,20 +100,27 @@ export function CharacterForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromWizard, characterId]);
 
+  // A rebuild over a profile she already has isn't saved straight away: it waits here for Save character / Cancel.
+  const [review, setReview] = useState<CharacterProfile | null>(null);
+  const [savingReview, setSavingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string>();
+
   async function build() {
     if (!characterId || buildsLeft === 0) return;
     setNudge(false);
     const hasText = Object.values(profile).some((v) => v?.trim());
-    if (hasText && !window.confirm("Replace the current profile text with a new one built from the images? It is saved right away.")) return;
     setBuilding(true);
     setBuildError(undefined);
     // The page re-renders when the build is saved (the server action revalidates it) and the browser jumps to the top: put it back.
     const scrollY = window.scrollY;
-    const result = await buildProfile(characterId);
+    const result = await buildProfile(characterId, { review: hasText });
     setBuilding(false);
     const restore = () => window.scrollTo({ top: scrollY, behavior: "instant" });
     for (const ms of [0, 50, 150, 400, 800]) setTimeout(restore, ms);
-    if (result.ok) {
+    if (result.ok && hasText) {
+      setReviewError(undefined);
+      setReview(result.profile);
+    } else if (result.ok) {
       setProfile(result.profile);
       show("Profile saved. You can generate it again if you want a different take.");
     } else if (result.redirectTo) {
@@ -123,6 +130,24 @@ export function CharacterForm({
       setBuildError(tokenGate(result.error));
     }
     usageChanged(); // the tokens in the header
+  }
+
+  async function keepReview() {
+    if (!characterId || !review) return;
+    setSavingReview(true);
+    setReviewError(undefined);
+    const scrollY = window.scrollY;
+    const result = await saveProfile(characterId, review);
+    setSavingReview(false);
+    const restore = () => window.scrollTo({ top: scrollY, behavior: "instant" });
+    for (const ms of [0, 50, 150, 400, 800]) setTimeout(restore, ms);
+    if (!result.ok) {
+      setReviewError(result.error);
+      return;
+    }
+    setProfile(result.profile);
+    setReview(null);
+    show("Profile saved. You can generate it again if you want a different take.");
   }
 
   return (
@@ -223,6 +248,15 @@ export function CharacterForm({
                 value={profile[key] ?? ""}
                 onChange={(e) => setProfile((p) => ({ ...p, [key]: e.target.value }))}
               />
+              {/* The AI likes to add jewellery she only wears now and then; whatever is here goes into every photo. */}
+              {key === "signature_accessories" && (
+                <p className="flex items-start gap-1.5 text-xs text-neutral-400">
+                  <InfoDot />
+                  <span>
+                    <b className="font-semibold text-neutral-200">Double-check this box.</b> The AI sometimes adds rings, wristbands or bracelets that she doesn&apos;t wear in every photo. Delete anything you don&apos;t want, or it will show up in all her photos.
+                  </span>
+                </p>
+              )}
             </div>
           ))}
           </div>
@@ -242,6 +276,32 @@ export function CharacterForm({
       )}
       {!characterId && buildsLeft !== null && buildsTotal !== undefined && (
         <p className="text-xs text-neutral-500">Free plan: {buildsLeft} of {buildsTotal} profile generations left.</p>
+      )}
+      {review && portalReady && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && !savingReview && setReview(null)}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby={`${formId}-review`} className="w-full max-w-md animate-pop-in rounded-t-2xl border border-neutral-700 bg-neutral-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-left shadow-2xl sm:rounded-2xl">
+            <h3 id={`${formId}-review`} className="font-display text-lg font-bold text-neutral-50">Save her new profile?</h3>
+            <p className="mt-1 text-sm text-neutral-300">The AI wrote a new profile from her images. Save it to replace her current one, or cancel to keep the profile she has now.</p>
+            <div className="mt-3 flex max-h-[min(46vh,340px)] flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-neutral-800 bg-neutral-950/60 p-3">
+              {PROFILE_FIELDS.filter(({ key }) => review[key]?.trim()).map(({ key, label }) => (
+                <div key={key} className="flex flex-col gap-0.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-300">{label}</span>
+                  <span className="text-sm text-neutral-200">{review[key]}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 flex items-start gap-1.5 text-xs text-neutral-400"><InfoDot /><span>You can still edit any line after saving.</span></p>
+            {reviewError && <p role="alert" className="mt-2 text-sm text-red-400">{reviewError}</p>}
+            {/* Phones: Save on top, both full width and 48px tall; side by side from sm. */}
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+              <button type="button" disabled={savingReview} onClick={() => setReview(null)} className="h-12 rounded-lg bg-neutral-800 px-3 text-sm font-semibold text-neutral-200 hover:bg-neutral-700 disabled:opacity-40 sm:h-10 sm:flex-1">Cancel</button>
+              <button type="button" disabled={savingReview} onClick={keepReview} className="h-12 rounded-lg bg-brand-500 px-3 text-sm font-semibold text-white hover:bg-brand-400 disabled:opacity-40 sm:h-10 sm:flex-1">
+                {savingReview ? "Saving…" : "Save character"}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
       )}
       {characterId && dirty && portalReady && createPortal(
         // Floating save: appears after the first change and stays on screen while scrolling (above the phone dock).
@@ -265,5 +325,13 @@ export function CharacterForm({
         <Button asChild variant="outline"><Link href="/characters">Back</Link></Button>
       </div>
     </form>
+  );
+}
+
+function InfoDot() {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="mt-px h-3.5 w-3.5 flex-none text-brand-400">
+      <path fillRule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.25v3a.75.75 0 0 0 1.5 0v-3.25A1.25 1.25 0 0 0 9.5 9H9Z" clipRule="evenodd" />
+    </svg>
   );
 }
