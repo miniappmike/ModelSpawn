@@ -1,5 +1,6 @@
 import { PageIntro } from "@/components/page-intro";
 import { Library } from "@/components/library";
+import { LibraryRefresh } from "@/components/library-refresh";
 import { LibraryTabs } from "@/components/library-tabs";
 import { PromptLibrary } from "@/components/prompt-library";
 
@@ -12,7 +13,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
       <PageIntro title="Library" short="Your images and prompts.">
         Every image you&apos;ve made that is still active (kept 72 hours), and every prompt you&apos;ve saved.
       </PageIntro>
-      <LibraryTabs tab={tab} />
+      <LibraryTabs tab={tab} action={tab === "images" ? <LibraryRefresh /> : undefined} />
       {tab === "images" ? <Library /> : <PromptLibrary />}
     </div>
   );

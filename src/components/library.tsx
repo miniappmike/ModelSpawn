@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ImageBulkBar, SelectBox, useSelection } from "@/components/image-bulk-bar";
 import { listLibrary, type LibraryCharacterFilter, type LibraryPage } from "@/app/(app)/library/actions";
-import { GENERATION_DELETED_EVENT, viewImage } from "@/lib/panel-events";
+import { GENERATION_DELETED_EVENT, LIBRARY_REFRESHED_EVENT, LIBRARY_REFRESH_EVENT, type LibraryRefreshed, viewImage } from "@/lib/panel-events";
 import { shortTimeLeft } from "@/lib/retention";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +25,10 @@ export function Library() {
   // Filters: one character (or "none" for images without one) and any number of tools.
   const [character, setCharacter] = useState<LibraryCharacterFilter>(null);
   const [kinds, setKinds] = useState<string[]>([]);
+  // Refresh: the newest image seen so far, the baseline while a refresh is loading, and the images it found.
+  const newestSeen = useRef("");
+  const refreshFrom = useRef<string | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
 
   // The grid is 5 wide on a computer and 2 wide on a phone, so its size follows the window.
   useEffect(() => {
@@ -45,8 +49,21 @@ export function Library() {
       if (!r.images.length && r.total > 0 && p > 1) return setPage(Math.max(1, Math.ceil(r.total / s)));
       setData(r);
       setPinned({});
+      const base = refreshFrom.current;
+      if (base !== null) {
+        refreshFrom.current = null;
+        const found = base ? r.images.filter((i) => i.createdAt > base).map((i) => i.id) : [];
+        setFresh(new Set(found));
+        window.dispatchEvent(new CustomEvent<LibraryRefreshed>(LIBRARY_REFRESHED_EVENT, { detail: { ok: true, newCount: found.length } }));
+      }
+      for (const i of r.images) if (i.createdAt > newestSeen.current) newestSeen.current = i.createdAt;
     } catch {
-      if (mine === request.current) setError(true);
+      if (mine !== request.current) return;
+      setError(true);
+      if (refreshFrom.current !== null) {
+        refreshFrom.current = null;
+        window.dispatchEvent(new CustomEvent<LibraryRefreshed>(LIBRARY_REFRESHED_EVENT, { detail: { ok: false, newCount: 0 } }));
+      }
     }
   }, []);
   useEffect(() => {
@@ -62,6 +79,19 @@ export function Library() {
 
   const images = data?.images ?? [];
   const sel = useSelection(images.map((i) => i.id));
+  const clearSelection = sel.clear;
+
+  // The tab line's Refresh icon: load page 1 again (newest first) with the same filters and mark what's new.
+  useEffect(() => {
+    const on = () => {
+      refreshFrom.current = newestSeen.current;
+      clearSelection();
+      if (page === 1) void load(1, size, character, kinds);
+      else setPage(1);
+    };
+    window.addEventListener(LIBRARY_REFRESH_EVENT, on);
+    return () => window.removeEventListener(LIBRARY_REFRESH_EVENT, on);
+  }, [page, size, character, kinds, load, clearSelection]);
   const pages = data ? Math.max(1, Math.ceil(data.total / size)) : 1;
   const nameOf = (id: string | null) => data?.characters.find((c) => c.id === id)?.name;
   const freeSlots = (id: string) => {
@@ -144,10 +174,13 @@ export function Library() {
         {images.map((img) => (
           <li key={img.id} className="relative">
             <SelectBox checked={sel.has(img.id)} onChange={() => sel.toggle(img.id)} label={`Select ${img.label}`} />
+            {fresh.has(img.id) && (
+              <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">New</span>
+            )}
             <button
               type="button"
               onClick={() => viewImage({ ...shot(img), gallery: images.map(shot) })}
-              className={cn("group block w-full overflow-hidden rounded-xl border bg-neutral-950 text-left transition-colors hover:border-brand-500/50", sel.has(img.id) ? "border-brand-500" : "border-neutral-800")}
+              className={cn("group block w-full overflow-hidden rounded-xl border bg-neutral-950 text-left transition-colors hover:border-brand-500/50", sel.has(img.id) || fresh.has(img.id) ? "border-brand-500" : "border-neutral-800")}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.url} alt={img.label} loading="lazy" className="aspect-[3/4] w-full bg-neutral-900 object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
