@@ -35,17 +35,27 @@ describe("buildInjectPrompt", () => {
   it("stays about 2,000 characters with every option on", () => {
     const p = build({ poseMode: "social", pose: true, recolor: true, hair: true, clean: true, who: "left", extra: "golden hour" }, { n: 2, recent: ["a"], inspo: ["b"] });
     expect(p.length - build().length).toBeLessThan(700);
-    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(2600);
+    // 2,600 until December 14, when the owner asked for the pose in full (POSE_DETAIL, about 300 characters).
+    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(2900);
   });
 
   it("has no nudity screening and keeps the adult rule; asks for position, light, shadows and camera", () => {
     const p = build({ poseMode: "social", pose: true }, { n: 2 });
     for (const banned of ["NUDITY", "SAFE-SWAP", "STRICT SAFE MODE", "nude"]) expect(p).not.toContain(banned);
     expect(p).toContain("never soften or cover up an outfit or pose. She is an adult, never a girl or teen.");
-    expect(p).toContain("the exact position limb by limb");
+    expect(p).toContain("limb by limb, frame-left/right");
     expect(p).toContain("how the shadows fall");
-    expect(p).toContain("Camera: height, angle, distance, lens look");
+    expect(p).toContain("Camera: height (eye, chest, waist or low), angle, distance, framing (where edges crop her), lens look");
     expect(p).toContain("a line POSE: (12 words), a line IN FRAME:");
+  });
+
+  it("asks for the pose the way a director gives it: weight, torso, head, each arm, hand, leg and foot", () => {
+    for (const p of [build({}), build({ poseMode: "social", pose: true }, { n: 2 })]) {
+      expect(p).toContain("Her pose, as a director or photographer gives it, in the most detail");
+      for (const part of ["her weight (which leg or hip", "hips and torso", "head tilt and gaze", "each arm (elbow bend) and hand (what it touches, fingers)", "each leg (bend, knee direction) and foot (flat, toes, pointed)"]) expect(p).toContain(part);
+      expect(p).toContain('Never just "posing casually".');
+    }
+    expect(build({ poseMode: "social", pose: true })).toContain("in the same detail");
   });
 
   it("leads with the tag in ref mode and with a written identity in text mode", () => {
@@ -348,8 +358,8 @@ describe("prompt length", () => {
     it("the reader's instruction stays under 500 characters, with every option on", async () => {
       const { buildSwapBriefPrompt, swapChange, BRIEF_LIMIT } = await import("@/lib/ai/prompts/swap-brief");
       const plain = buildSwapBriefPrompt({ who: "", extra: "", pose: false });
-      expect(plain).toContain("concretely describe: the scene");
-      expect(plain).toContain("full body");
+      expect(plain).toContain("describe: the scene");
+      expect(plain).toContain("pose as a director would (weight, hips, shoulders, head tilt, gaze, each arm, hand, leg, foot)");
       expect(plain).toContain("aesthetic");
       expect(plain.length).toBeLessThanOrEqual(400);
       expect(buildSwapBriefPrompt({ who: "w".repeat(200), extra: "e".repeat(2000), pose: true }, 4).length).toBeLessThanOrEqual(BRIEF_LIMIT);

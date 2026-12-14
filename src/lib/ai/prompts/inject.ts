@@ -66,6 +66,14 @@ export interface InjectCharacter {
 }
 
 /**
+ * How the writer describes a pose (owner, December 14): generic poses ("standing casually", "posing confidently") left
+ * the image model to guess, which gave awkward bodies and odd limbs. Each body part gets its own placement, as a
+ * director would call it. Mirrors the Variants pose rule (PR 86).
+ */
+export const POSE_DETAIL =
+  'limb by limb, frame-left/right: her weight (which leg or hip holds it, what she sits or leans on); hips and torso (turn to camera, twist, lean, arch); shoulders; head tilt and gaze; each arm (elbow bend) and hand (what it touches, fingers); each leg (bend, knee direction) and foot (flat, toes, pointed). Never just "posing casually".';
+
+/**
  * Recreate's instruction to the vision model. Cut from about 12,000 to about 2,000 characters on the owner's
  * instruction (November 17): a text model follows a short brief, and a long one made long prompts. It says once: put
  * her in place of the person, which parts of her show and in what position, the light and shadows, the camera, and the
@@ -97,7 +105,7 @@ export function buildInjectPrompt(c: InjectCharacter, sheet: string, o: InjectOp
         ? "She wears an outfit in her signature style from the profile, not the target's clothes."
         : "She wears the target's outfit: every garment with type, colour, fabric and fit, named in the first sentence too.";
   const pose = o.pose
-    ? `New pose: not the target's; a ${o.poseMode === "social" ? "fresh, eye-catching creator pose" : "relaxed, natural, candid pose"} possible in this place from this camera${n > 1 ? ", different in every version" : ""}. Keep props logical.${recent.length ? ` Avoid these recent poses: ${recent.join("; ")}.` : ""}${inspo.length ? ` Ideas only: ${inspo.join("; ")}.` : ""}`
+    ? `New pose: not the target's; a ${o.poseMode === "social" ? "fresh, eye-catching creator pose" : "relaxed, natural, candid pose"} possible in this place from this camera${n > 1 ? ", different in every version" : ""}, in the same detail. Keep props logical.${recent.length ? ` Avoid these recent poses: ${recent.join("; ")}.` : ""}${inspo.length ? ` Ideas only: ${inspo.join("; ")}.` : ""}`
     : "Keep the target's exact pose, gaze and expression.";
   const plan =
     o.recolor || o.hair
@@ -119,8 +127,8 @@ CHARACTER (adult woman; use these traits, never the target person's)
 ${profileBlock(c)}${sheet}
 ${plan}`;
   const body = g
-    ? "Each woman's body in frame, by name: where she stands relative to the others, which parts show, and her exact position limb by limb (base position, which way chest and hips face, head and gaze, each arm and hand, each leg, using frame-left and frame-right), and how they touch or interact."
-    : "Her body in frame: which parts show, and the exact position limb by limb (base position, which way chest and hips face, head and gaze, each arm and hand, each leg, using frame-left and frame-right).";
+    ? `Each woman's pose by name, as a director gives it: where she is beside the others, which parts show, then ${POSE_DETAIL} How they touch.`
+    : `Her pose, as a director or photographer gives it, in the most detail: which parts show, then ${POSE_DETAIL}`;
   return `${task}
 SAY, IN THIS ORDER
 - ${lead}
@@ -128,7 +136,7 @@ SAY, IN THIS ORDER
 - ${ward}
 - The setting, and what is nearest the lens and far behind her.
 - Light: source, direction, how the shadows fall and how soft; glowing things tint nearby skin.
-- Camera: height, angle, distance, lens look, image quality (grain, sharpness, colour grade), as the target shows it.
+- Camera: height (eye, chest, waist or low), angle, distance, framing (where edges crop her), lens look, image quality (grain, sharpness, colour grade), as the target shows it.
 - Image quality: an ${OLD_CAMERA_LOOK}. Never name a camera brand or model.
 - Realism: natural skin texture with pores, uneven tone and small blemishes; real fabric texture. Never "photorealistic", "8k", "flawless", "glossy" or "smooth skin".
 
