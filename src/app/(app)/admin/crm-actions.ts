@@ -7,7 +7,7 @@ import { entitlements } from "@/lib/entitlements";
 import { adminClient } from "@/lib/supabase/admin";
 import { fillFields } from "@/lib/crm/merge";
 import { dropEmail, dropSubject, followupEmail, parseSignature, type Signature } from "@/lib/crm/email-html";
-import { GMAIL_DAILY_CAP, emailStatus, sendBlastEmails, sendViaGmail, type Attachment, type OutgoingEmail } from "@/lib/crm/mailer";
+import { GMAIL_DAILY_CAP, emailStatus, sendBlastEmails, sendDirect, type Attachment, type OutgoingEmail } from "@/lib/crm/mailer";
 import {
   appUrl,
   flyerUrl,
@@ -23,6 +23,7 @@ import {
 } from "@/lib/crm/data";
 import { isRuleKind, parseAudience, pickAudience } from "@/lib/crm/people";
 import { parseFrame } from "@/lib/crm/flyer";
+import { warmFlyer } from "@/lib/crm/flyer-cache";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -361,7 +362,7 @@ export async function sendCrmEmail(form: FormData): Promise<Result> {
     if (!UUID.test(userId)) return { ok: false, error: "Pick who it's to." };
     if (templateId && !UUID.test(templateId)) return { ok: false, error: "Pick a template." };
     if (!subjectRaw || !bodyRaw.trim()) return { ok: false, error: "Add a subject and a message." };
-    if (!emailStatus().gmail) return { ok: false, error: "Email isn't connected yet: add GMAIL_APP_PASSWORD in Vercel." };
+    if (!emailStatus().gmail && !emailStatus().resend) return { ok: false, error: "Email isn't connected yet: add RESEND_API_KEY and EMAIL_BLAST_FROM (or GMAIL_APP_PASSWORD) in Vercel." };
 
     const people = await loadCrmPeople();
     if (!people) return { ok: false, error: "Run migration 0043 in Supabase first." };
@@ -390,12 +391,12 @@ export async function sendCrmEmail(form: FormData): Promise<Result> {
       unsubscribeUrl: unsub,
       openPixelUrl: openPixelUrl(row.id as string),
     });
-    const sent = await sendViaGmail({ to: person.email, subject, html, text, attachments: files, unsubscribeUrl: unsub });
+    const sent = await sendDirect({ to: person.email, subject, html, text, attachments: files, unsubscribeUrl: unsub });
     await db
       .from("crm_emails")
       .update(sent.ok ? { status: "sent", provider: sent.provider, sent_at: new Date().toISOString() } : { status: "failed", error: sent.error })
       .eq("id", row.id);
-    if (!sent.ok) return { ok: false, error: `Gmail didn't take it: ${sent.error}` };
+    if (!sent.ok) return { ok: false, error: `Couldn't send: ${sent.error}` };
 
     if (followupId && UUID.test(followupId)) await db.from("crm_followups").update({ status: "done", done_at: new Date().toISOString() }).eq("id", followupId);
     if (againDays > 0)
@@ -416,7 +417,7 @@ export async function sendTestEmail(form: FormData): Promise<Result<{ to: string
   try {
     const admin = await requireAdmin();
     if (!admin.email) return { ok: false, error: "Your account has no email address." };
-    if (!emailStatus().gmail) return { ok: false, error: "Email isn't connected yet: add GMAIL_APP_PASSWORD in Vercel." };
+    if (!emailStatus().gmail && !emailStatus().resend) return { ok: false, error: "Email isn't connected yet: add RESEND_API_KEY and EMAIL_BLAST_FROM (or GMAIL_APP_PASSWORD) in Vercel." };
     const templateId = String(form.get("templateId") ?? "") || null;
     if (templateId && !UUID.test(templateId)) return { ok: false, error: "Pick a template." };
     const subjectRaw = String(form.get("subject") ?? "").trim() || "Test";
@@ -429,9 +430,9 @@ export async function sendTestEmail(form: FormData): Promise<Result<{ to: string
     const settings = await loadCrmSettings();
     const subject = `[Test] ${fillFields(subjectRaw, data)}`.slice(0, 200);
     const { html, text } = followupEmail({ body: fillFields(bodyRaw, data), appUrl: appUrl(), signature: settings.signature.onFollowups ? settings.signature : null, unsubscribeUrl: `${appUrl()}/unsubscribe?u=test` });
-    const sent = await sendViaGmail({ to: admin.email, subject, html, text, attachments: files });
+    const sent = await sendDirect({ to: admin.email, subject, html, text, attachments: files });
     await adminClient().from("crm_emails").insert({ user_id: admin.id, to_email: admin.email, subject, kind: "test", template_id: templateId, status: sent.ok ? "sent" : "failed", provider: sent.ok ? sent.provider : null, error: sent.ok ? null : sent.error, sent_at: sent.ok ? new Date().toISOString() : null });
-    return sent.ok ? { ok: true, to: admin.email } : { ok: false, error: `Gmail didn't take it: ${sent.error}` };
+    return sent.ok ? { ok: true, to: admin.email } : { ok: false, error: `Couldn't send: ${sent.error}` };
   } catch (e) {
     return fail(e, "Couldn't send the test.");
   }
@@ -540,7 +541,7 @@ export async function sendBlastTest(id: string): Promise<Result<{ to: string }>>
     if (!s.gmail && !s.resend) return { ok: false, error: "Email isn't connected yet: add GMAIL_APP_PASSWORD (and RESEND_API_KEY for blasts) in Vercel." };
     const loaded = await loadBlastForSend(id);
     if (!loaded) return { ok: false, error: "Pick a model first." };
-    const settings = await loadCrmSettings();
+    const [settings] = await Promise.all([loadCrmSettings(), warmFlyer(id, Date.parse(loaded.blast.updated_at as string))]);
     const m = blastEmailFor(loaded.blast as { id: string; updated_at: string }, loaded.listing.name as string, loaded.listing.id as string, settings.signature, { userId: admin.id, email: admin.email, emailId: null });
     const [r] = await sendBlastEmails([{ ...m, subject: `[Test] ${m.subject}` }]);
     await adminClient().from("crm_emails").insert({ user_id: admin.id, to_email: admin.email, subject: `[Test] ${m.subject}`, kind: "test", status: r.ok ? "sent" : "failed", provider: r.ok ? r.provider : null, error: r.ok ? null : r.error, sent_at: r.ok ? new Date().toISOString() : null });
@@ -565,6 +566,7 @@ export async function startBlast(id: string): Promise<Result<{ total: number }>>
     if (!people) return { ok: false, error: "Run migration 0043 in Supabase first." };
     const list = pickAudience(people, parseAudience(loaded.blast.audience));
     if (!list.length) return { ok: false, error: "Nobody matches those filters." };
+    await warmFlyer(id, Date.parse(loaded.blast.updated_at as string));
     const db = adminClient();
     // Claim the draft first, so pressing Send twice can't queue everyone twice.
     const { data: claimed } = await db.from("crm_blasts").update({ status: "sending", total: list.length }).eq("id", id).eq("status", "draft").select("id").maybeSingle();

@@ -31,7 +31,8 @@ export function emailStatus() {
   return {
     gmail: !!env.GMAIL_APP_PASSWORD,
     resend: !!env.RESEND_API_KEY && !!env.EMAIL_BLAST_FROM,
-    from: env.GMAIL_USER,
+    /** Where follow-ups come from: the Gmail, or the Resend sender when there's no Gmail password. */
+    from: !env.GMAIL_APP_PASSWORD && env.RESEND_API_KEY && env.EMAIL_BLAST_FROM ? (env.EMAIL_BLAST_FROM.match(/<([^>]+)>/)?.[1] ?? env.EMAIL_BLAST_FROM) : env.GMAIL_USER,
     blastFrom: env.RESEND_API_KEY && env.EMAIL_BLAST_FROM ? env.EMAIL_BLAST_FROM : env.GMAIL_USER,
   };
 }
@@ -124,6 +125,16 @@ export async function sendViaResendBatch(list: OutgoingEmail[]): Promise<SendRes
     const error = short(e);
     return list.map(() => ({ ok: false, error }));
   }
+}
+
+/**
+ * One follow-up or test email: from the Gmail when its app password is set, otherwise through Resend (from
+ * EMAIL_BLAST_FROM, replies to the Gmail).
+ */
+export async function sendDirect(m: OutgoingEmail): Promise<SendResult> {
+  if (env.GMAIL_APP_PASSWORD) return sendViaGmail(m);
+  if (env.RESEND_API_KEY && env.EMAIL_BLAST_FROM) return (await sendViaResendBatch([{ ...m, attachments: m.attachments?.length ? m.attachments : undefined }]))[0];
+  return { ok: false, error: "Email isn't connected yet: add RESEND_API_KEY and EMAIL_BLAST_FROM (or GMAIL_APP_PASSWORD) in Vercel." };
 }
 
 /** Blast emails: through Resend when it's set up, otherwise one by one from the Gmail. */
