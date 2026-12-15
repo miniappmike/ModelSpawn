@@ -12,8 +12,15 @@ import { formatPrice, listedAgo, type PublicListing } from "@/lib/marketplace/vi
 
 /** The card's width on screen; the carousel uses the same value to centre cards. */
 export const CARD_WIDTH = "w-[var(--card-w)]";
-/** Sets --card-w for the carousel: about 72% of a phone screen, and on a computer as big as the screen's height allows (340 to 420px). */
-export const CARD_VARS = "[--card-w:min(72vw,320px)] sm:[--card-w:clamp(340px,calc((100svh-420px)/1.4667),420px)]";
+/**
+ * Sets --card-w for the carousel. The card is 1.4667 times as tall as it is wide, so each width is the screen height
+ * minus what sits above (and on phones, the menu bar below) divided by 1.4667, kept between a floor and a ceiling.
+ * With several models: about 72% of a phone screen (the neighbours peek in), and on a computer as big as the height
+ * allows under the round "story" bubbles.
+ */
+export const CARD_VARS = "[--card-w:min(72vw,320px)] sm:[--card-w:clamp(300px,calc((100svh-450px)/1.4667),460px)] lg:[--card-w:clamp(300px,calc((100svh-360px)/1.4667),500px)]";
+/** With one model there are no bubbles or neighbours, so her card takes the whole first screen (phones: full width at most). */
+export const CARD_VARS_SOLO = "[--card-w:clamp(220px,calc((100svh-320px)/1.4667),calc(100vw-2rem))] sm:[--card-w:clamp(300px,calc((100svh-350px)/1.4667),460px)] lg:[--card-w:clamp(260px,calc((100svh-250px)/1.4667),500px)]";
 
 /**
  * One persona on the shelf. The text sits ON the picture: a small header row at the top (round photo, name, listing

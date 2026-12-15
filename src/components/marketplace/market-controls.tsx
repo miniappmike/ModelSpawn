@@ -14,13 +14,15 @@ export function TabPills<T extends string>({
   tabs,
   value,
   onChange,
+  className,
 }: {
   tabs: { key: T; label: string; count: number; accent?: boolean }[];
   value: T;
   onChange: (t: T) => void;
+  className?: string;
 }) {
   return (
-    <div role="tablist" aria-label="Marketplace" className="flex items-center gap-3 max-sm:w-full">
+    <div role="tablist" aria-label="Marketplace" className={cn("flex min-w-0 items-center gap-1.5 sm:gap-3", className)}>
       {tabs.map((t) => {
         const on = t.key === value;
         return (
@@ -33,7 +35,7 @@ export function TabPills<T extends string>({
             className={cn(
               field,
               ring,
-              "justify-center gap-2 px-4 text-sm font-semibold max-sm:flex-1",
+              "shrink-0 justify-center gap-1.5 px-2.5 text-[13px] font-semibold sm:gap-2 sm:px-4 sm:text-sm",
               on ? "border-white bg-white text-neutral-950" : "text-neutral-300 hover:border-neutral-600 hover:text-neutral-50",
             )}
           >
@@ -86,21 +88,26 @@ export function SortControl({ value, onChange }: { value: SortKey; onChange: (s:
   }
 
   return (
-    <div ref={root} className="relative min-w-0 max-sm:flex-1" onKeyDown={onKey}>
+    <div ref={root} className="relative shrink-0" onKeyDown={onKey}>
       <button
         ref={btn}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
+        aria-label={`Sort: ${current.label}`}
         onClick={() => (open ? setOpen(false) : show())}
-        className={cn(field, ring, "w-full justify-between gap-2 bg-neutral-900/70 pr-3 pl-4 text-sm font-semibold text-neutral-100 hover:border-neutral-600 sm:w-auto")}
+        className={cn(field, ring, "justify-center gap-2 bg-neutral-900/70 text-sm font-semibold text-neutral-100 hover:border-neutral-600 max-sm:w-10 sm:justify-between sm:pr-3 sm:pl-4")}
       >
-        <span className="truncate">
+        {/* Phones show only an up/down arrows icon, so the tabs and every control fit on one row. */}
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px] fill-none stroke-current sm:hidden" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />
+        </svg>
+        <span className="truncate max-sm:hidden">
           <span className="font-medium text-neutral-400">Sort: </span>
           {current.label}
         </span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" className={cn("h-4 w-4 shrink-0 fill-none stroke-current text-neutral-400 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={cn("h-4 w-4 shrink-0 fill-none stroke-current text-neutral-400 transition-transform duration-150 motion-reduce:transition-none max-sm:hidden", open && "rotate-180")} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
@@ -112,7 +119,7 @@ export function SortControl({ value, onChange }: { value: SortKey; onChange: (s:
           aria-activedescendant={`${listId}-${hi}`}
           tabIndex={-1}
           ref={(el) => el?.focus({ preventScroll: true })}
-          className="animate-fade-up absolute top-full right-0 z-30 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl border border-neutral-800 bg-neutral-900 p-1.5 shadow-2xl shadow-black/60 focus:outline-none max-sm:left-0 max-sm:w-full"
+          className="animate-fade-up absolute top-full right-0 z-30 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl border border-neutral-800 bg-neutral-900 p-1.5 shadow-2xl shadow-black/60 focus:outline-none"
         >
           {SORTS.map((s, i) => (
             <li
@@ -156,7 +163,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v:
             aria-label={`${label} view`}
             title={`${label} view`}
             onClick={() => onChange(key)}
-            className={cn(ring, "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-150 motion-reduce:transition-none", on ? "bg-neutral-700 text-neutral-50" : "text-neutral-400 hover:text-neutral-100")}
+            className={cn(ring, "inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 duration-150 motion-reduce:transition-none", on ? "bg-neutral-700 text-neutral-50" : "text-neutral-400 hover:text-neutral-100")}
           >
             <Icon className="h-4 w-4" />
           </button>
