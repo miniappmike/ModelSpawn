@@ -543,7 +543,8 @@ export async function sendBlastTest(id: string): Promise<Result<{ to: string }>>
     if (!loaded) return { ok: false, error: "Pick a model first." };
     const [settings] = await Promise.all([loadCrmSettings(), warmFlyer(id, Date.parse(loaded.blast.updated_at as string))]);
     const m = blastEmailFor(loaded.blast as { id: string; updated_at: string }, loaded.listing.name as string, loaded.listing.id as string, settings.signature, { userId: admin.id, email: admin.email, emailId: null });
-    const [r] = await sendBlastEmails([{ ...m, subject: `[Test] ${m.subject}` }]);
+    // Tests go from the Gmail when it is connected, so they don't use up Resend's free monthly sends.
+    const r = await sendDirect({ ...m, subject: `[Test] ${m.subject}` });
     await adminClient().from("crm_emails").insert({ user_id: admin.id, to_email: admin.email, subject: `[Test] ${m.subject}`, kind: "test", status: r.ok ? "sent" : "failed", provider: r.ok ? r.provider : null, error: r.ok ? null : r.error, sent_at: r.ok ? new Date().toISOString() : null });
     return r.ok ? { ok: true, to: admin.email } : { ok: false, error: r.error };
   } catch (e) {

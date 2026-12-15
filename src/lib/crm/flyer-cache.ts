@@ -2,10 +2,11 @@ import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { parseFrame } from "@/lib/crm/flyer";
 import { flyerJpeg, framedPhoto } from "@/lib/crm/flyer-image";
+import { downloadCleanPhoto } from "@/lib/crm/clean-photo";
 
 // Drawing the flyer takes a few seconds (fonts, her photo, the picture itself), which made the picture in the email
 // slow to appear. Each version is drawn once, saved in the private crm-files bucket, and served from there after.
-const cachePath = (id: string, version: string) => `flyer-cache/${id}-${version.replace(/[^0-9a-z]/gi, "")}.jpg`;
+const cachePath = (id: string, version: string) => `flyer-cache/clean-${id}-${version.replace(/[^0-9a-z]/gi, "")}.jpg`;
 
 async function drawFlyer(id: string): Promise<Buffer | null> {
   const db = adminClient();
@@ -16,8 +17,13 @@ async function drawFlyer(id: string): Promise<Buffer | null> {
   let photo: string | null = null;
   if (blast.image_path) {
     const bucket = blast.image_bucket === "crm-files" ? "crm-files" : "marketplace-previews";
-    const { data: file } = await db.storage.from(bucket).download(blast.image_path as string);
-    if (file) photo = await framedPhoto(Buffer.from(await file.arrayBuffer()), parseFrame(blast.frame)).catch(() => null);
+    // A listing preview is watermarked: use the clean picture it was made from when she still has it.
+    let bytes = bucket === "marketplace-previews" ? await downloadCleanPhoto(blast.listing_id as string, blast.image_path as string).catch(() => null) : null;
+    if (!bytes) {
+      const { data: file } = await db.storage.from(bucket).download(blast.image_path as string);
+      bytes = file ? Buffer.from(await file.arrayBuffer()) : null;
+    }
+    if (bytes) photo = await framedPhoto(bytes, parseFrame(blast.frame)).catch(() => null);
   }
   return flyerJpeg({ name: listing.name as string, priceCents: listing.price_cents as number, photo });
 }
