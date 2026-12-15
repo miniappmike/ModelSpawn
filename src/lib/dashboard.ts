@@ -80,7 +80,7 @@ export async function loadDashboard(supabase: SupabaseClient, user: Actor & { em
     recent: images
       .filter((i) => i.state === "ready" && i.previewUrl && i.expiresAt)
       .slice(0, 5)
-      .map((i) => ({ id: i.id, url: i.previewUrl as string, downloadUrl: i.downloadUrl, prompt: i.prompt, expiresAt: i.expiresAt as string })),
+      .map((i) => ({ id: i.id, url: i.previewUrl as string, thumbUrl: i.thumbUrl, downloadUrl: i.downloadUrl, prompt: i.prompt, expiresAt: i.expiresAt as string })),
     imagesThisMonth: count(month),
     imagesThisWeek: count(week),
     tokens,

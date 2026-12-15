@@ -30,9 +30,10 @@ const row = (over: Row = {}): Row => ({
   ...over,
 });
 
-// The user's client: their generation rows, and signed links for the files that exist.
-function client(rows: Row[], opts: { failLinks?: boolean } = {}) {
-  const signed: { path: string; ttl: number; download: boolean }[] = [];
+// The user's client: their generation rows, and signed links for the files that exist (grid copies only with thumbs).
+function client(rows: Row[], opts: { failLinks?: boolean; thumbs?: boolean } = {}) {
+  const signed: { path: string; ttl: number }[] = [];
+  const calls: number[] = [];
   const supabase = {
     from: () => ({
       select: () => ({
@@ -46,14 +47,23 @@ function client(rows: Row[], opts: { failLinks?: boolean } = {}) {
     }),
     storage: {
       from: () => ({
-        createSignedUrl: async (path: string, ttl: number, o?: { download?: boolean }) => {
-          signed.push({ path, ttl, download: !!o?.download });
-          return opts.failLinks ? { data: null, error: new Error("nope") } : { data: { signedUrl: `https://files.test/${path}?d=${o?.download ? 1 : 0}` }, error: null };
+        createSignedUrls: async (paths: string[], ttl: number) => {
+          calls.push(paths.length);
+          for (const path of paths) signed.push({ path, ttl });
+          if (opts.failLinks) return { data: null, error: new Error("nope") };
+          return {
+            data: paths.map((path) =>
+              path.endsWith(".thumb.webp") && !opts.thumbs
+                ? { path, signedUrl: null, error: "Either the object does not exist or you do not have access to it" }
+                : { path, signedUrl: `https://files.test/${path}?token=t`, error: null },
+            ),
+            error: null,
+          };
         },
       }),
     },
   };
-  return { supabase: supabase as never, signed };
+  return { supabase: supabase as never, signed, calls };
 }
 
 beforeEach(() => {
@@ -104,11 +114,19 @@ describe("listGenerations", () => {
       kindLabel: "Inject",
       model: "seedream",
       prompt: "Use @image1",
-      previewUrl: "https://files.test/u1/generations/g1.jpg?d=0",
-      downloadUrl: "https://files.test/u1/generations/g1.jpg?d=1",
+      previewUrl: "https://files.test/u1/generations/g1.jpg?token=t",
+      downloadUrl: "https://files.test/u1/generations/g1.jpg?token=t&download=",
+      thumbUrl: null,
     });
-    expect(signed.map((s) => s.download).sort()).toEqual([false, true]);
     for (const s of signed) expect(s.ttl).toBe(1800);
+  });
+
+  it("signs a whole list in one storage call and offers the small grid copy when there is one", async () => {
+    const { supabase, calls } = client([row({ id: "a", output_path: "u1/a.png" }), row({ id: "b", output_path: "u1/b.png" })], { thumbs: true });
+    const items = await listGenerations(supabase, user);
+    expect(calls).toEqual([4]);
+    expect(items.map((i) => i.thumbUrl)).toEqual(["https://files.test/u1/a.thumb.webp?token=t", "https://files.test/u1/b.thumb.webp?token=t"]);
+    expect(items.map((i) => i.previewUrl)).toEqual(["https://files.test/u1/a.png?token=t", "https://files.test/u1/b.png?token=t"]);
   });
 
   it("never lets a link outlive the image, and never asks for less than a minute or more than an hour", async () => {
@@ -117,8 +135,8 @@ describe("listGenerations", () => {
       row({ id: "b", output_path: "b.jpg", expires_at: new Date(NOW.getTime() + 5_000).toISOString() }),
     ]);
     await listGenerations(supabase, user);
-    expect(signed.filter((s) => s.path === "a.jpg").every((s) => s.ttl === 3600)).toBe(true);
-    expect(signed.filter((s) => s.path === "b.jpg").every((s) => s.ttl === 60)).toBe(true);
+    expect(signed.filter((s) => s.path.startsWith("a.")).every((s) => s.ttl === 3600)).toBe(true);
+    expect(signed.filter((s) => s.path.startsWith("b.")).every((s) => s.ttl === 60)).toBe(true);
   });
 
   it("makes no links for images that are expired, failed or still generating", async () => {

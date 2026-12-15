@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ChevronIcon, DuplicateIcon, TrashIcon } from "@/components/icons";
 import { useToast } from "@/components/toast";
+import { GridThumb } from "@/components/grid-thumb";
 import { duplicateCharacter } from "@/app/(app)/characters/duplicate-actions";
 import { Button } from "@/components/ui/button";
 import { deleteCharacter } from "@/app/(app)/characters/actions";
@@ -19,6 +20,8 @@ import { Download, Pin as PinIcon, Sparkles } from "lucide-react";
 export interface CardImage {
   label: string;
   url: string;
+  /** Small copy for the grid (generated images saved since thumbnails; else url is shown). */
+  thumbUrl?: string | null;
   /** Set for generated images, so the viewer can offer Download, Copy prompt, Variants and Pin It. */
   generationId?: string;
   downloadUrl?: string | null;
@@ -125,7 +128,7 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
     setTab("references");
     setImages(null);
     void getCharacterGenerations(characterId)
-      .then((list) => alive && setImages(list.map((g) => ({ label: `${g.label} · ${shortTimeLeft(g.expiresAt)}`, url: g.url, generationId: g.id, downloadUrl: g.downloadUrl, prompt: g.prompt, kind: g.kind }))))
+      .then((list) => alive && setImages(list.map((g) => ({ label: `${g.label} · ${shortTimeLeft(g.expiresAt)}`, url: g.url, thumbUrl: g.thumbUrl, generationId: g.id, downloadUrl: g.downloadUrl, prompt: g.prompt, kind: g.kind }))))
       .catch(() => alive && setImages([]));
     return () => {
       alive = false;
@@ -274,8 +277,7 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { 
               }}
               className="group block w-full overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-left transition-colors hover:border-brand-500/50"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.url} alt={img.label} loading="lazy" className="aspect-[3/4] w-full bg-neutral-900 object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
+              <GridThumb thumb={img.thumbUrl} full={img.url} alt={img.label} loading="lazy" className="aspect-[3/4] w-full bg-neutral-900 object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
               <span className="block px-2.5 py-1.5 text-xs font-medium text-neutral-300">{img.label}</span>
             </button>
           </li>

@@ -24,6 +24,7 @@ import { MEDIA_BUCKET } from "@/lib/images";
 import { GENERATION_RETENTION_HOURS, generationExpiry } from "@/lib/retention";
 import { recordLedgerEntry } from "@/lib/ledger";
 import { settleSoon } from "@/lib/ledger-settle";
+import { storeThumb } from "@/lib/generation-links";
 
 export const GENERATION_KINDS = ["inject", "direct_swap", "edit", "variant", "carousel", "face_fix", "likeness_fix", "reference_sheet", "group_photo", "art_to_real", "ugc"] as const;
 export const GENERATIONS_BUCKET = "generations";
@@ -400,6 +401,8 @@ export async function storeOutput(db: SupabaseClient, userId: string, generation
   const path = `${userId}/${generationId}.${extensionFor(mime ?? contentType)}`;
   const up = await db.storage.from(GENERATIONS_BUCKET).upload(path, bytes, { contentType: mime ?? contentType, upsert: true });
   if (up.error) throw new Error("Couldn't save the finished image.");
+  // The small grid copy first, so the image never shows in a grid without one. Best effort: grids fall back to the full file.
+  await storeThumb(db, path, bytes);
   const { error } = await db.from("generations").update({ output_path: path }).eq("id", generationId);
   if (error) throw new Error("Couldn't save the finished image.");
   return path;

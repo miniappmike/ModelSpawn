@@ -15,6 +15,8 @@ export interface DashCharacter {
 export interface DashImage {
   id: string;
   url: string;
+  /** Small copy for the tile (null: use url). */
+  thumbUrl?: string | null;
   downloadUrl: string | null;
   prompt: string | null;
   expiresAt: string;

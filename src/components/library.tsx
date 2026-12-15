@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { GridThumb } from "@/components/grid-thumb";
 import { Button } from "@/components/ui/button";
 import { ImageBulkBar, SelectBox, useSelection } from "@/components/image-bulk-bar";
 import { listLibrary, type LibraryCharacterFilter, type LibraryPage } from "@/app/(app)/library/actions";
@@ -182,8 +183,7 @@ export function Library() {
               onClick={() => viewImage({ ...shot(img), gallery: images.map(shot) })}
               className={cn("group block w-full overflow-hidden rounded-xl border bg-neutral-950 text-left transition-colors hover:border-brand-500/50", sel.has(img.id) || fresh.has(img.id) ? "border-brand-500" : "border-neutral-800")}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.url} alt={img.label} loading="lazy" className="aspect-[3/4] w-full bg-neutral-900 object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
+              <GridThumb thumb={img.thumbUrl} full={img.url} alt={img.label} loading="lazy" className="aspect-[3/4] w-full bg-neutral-900 object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
               <span className="block truncate px-2 pt-1.5 text-xs font-medium text-neutral-200">{nameOf(img.characterId) ?? img.label}</span>
               <span className="block truncate px-2 pb-1.5 text-[11px] text-neutral-500">{nameOf(img.characterId) ? `${img.label} · ` : ""}{hoursLeft(img.expiresAt)}</span>
             </button>

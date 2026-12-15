@@ -5,6 +5,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { safeFetchBytes } from "@/lib/ssrf";
 import { getImageProvider } from "@/lib/ai/providers/registry";
 import { generationExpiry } from "@/lib/retention";
+import { storeThumb } from "@/lib/generation-links";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -49,6 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
     const path = `${gen.user_id}/${gen.id}.${ext}`;
     const up = await db.storage.from("generations").upload(path, bytes, { contentType, upsert: true });
     if (up.error) return NextResponse.json({ error: "storage" }, { status: 500 }); // provider retries
+    await storeThumb(db, path, bytes);
     await db
       .from("generations")
       .update({
