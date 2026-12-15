@@ -28,9 +28,9 @@ export function CrmNav({ view, open, signature, appUrl, status }: { view: CrmVie
         ))}
       </nav>
       <div className="flex items-center gap-3">
-        <span className="flex items-center gap-1.5 text-xs text-neutral-500" title={status.gmail ? "Follow-ups send from the ModelSpawn Gmail" : "Add GMAIL_APP_PASSWORD in Vercel"}>
-          <span className={cn("size-2 rounded-full", status.gmail ? "bg-emerald-400" : "bg-amber-400")} />
-          {status.gmail ? (status.resend ? "Gmail + Resend connected" : "Gmail connected") : "Email isn't connected"}
+        <span className="flex items-center gap-1.5 text-xs text-neutral-500" title={status.gmail ? "Follow-ups send from the ModelSpawn Gmail" : status.resend ? "Follow-ups and blasts send through Resend; replies go to the Gmail" : "Add RESEND_API_KEY and EMAIL_BLAST_FROM in Vercel"}>
+          <span className={cn("size-2 rounded-full", status.gmail || status.resend ? "bg-emerald-400" : "bg-amber-400")} />
+          {status.gmail ? (status.resend ? "Gmail + Resend connected" : "Gmail connected") : status.resend ? "Resend connected" : "Email isn't connected"}
         </span>
         <button type="button" onClick={() => setSig(true)} className="rounded-lg border border-neutral-700 px-3 py-1.5 text-sm font-semibold text-neutral-200 hover:border-neutral-500">
           Signature
