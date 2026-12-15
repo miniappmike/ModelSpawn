@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { linkFailed } from "@/components/marketplace/fresh-links";
 import { cn } from "@/lib/utils";
 import { LockIcon, SparkIcon } from "@/components/icons";
 import { Coverflow, type CoverflowApi } from "@/components/marketplace/coverflow";
@@ -219,7 +220,7 @@ export function MarketBrowser({
                     <span className="block h-[3.25rem] w-[3.25rem] overflow-hidden rounded-full border-2 border-neutral-950 bg-neutral-800">
                       {(l.avatar || l.images[0]) && (
                         // eslint-disable-next-line @next/next/no-img-element -- signed storage link
-                        <img src={l.avatar ?? l.images[0].url} alt="" loading="lazy" draggable={false} className={cn("h-full w-full object-cover", l.state === "sold" && "saturate-50")} />
+                        <img src={l.avatar ?? l.images[0].url} alt="" loading="lazy" draggable={false} onError={linkFailed} className={cn("h-full w-full object-cover", l.state === "sold" && "saturate-50")} />
                       )}
                     </span>
                     <span className="absolute -right-0.5 -bottom-0.5 flex h-[1.15rem] w-[1.15rem] items-center justify-center rounded-full border-2 border-neutral-950 bg-neutral-100 text-neutral-900">

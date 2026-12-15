@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { FreshLinks } from "@/components/marketplace/fresh-links";
 import { PersonaDetail } from "@/components/marketplace/persona-detail";
 import { entitlements } from "@/lib/entitlements";
 import { getLikeStates } from "@/lib/marketplace/likes";
@@ -70,6 +71,7 @@ export default async function PersonaPage({ params, searchParams }: { params: Pr
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(listingJsonLd(listing, shareImage)) }} />
+      <FreshLinks />
       <PersonaDetail listing={listing} likes={likes} stat={stat} isAdmin={isAdmin} editHref={editHref} signedIn={!!user} backHref={backHref} />
     </>
   );

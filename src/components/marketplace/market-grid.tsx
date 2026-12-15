@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { linkFailed } from "@/components/marketplace/fresh-links";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { AdminListingControls } from "@/components/admin-listing-controls";
@@ -94,6 +95,7 @@ function GridCard({
               alt=""
               loading={i === 0 && eager ? "eager" : "lazy"}
               draggable={false}
+              onError={linkFailed}
               className={cn(
                 "absolute inset-0 h-full w-full object-cover transition-opacity duration-500",
                 sold && "saturate-[0.55]",
