@@ -23,6 +23,7 @@ import {
 } from "@/lib/crm/data";
 import { isRuleKind, parseAudience, pickAudience } from "@/lib/crm/people";
 import { parseFrame } from "@/lib/crm/flyer";
+import { warmFlyer } from "@/lib/crm/flyer-cache";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -540,7 +541,7 @@ export async function sendBlastTest(id: string): Promise<Result<{ to: string }>>
     if (!s.gmail && !s.resend) return { ok: false, error: "Email isn't connected yet: add GMAIL_APP_PASSWORD (and RESEND_API_KEY for blasts) in Vercel." };
     const loaded = await loadBlastForSend(id);
     if (!loaded) return { ok: false, error: "Pick a model first." };
-    const settings = await loadCrmSettings();
+    const [settings] = await Promise.all([loadCrmSettings(), warmFlyer(id, Date.parse(loaded.blast.updated_at as string))]);
     const m = blastEmailFor(loaded.blast as { id: string; updated_at: string }, loaded.listing.name as string, loaded.listing.id as string, settings.signature, { userId: admin.id, email: admin.email, emailId: null });
     const [r] = await sendBlastEmails([{ ...m, subject: `[Test] ${m.subject}` }]);
     await adminClient().from("crm_emails").insert({ user_id: admin.id, to_email: admin.email, subject: `[Test] ${m.subject}`, kind: "test", status: r.ok ? "sent" : "failed", provider: r.ok ? r.provider : null, error: r.ok ? null : r.error, sent_at: r.ok ? new Date().toISOString() : null });
@@ -565,6 +566,7 @@ export async function startBlast(id: string): Promise<Result<{ total: number }>>
     if (!people) return { ok: false, error: "Run migration 0043 in Supabase first." };
     const list = pickAudience(people, parseAudience(loaded.blast.audience));
     if (!list.length) return { ok: false, error: "Nobody matches those filters." };
+    await warmFlyer(id, Date.parse(loaded.blast.updated_at as string));
     const db = adminClient();
     // Claim the draft first, so pressing Send twice can't queue everyone twice.
     const { data: claimed } = await db.from("crm_blasts").update({ status: "sending", total: list.length }).eq("id", id).eq("status", "draft").select("id").maybeSingle();
