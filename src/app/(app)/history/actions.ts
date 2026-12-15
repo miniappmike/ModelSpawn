@@ -6,6 +6,7 @@ import { HISTORY_LIMIT, historyRowImages, removeUnusedImages } from "@/lib/histo
 import type { GenerationItem, HistoryItem } from "@/lib/history-types";
 import { generationPreview, latestForHistory, listGenerations } from "@/lib/generation-list";
 import { signedUrlMap } from "@/lib/media-urls";
+import { thumbPathFor } from "@/lib/thumb-path";
 
 // Loaded each time the side panel opens, so new prompts are always there.
 export async function getHistory(): Promise<HistoryItem[]> {
@@ -97,7 +98,7 @@ export async function deleteGeneration(id: string): Promise<{ ok: true } | { ok:
     if (data.status !== "complete" && data.status !== "failed") return { ok: false, error: "Wait for the image to finish, then delete it." };
     const db = adminClient();
     if (data.output_path) {
-      const { error } = await db.storage.from("generations").remove([data.output_path as string]);
+      const { error } = await db.storage.from("generations").remove([data.output_path as string, thumbPathFor(data.output_path as string)]);
       if (error) return { ok: false, error: "Couldn't delete the file. Try again." };
     }
     const { error } = await db

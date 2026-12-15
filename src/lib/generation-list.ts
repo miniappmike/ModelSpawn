@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { collectPending, GENERATIONS_BUCKET, type Actor } from "@/lib/generation";
+import { collectPending, type Actor } from "@/lib/generation";
+import { signGenerationLinks } from "@/lib/generation-links";
 import { featureLabel } from "@/lib/ledger-types";
 import { timeLeft } from "@/lib/retention";
 import type { GenerationItem } from "@/lib/history-types";
@@ -38,20 +39,12 @@ export async function listGenerations(supabase: SupabaseClient, user: Actor, lim
   const rows = ((data ?? []) as Row[]).filter((r) => r.params?.deleted !== true);
 
   // Links only for images that are still there, and they stop working when the image does.
-  const storage = supabase.storage.from(GENERATIONS_BUCKET);
-  const links = new Map<string, { view: string; save: string }>();
-  await Promise.all(
-    rows
-      .filter((r) => generationState(r) === "ready")
-      .map(async (r) => {
-        const ttl = Math.max(60, Math.min(3600, Math.floor((new Date(r.expires_at as string).getTime() - Date.now()) / 1000)));
-        const [view, save] = await Promise.all([
-          storage.createSignedUrl(r.output_path as string, ttl),
-          storage.createSignedUrl(r.output_path as string, ttl, { download: true }),
-        ]);
-        if (view.data && save.data) links.set(r.id, { view: view.data.signedUrl, save: save.data.signedUrl });
-      }),
-  );
+  const signed = await signGenerationLinks(supabase, rows.filter((r) => generationState(r) === "ready"));
+  const links = new Map<string, { view: string; save: string; thumb: string | null }>();
+  for (const r of rows) {
+    const l = r.output_path ? signed.get(r.output_path) : undefined;
+    if (l && generationState(r) === "ready") links.set(r.id, l);
+  }
 
   // Art to Real: a small preview of the artwork it was made from.
   const inputs = await signedUrlMap(supabase, rows.map((r) => r.params?.input_path ?? null)).catch(() => ({}) as Record<string, string>);
@@ -75,6 +68,7 @@ export async function listGenerations(supabase: SupabaseClient, user: Actor, lim
       costUsd: finished && cost !== null && Number.isFinite(cost) ? cost : null,
       free: r.params?.free === true,
       previewUrl: linked?.view ?? null,
+      thumbUrl: linked?.thumb ?? null,
       downloadUrl: linked?.save ?? null,
       characterId: r.character_id ?? null,
       inputUrl: r.params?.input_path ? (inputs[r.params.input_path] ?? null) : null,
@@ -106,12 +100,7 @@ export async function latestForHistory(supabase: SupabaseClient, historyIds: str
 export async function generationPreview(supabase: SupabaseClient, id: string): Promise<{ url: string; downloadUrl: string; prompt: string | null; kindLabel: string } | null> {
   const { data: r } = await supabase.from("generations").select("id, kind, status, prompt, output_path, expires_at").eq("id", id).maybeSingle();
   if (!r || generationState(r as Row) !== "ready") return null;
-  const ttl = Math.max(60, Math.min(3600, Math.floor((new Date(r.expires_at as string).getTime() - Date.now()) / 1000)));
-  const storage = supabase.storage.from(GENERATIONS_BUCKET);
-  const [view, save] = await Promise.all([
-    storage.createSignedUrl(r.output_path as string, ttl),
-    storage.createSignedUrl(r.output_path as string, ttl, { download: true }),
-  ]);
-  if (!view.data || !save.data) return null;
-  return { url: view.data.signedUrl, downloadUrl: save.data.signedUrl, prompt: (r.prompt as string | null) ?? null, kindLabel: featureLabel(`image:${r.kind}`) };
+  const linked = (await signGenerationLinks(supabase, [r as Row])).get(r.output_path as string);
+  if (!linked) return null;
+  return { url: linked.view, downloadUrl: linked.save, prompt: (r.prompt as string | null) ?? null, kindLabel: featureLabel(`image:${r.kind}`) };
 }

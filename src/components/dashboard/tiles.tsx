@@ -10,6 +10,7 @@ import type { DashImage, StepKey } from "@/lib/dashboard-types";
 import { openHistory, viewImage } from "@/lib/panel-events";
 import { timeLeft } from "@/lib/retention";
 import { cn } from "@/lib/utils";
+import { GridThumb } from "@/components/grid-thumb";
 
 const LABEL = "font-mono text-[11px] font-semibold uppercase tracking-[0.18em]";
 
@@ -174,8 +175,7 @@ export function RecentImages({ images, className }: { images: DashImage[]; class
                   aria-label={`View image${left ? `, ${left.label}` : ""}`}
                   className="thumb relative block aspect-[3/4] w-full overflow-hidden bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/70"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={i.url} alt="" loading="lazy" className={cn("h-full w-full object-cover object-top transition-[filter,transform] duration-200", blurred.has(i.id) && "scale-110 blur-xl")} />
+                  <GridThumb thumb={i.thumbUrl} full={i.url} alt="" loading="lazy" className={cn("h-full w-full object-cover object-top transition-[filter,transform] duration-200", blurred.has(i.id) && "scale-110 blur-xl")} />
                   {left && (
                     <span className={cn("absolute bottom-1.5 left-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md", soon ? "bg-brand-500" : "bg-neutral-950/75")}>{left.label}</span>
                   )}

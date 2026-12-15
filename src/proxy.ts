@@ -24,9 +24,11 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims checks the sign-in token's signature right here (Supabase's signing keys are cached), so the common case
+  // costs no trip to Supabase. getUser asked Supabase on every request, page prefetches included (about 250 ms each).
+  // It still renews an expired token first, and pages check again with getUser (src/lib/auth.ts).
+  const { data: claims } = await supabase.auth.getClaims();
+  const user = claims?.claims?.sub ? claims.claims : null;
 
   const { pathname } = request.nextUrl;
   // "/" is the landing page; signed in, it goes straight to the app.

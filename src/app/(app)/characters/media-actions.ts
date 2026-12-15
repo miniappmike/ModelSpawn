@@ -95,6 +95,8 @@ export interface CharacterGeneration {
   id: string;
   label: string;
   url: string;
+  /** Small copy for the grid (null: use url). */
+  thumbUrl?: string | null;
   downloadUrl: string | null;
   prompt: string | null;
   expiresAt: string;
@@ -110,7 +112,7 @@ export async function getCharacterGenerations(characterId: string): Promise<Char
   const all = await listGenerations(supabase, user, 200);
   return all
     .filter((g) => g.characterId === characterId && g.state === "ready" && g.previewUrl)
-    .map((g) => ({ id: g.id, label: g.kindLabel, url: g.previewUrl as string, downloadUrl: g.downloadUrl, prompt: g.prompt, kind: g.kind, expiresAt: g.expiresAt ?? new Date().toISOString() }));
+    .map((g) => ({ id: g.id, label: g.kindLabel, url: g.previewUrl as string, thumbUrl: g.thumbUrl, downloadUrl: g.downloadUrl, prompt: g.prompt, kind: g.kind, expiresAt: g.expiresAt ?? new Date().toISOString() }));
 }
 
 /** Saves the description of her phone (empty clears it). Needs migration 0037. */

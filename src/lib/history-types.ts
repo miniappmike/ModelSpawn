@@ -41,6 +41,8 @@ export interface GenerationItem {
   /** The one free image, paid for by ModelSpawn. */
   free: boolean;
   previewUrl: string | null;
+  /** A small copy for grids (null for images saved before these existed: use previewUrl). */
+  thumbUrl: string | null;
   downloadUrl: string | null;
   /** The character it was made for, so "See likeness" can open on her. */
   characterId: string | null;

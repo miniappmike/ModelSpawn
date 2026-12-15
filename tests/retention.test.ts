@@ -77,7 +77,7 @@ describe("cleanupExpiredGenerations", () => {
   it("deletes files, clears the paths and uses the given time as the cutoff", async () => {
     const { db, log } = fakeDb([[{ id: "g1", output_path: "u/g1.png" }, { id: "g2", output_path: "u/g2.png" }]]);
     expect(await cleanupExpiredGenerations(db, NOW, 200)).toEqual({ removed: 2 });
-    expect(log.removed).toEqual(["u/g1.png", "u/g2.png"]);
+    expect(log.removed).toEqual(["u/g1.png", "u/g1.thumb.webp", "u/g2.png", "u/g2.thumb.webp"]);
     expect(log.cleared).toEqual(["g1", "g2"]);
     expect(log.cutoff).toBe(NOW.toISOString());
   });

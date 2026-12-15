@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { thumbPathFor } from "@/lib/thumb-path";
 
 /** Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`. Refuses everything when no secret is set. */
 export function isAuthorizedCron(header: string | null, secret: string | undefined): boolean {
@@ -28,7 +29,7 @@ export async function cleanupExpiredGenerations(
     if (error) throw new Error("Could not list expired generations");
     if (!data?.length) break;
 
-    const { error: removeError } = await db.storage.from("generations").remove(data.map((r) => r.output_path as string));
+    const { error: removeError } = await db.storage.from("generations").remove(data.flatMap((r) => [r.output_path as string, thumbPathFor(r.output_path as string)]));
     if (removeError) throw new Error("Could not delete expired files");
     const { error: clearError } = await db
       .from("generations")

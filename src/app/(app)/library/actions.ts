@@ -1,7 +1,8 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { GENERATIONS_BUCKET, GENERATION_KINDS } from "@/lib/generation";
+import { GENERATION_KINDS } from "@/lib/generation";
+import { signGenerationLinks } from "@/lib/generation-links";
 import { featureLabel } from "@/lib/ledger-types";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 
@@ -10,6 +11,8 @@ export interface LibraryImage {
   label: string;
   kind: string;
   url: string;
+  /** The small grid copy; null for older images (the grid shows url). */
+  thumbUrl: string | null;
   downloadUrl: string | null;
   prompt: string | null;
   expiresAt: string;
@@ -74,30 +77,26 @@ export async function listLibrary(input: { offset: number; limit: number; charac
     .map(([kind, n]) => ({ kind, label: featureLabel(`image:${kind}`), count: n }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
-  const storage = supabase.storage.from(GENERATIONS_BUCKET);
-  const images = (
-    await Promise.all(
-      (data ?? []).map(async (r): Promise<LibraryImage | null> => {
-        const ttl = Math.max(60, Math.min(3600, Math.floor((new Date(r.expires_at as string).getTime() - Date.now()) / 1000)));
-        const [view, save] = await Promise.all([
-          storage.createSignedUrl(r.output_path as string, ttl),
-          storage.createSignedUrl(r.output_path as string, ttl, { download: true }),
-        ]);
-        if (!view.data) return null;
-        return {
-          id: r.id as string,
-          label: featureLabel(`image:${r.kind}`),
-          kind: r.kind as string,
-          url: view.data.signedUrl,
-          downloadUrl: save.data?.signedUrl ?? null,
-          prompt: (r.prompt as string | null) ?? null,
-          expiresAt: r.expires_at as string,
-          createdAt: r.created_at as string,
-          characterId: (r.character_id as string | null) ?? null,
-        };
-      }),
-    )
-  ).filter((x): x is LibraryImage => !!x);
+  // One storage call for the whole page (it used to be two per image).
+  const links = await signGenerationLinks(supabase, (data ?? []) as { output_path: string | null; expires_at: string | null }[]);
+  const images = (data ?? [])
+    .map((r): LibraryImage | null => {
+      const l = links.get(r.output_path as string);
+      if (!l) return null;
+      return {
+        id: r.id as string,
+        label: featureLabel(`image:${r.kind}`),
+        kind: r.kind as string,
+        url: l.view,
+        thumbUrl: l.thumb,
+        downloadUrl: l.save,
+        prompt: (r.prompt as string | null) ?? null,
+        expiresAt: r.expires_at as string,
+        createdAt: r.created_at as string,
+        characterId: (r.character_id as string | null) ?? null,
+      };
+    })
+    .filter((x): x is LibraryImage => !!x);
 
   return {
     images,
