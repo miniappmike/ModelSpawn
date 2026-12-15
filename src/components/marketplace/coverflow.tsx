@@ -28,6 +28,7 @@ export function Coverflow({
   onActive,
   api,
   label,
+  cardVars = CARD_VARS,
 }: {
   count: number;
   /** Draws card `index`. `primary` is true for the middle copy only (the one that owns ids and page transitions). */
@@ -36,6 +37,8 @@ export function Coverflow({
   onActive?: (i: number) => void;
   api?: React.Ref<CoverflowApi>;
   label: string;
+  /** Sets the card width (--card-w); defaults to CARD_VARS. */
+  cardVars?: string;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const slots = useRef<(HTMLDivElement | null)[]>([]);
@@ -189,7 +192,7 @@ export function Coverflow({
   // Two cards on a big screen sit side by side in the middle with nothing to scroll.
   const pair = count === 2;
   return (
-    <div className={cn("relative -mx-4 sm:-mx-6", CARD_VARS)}>
+    <div className={cn("relative -mx-4 sm:-mx-6", cardVars)}>
       {count > 1 && !pair && arrow(-1)}
       {count > 1 && !pair && arrow(1)}
       <div

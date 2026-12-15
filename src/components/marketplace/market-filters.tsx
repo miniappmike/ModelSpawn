@@ -31,18 +31,20 @@ export function FiltersButton({ count, open, onClick, controls }: { count: numbe
       type="button"
       aria-expanded={open}
       aria-controls={controls}
+      aria-label={count ? `Filters (${count} on)` : "Filters"}
       onClick={onClick}
       className={cn(
         ring,
-        "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none",
+        // Phones show only the icon (and the count), so the tabs and every control fit on one row.
+        "relative inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border text-sm font-semibold max-sm:w-10 sm:px-4 transition-colors duration-150 motion-reduce:transition-none",
         count || open ? "border-brand-500 bg-brand-500/12 text-neutral-50" : "border-neutral-800 bg-neutral-900/70 text-neutral-100 hover:border-neutral-600",
       )}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round">
         <path d="M4 6h16M7 12h10M10 18h4" />
       </svg>
-      Filters
-      {count > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[11px] font-bold text-white tabular-nums">{count}</span>}
+      <span className="max-sm:hidden">Filters</span>
+      {count > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[11px] font-bold text-white tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">{count}</span>}
     </button>
   );
 }

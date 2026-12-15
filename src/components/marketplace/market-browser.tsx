@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { LockIcon, SparkIcon } from "@/components/icons";
 import { Coverflow, type CoverflowApi } from "@/components/marketplace/coverflow";
-import { MarketCard } from "@/components/marketplace/market-card";
+import { CARD_VARS, CARD_VARS_SOLO, MarketCard } from "@/components/marketplace/market-card";
 import { MarketGrid } from "@/components/marketplace/market-grid";
 import { SortControl, TabPills, ViewToggle } from "@/components/marketplace/market-controls";
 import { MarketProgress } from "@/components/marketplace/market-progress";
@@ -126,32 +126,35 @@ export function MarketBrowser({
 
   return (
     <div onClickCapture={rememberSpot}>
-      <header className="mx-auto flex max-w-2xl lg:max-w-3xl flex-col items-center text-center max-sm:w-full">
-        <MarketProgress initial={counts} avatars={listings.filter((l) => l.state === "available" && (l.avatar || l.images[0])).slice(0, 4).map((l) => l.avatar ?? l.images[0].url)} />
-        <h1 className="mt-4 hidden font-poster text-[clamp(2.5rem,5vw,4rem)] leading-none tracking-wide text-neutral-50 uppercase sm:block">Marketplace</h1>
-        <p className="mt-3 text-sm leading-relaxed text-neutral-400 [text-wrap:balance] sm:mt-2.5 sm:text-[15px]">
-          One-of-a-kind fictional personas, each sold to exactly one owner.
-        </p>
+      {/* Wide screens: tabs, title and controls share one row, with the live count and tagline centred under the title.
+          Smaller screens stack the title, that line, then one row of tabs and controls (icons only on phones), so her
+          card starts as high as it can. */}
+      <header className="grid grid-cols-1 items-center lg:grid-cols-[1fr_auto_1fr] lg:gap-x-6">
+        <h1 className="hidden text-center font-poster text-[2.6rem] leading-none tracking-wide text-neutral-50 uppercase sm:block lg:col-start-2 lg:row-start-1">Marketplace</h1>
+        <div className="flex flex-col items-center justify-center gap-2 text-center sm:mt-2.5 sm:flex-row sm:gap-3.5 lg:col-span-3 lg:row-start-2 lg:mt-2">
+          <MarketProgress initial={counts} avatars={listings.filter((l) => l.state === "available" && (l.avatar || l.images[0])).slice(0, 4).map((l) => l.avatar ?? l.images[0].url)} />
+          <p className="text-sm leading-relaxed text-neutral-400 [text-wrap:balance] sm:text-[15px]">One-of-a-kind fictional personas, each sold to exactly one owner.</p>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:mt-4 sm:gap-3 lg:contents">
+          <TabPills
+            className="lg:col-start-1 lg:row-start-1 lg:justify-self-start"
+            tabs={[
+              { key: "available", label: "Available", count: nAvailable },
+              { key: "sold", label: "Sold", count: nSold },
+              ...(drafts ? [{ key: "drafts" as const, label: "Drafts", count: drafts.length, accent: true }] : []),
+            ]}
+            value={tab}
+            onChange={pick}
+          />
+          {tab !== "drafts" && (
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-3 lg:col-start-3 lg:row-start-1 lg:justify-self-end">
+              <FiltersButton count={nFilters} open={filtersOpen} onClick={() => setFiltersOpen((o) => !o)} controls="market-filters" />
+              <SortControl value={sort} onChange={pickSort} />
+              <ViewToggle value={view} onChange={pickView} />
+            </div>
+          )}
+        </div>
       </header>
-
-      <div className="mt-5 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center sm:justify-between">
-        <TabPills
-          tabs={[
-            { key: "available", label: "Available", count: nAvailable },
-            { key: "sold", label: "Sold", count: nSold },
-            ...(drafts ? [{ key: "drafts" as const, label: "Drafts", count: drafts.length, accent: true }] : []),
-          ]}
-          value={tab}
-          onChange={pick}
-        />
-        {tab !== "drafts" && (
-          <div className="flex items-center gap-3">
-            <FiltersButton count={nFilters} open={filtersOpen} onClick={() => setFiltersOpen((o) => !o)} controls="market-filters" />
-            <SortControl value={sort} onChange={pickSort} />
-            <ViewToggle value={view} onChange={pickView} />
-          </div>
-        )}
-      </div>
       {tab !== "drafts" && (
         <FiltersPanel id="market-filters" open={filtersOpen} listings={onTab} filter={filter} onChange={pickFilter} onClose={closeFilters} sort={sort} onSort={pickSort} matches={shown.length} />
       )}
@@ -195,7 +198,9 @@ export function MarketBrowser({
           </div>
         ) : (
         <>
-          {/* Story bubbles: one round photo per persona. Tap to jump to her card. */}
+          {/* Story bubbles: one round photo per persona. Tap to jump to her card. Hidden while there is only one, so her
+              card fills the first screen. */}
+          {shown.length > 1 && (
           <ul
             key={`stories-${tab}`}
             aria-label="Jump to a persona"
@@ -226,6 +231,7 @@ export function MarketBrowser({
               </li>
             ))}
           </ul>
+          )}
 
           <Coverflow
             key={`${tab}-${sort}`}
@@ -233,6 +239,7 @@ export function MarketBrowser({
             onActive={onActive}
             label={tab === "available" ? "Available personas" : "Sold personas"}
             count={shown.length}
+            cardVars={shown.length > 1 ? CARD_VARS : CARD_VARS_SOLO}
             render={(i, primary) => (
               <MarketCard still={returning} listing={shown[i]} likes={likes[shown[i].id] ?? { likes: 0, liked: false }} isAdmin={isAdmin} onEdge={edge(i)} index={i} href={hrefFor(shown[i])} primary={primary} />
             )}
