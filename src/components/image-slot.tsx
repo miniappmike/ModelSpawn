@@ -51,6 +51,7 @@ export function ImageSlot({
   draft,
   max = 1,
   hint,
+  tail,
 }: {
   label: string;
   slot: Exclude<UploadSlot, "target">;
@@ -61,6 +62,8 @@ export function ImageSlot({
   draft?: { images: SlotImage[]; onChange: (images: SlotImage[]) => void };
   max?: number;
   hint?: string;
+  /** Shown after the photos (and the Drop more tile), such as the Vibes shoot tile on her reference photos. */
+  tail?: React.ReactNode;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -324,6 +327,7 @@ export function ImageSlot({
               {fileOver ? "Drop to add" : "Drop more"}
             </button>
           )}
+          {tail}
           {max === 1 && current.length > 0 && !busy && (
             <span className={`ml-2 text-xs max-sm:hidden [@media(pointer:coarse)]:hidden ${fileOver ? "font-semibold text-brand-300" : "text-neutral-500"}`}>
               {fileOver ? "Drop to replace this photo" : "Drop a new photo on this box to replace it"}

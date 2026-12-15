@@ -1,4 +1,5 @@
 import { ViewGalleryButton } from "@/components/view-gallery-button";
+import { VibesShootDialog, VibesShootStrip, VibesShootTile } from "@/components/vibes-shoot";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -110,10 +111,15 @@ export default async function EditCharacterPage({
     ...c.reference_paths.map((p, i) => ({ path: p, label: i === 0 ? "Cover" : `Reference ${i + 1}` })),
   ].filter((x): x is { path: string; label: string } => !!x.path && !!urls[x.path]);
   const viewerGallery = gallery.map((g) => ({ url: urls[g.path], title: `${c.name}: ${g.label}` }));
-  const strip = gallery.length ? (
-    <ul className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]" aria-label={`${c.name}'s images, scroll sideways`}>
+  // Empty reference spots: the header strip shows them after her photos, with a tile that starts a Vibes shoot to fill them.
+  const emptyRefs = Math.max(0, MAX_REFERENCE_PHOTOS - c.reference_paths.length);
+  const strip = gallery.length || emptyRefs ? (
+    <ul
+      className="flex snap-x gap-3 overflow-x-auto pb-2 pt-2.5 [scrollbar-width:thin] max-sm:grid max-sm:grid-cols-3 max-sm:overflow-visible"
+      aria-label={`${c.name}'s images, scroll sideways`}
+    >
       {gallery.map((g, i) => (
-        <li key={g.path} className="group relative w-36 shrink-0 snap-start overflow-hidden rounded-2xl ring-1 ring-white/10 sm:w-44">
+        <li key={g.path} className="group relative w-36 shrink-0 snap-start overflow-hidden rounded-2xl ring-1 ring-white/10 max-sm:w-auto sm:w-44">
           {/* Opens the full-screen viewer; the arrow keys step through her other reference photos. */}
           <ViewGalleryButton images={viewerGallery} index={i} label={`View ${g.label} full size`} className="block w-full cursor-zoom-in text-left">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -122,6 +128,7 @@ export default async function EditCharacterPage({
           </ViewGalleryButton>
         </li>
       ))}
+      {emptyRefs > 0 && <VibesShootStrip empty={emptyRefs} filled={c.reference_paths.length} />}
     </ul>
   ) : null;
 
@@ -161,6 +168,7 @@ export default async function EditCharacterPage({
         </div>
         {strip && <div className="relative mt-6">{strip}</div>}
       </section>
+      <VibesShootDialog characterId={c.id} name={c.name} hasSheets={!!c.face_sheet_path && !!c.body_sheet_path} refCount={c.reference_paths.length} />
 
       {banner && (
         <p role="status" className={`rounded-xl border p-3 text-sm ${banner.good ? "border-emerald-800 bg-emerald-500/5 text-emerald-300" : "border-amber-700 bg-amber-500/5 text-amber-300"}`}>
@@ -213,7 +221,14 @@ export default async function EditCharacterPage({
                 </p>
               </div>
             )}
-            <ImageSlot label="Reference photos" slot="reference" characterId={c.id} images={imgs(c.reference_paths)} max={MAX_REFERENCE_PHOTOS} />
+            <ImageSlot
+              label="Reference photos"
+              slot="reference"
+              characterId={c.id}
+              images={imgs(c.reference_paths)}
+              max={MAX_REFERENCE_PHOTOS}
+              tail={emptyRefs > 0 ? <VibesShootTile empty={emptyRefs} /> : undefined}
+            />
           </Card>
 
           <Card title="Her phone" sub="Used whenever a phone appears in a shot.">
