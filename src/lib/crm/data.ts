@@ -1,6 +1,8 @@
 import "server-only";
 import { env } from "@/env";
 import { adminClient } from "@/lib/supabase/admin";
+import { MEDIA_BUCKET } from "@/lib/images";
+import { cleanPathsFor } from "@/lib/crm/clean-photo";
 import { newFollowups, parseAudience, RULES, type Audience, type CrmPerson, type CrmPlan, type RuleKind } from "@/lib/crm/people";
 export { mergeDataFor } from "@/lib/crm/people";
 import { parseSignature, type Signature } from "@/lib/crm/email-html";
@@ -257,8 +259,16 @@ export async function loadBlastListings(): Promise<BlastListing[]> {
     db.from("crm_blasts").select("listing_id").eq("status", "sent").in("listing_id", rows.map((r) => r.id)),
   ]);
   const paths = (imgs.data ?? []).map((i) => i.storage_path as string);
-  const { data: signed } = paths.length ? await db.storage.from("marketplace-previews").createSignedUrls(paths, 3600) : { data: [] };
-  const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  // Show the clean picture behind each watermarked preview (what the email uses), or the preview when there is none.
+  const clean = await cleanPathsFor(rows.map((r) => r.id as string)).catch(() => new Map<string, string>());
+  const plain = paths.filter((p) => !clean.has(p));
+  const [{ data: signed }, { data: signedClean }] = await Promise.all([
+    plain.length ? db.storage.from("marketplace-previews").createSignedUrls(plain, 3600) : Promise.resolve({ data: [] }),
+    clean.size ? db.storage.from(MEDIA_BUCKET).createSignedUrls([...new Set(clean.values())], 3600) : Promise.resolve({ data: [] }),
+  ]);
+  const cleanUrl = new Map((signedClean ?? []).map((s) => [s.path, s.signedUrl]));
+  const url = new Map<string | null, string>((signed ?? []).flatMap((s) => (s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
+  for (const [preview, original] of clean) if (cleanUrl.get(original)) url.set(preview, cleanUrl.get(original)!);
   const blasted = new Set((blasts.data ?? []).map((b) => b.listing_id as string));
   return rows.map((l) => ({
     id: l.id as string,
