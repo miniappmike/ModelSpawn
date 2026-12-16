@@ -3,6 +3,7 @@
 import { MAX_PHONE_DESCRIPTION } from "@/lib/ai/prompts/phone";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { signedUrlMap } from "@/lib/media-urls";
 import { MEDIA_BUCKET } from "@/lib/images";
 import { listGenerations } from "@/lib/generation-list";
 import { isOwnPath, isPendingPath, isPinnedPath, rawPath } from "@/lib/uploads";
@@ -80,7 +81,18 @@ export async function reorderReferences(characterId: string, paths: string[]): P
   if (error) return { error: error.message };
   revalidatePath("/characters");
   revalidatePath(`/characters/${characterId}`);
+  // The dashboard's big picture is her cover (the first reference photo).
+  revalidatePath("/dashboard");
   return {};
+}
+
+/** Her reference photos in order, with view links, for the images pop-up when it is opened outside the Characters page (the dashboard). */
+export async function getCharacterReferences(characterId: string): Promise<{ label: string; url: string; refPath: string }[]> {
+  const { supabase } = await requireUser();
+  const { data: c } = await supabase.from("characters").select("reference_paths").eq("id", characterId).maybeSingle();
+  const paths = ((c?.reference_paths as string[] | null) ?? []).filter(Boolean);
+  const urls = await signedUrlMap(supabase, paths);
+  return paths.flatMap((p, i) => (urls[p] ? [{ label: `Reference ${i + 1}`, url: urls[p], refPath: p }] : []));
 }
 
 // Removes an image uploaded on the new-character page that was never attached to a character.

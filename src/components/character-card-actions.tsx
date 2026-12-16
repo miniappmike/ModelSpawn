@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronIcon, DuplicateIcon, TrashIcon } from "@/components/icons";
 import { useToast } from "@/components/toast";
@@ -9,13 +10,14 @@ import { GridThumb } from "@/components/grid-thumb";
 import { duplicateCharacter } from "@/app/(app)/characters/duplicate-actions";
 import { Button } from "@/components/ui/button";
 import { deleteCharacter } from "@/app/(app)/characters/actions";
-import { getCharacterGenerations } from "@/app/(app)/characters/media-actions";
+import { getCharacterGenerations, getCharacterReferences } from "@/app/(app)/characters/media-actions";
+import { useReferenceOrder } from "@/components/reference-order";
 import { GENERATION_DELETED_EVENT, viewImage } from "@/lib/panel-events";
 import { ImageBulkBar, SelectBox, useSelection } from "@/components/image-bulk-bar";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 import { shortTimeLeft } from "@/lib/retention";
 import { saveImages } from "@/lib/download";
-import { Download, Pin as PinIcon, Sparkles } from "lucide-react";
+import { Download, Pencil, Pin as PinIcon, Sparkles } from "lucide-react";
 
 export interface CardImage {
   label: string;
@@ -111,8 +113,18 @@ export function CharacterCoverButton({ characterId, name, className, children }:
   );
 }
 
-export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERENCE_PHOTOS, references = [] }: { name: string; characterId: string; refCount?: number; references?: CardImage[] }) {
+/** Opens her images panel from anywhere on the page (the dashboard's "Reference photos" line), where a `CharacterImagesButton` for her is mounted. */
+export function openCharacterImages(characterId: string) {
+  window.dispatchEvent(new CustomEvent(OPEN_IMAGES_EVENT, { detail: characterId }));
+}
+
+/**
+ * `loadReferences`: read her reference photos when the panel opens (the dashboard has none to hand), instead of `references`.
+ */
+export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERENCE_PHOTOS, references: given = [], loadReferences = false }: { name: string; characterId: string; refCount?: number; references?: CardImage[]; loadReferences?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState<CardImage[] | null>(null);
+  const references = loadReferences ? (loaded ?? []) : given;
   // Two tabs: her reference photos (opens first) and the images made for her in the last 72 hours.
   const [tab, setTab] = useState<"references" | "generations">("references");
   // Reference photos she has now: starts from the card, goes up as images are pinned from this panel.
@@ -129,13 +141,19 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
     let alive = true;
     setTab("references");
     setImages(null);
+    if (loadReferences) {
+      setLoaded(null);
+      void getCharacterReferences(characterId)
+        .then((list) => alive && setLoaded(list))
+        .catch(() => alive && setLoaded([]));
+    }
     void getCharacterGenerations(characterId)
       .then((list) => alive && setImages(list.map((g) => ({ label: `${g.label} · ${shortTimeLeft(g.expiresAt)}`, url: g.url, thumbUrl: g.thumbUrl, generationId: g.id, downloadUrl: g.downloadUrl, prompt: g.prompt, kind: g.kind }))))
       .catch(() => alive && setImages([]));
     return () => {
       alive = false;
     };
-  }, [open, characterId]);
+  }, [open, characterId, loadReferences]);
   // Clicking her picture on the card opens this same panel.
   useEffect(() => {
     const on = (e: Event) => (e as CustomEvent<string>).detail === characterId && setOpen(true);
@@ -191,10 +209,12 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
               </div>
               <div role="tabpanel" className="min-h-0 flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
                 {tab === "references" ? (
-                  references.length === 0 ? (
+                  loadReferences && loaded === null ? (
+                    <p className="py-10 text-center text-sm text-neutral-400" role="status">Loading…</p>
+                  ) : references.length === 0 ? (
                     <p className="py-10 text-center text-sm text-neutral-400">{name} has no reference photos yet. Pin her best images from Latest generations.</p>
                   ) : (
-                    <ImageStrip key="references" name={name} images={references} characterId={characterId} freeSlots={0} onPinned={() => {}} hint="Tap a photo to see it full size (Unpin is there too). Pin more from Latest generations." />
+                    <ImageStrip key="references" name={name} images={references} characterId={characterId} freeSlots={0} onPinned={() => {}} sortable editHref={`/characters/${characterId}`} hint="Tap a photo to see it full size (Unpin is there too). Drag to reorder; the first is her cover." />
                   )
                 ) : images === null ? (
                   <p className="py-10 text-center text-sm text-neutral-400" role="status">Loading…</p>
@@ -213,7 +233,12 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
 }
 
 /** The images in one sideways-scrolling row, with arrow buttons on wide screens (phones just swipe). */
-function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { name: string; images: CardImage[]; characterId: string; freeSlots: number; onPinned: (n: number) => void; hint?: string }) {
+function ImageStrip({ name, images: given, characterId, freeSlots, onPinned, hint, sortable = false, editHref }: { name: string; images: CardImage[]; characterId: string; freeSlots: number; onPinned: (n: number) => void; hint?: string; sortable?: boolean; editHref?: string }) {
+  // Her reference photos can be dragged into a new order (saved at once; the first is her cover). Labels follow the new order.
+  const { toast, show } = useToast();
+  const order = useReferenceOrder(characterId, given, (i) => i.refPath ?? i.url, show);
+  const canSort = sortable && given.length > 1 && given.every((i) => i.refPath);
+  const images = canSort ? order.list.map((img, i) => ({ ...img, label: `Reference ${i + 1}` })) : given;
   const ids = images.flatMap((i) => (i.generationId ? [i.generationId] : []));
   const sel = useSelection(ids);
   const row = useRef<HTMLUListElement>(null);
@@ -245,9 +270,18 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { 
   const arrow = "absolute top-[calc(50%-1.25rem)] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-neutral-950/85 text-neutral-50 shadow-lg ring-1 ring-white/20 backdrop-blur transition-all hover:scale-105 hover:bg-brand-500 disabled:pointer-events-none disabled:opacity-0 max-sm:hidden";
   return (
     <div>
+      {toast}
       {/* Download, pin and delete are for generated images; reference photos get a short hint instead. */}
       {ids.length === 0 ? (
-        <p className="mb-3 px-1 text-xs text-neutral-500">{hint}</p>
+        <div className="mb-3 flex items-center justify-between gap-3 px-1">
+          <p className="text-xs text-neutral-500">{hint}</p>
+          {editHref && (
+            <Link href={editHref} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl bg-neutral-800 px-3.5 text-sm font-semibold text-neutral-100 transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
+              <Pencil aria-hidden="true" className="h-[15px] w-[15px]" />
+              Edit character
+            </Link>
+          )}
+        </div>
       ) : (
       <ImageBulkBar
         className="mb-3"
@@ -268,8 +302,12 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { 
         <ChevronIcon className="h-5 w-5" />
       </button>
       <ul ref={row} onScroll={measure} className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin]" aria-label="Scroll sideways for more">
-        {images.map((img) => (
-          <li key={img.label + img.url} className="relative w-[62vw] max-w-[18rem] shrink-0 snap-start sm:w-64">
+        {images.map((img, idx) => (
+          <li
+            key={canSort ? img.refPath : img.label + img.url}
+            {...order.dragProps(img.refPath ?? img.url, canSort)}
+            className={`relative w-[62vw] max-w-[18rem] shrink-0 snap-start rounded-xl transition sm:w-64 ${canSort ? "cursor-grab active:cursor-grabbing" : ""} ${canSort && order.dragging === img.refPath ? "opacity-40" : ""} ${canSort && order.over === img.refPath && order.dragging !== img.refPath ? "ring-2 ring-white/60" : ""}`}
+          >
             {img.generationId && <SelectBox checked={sel.has(img.generationId)} onChange={() => sel.toggle(img.generationId as string)} label={`Select ${img.label}`} />}
             <button
               type="button"
@@ -279,9 +317,16 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { 
               }}
               className="group block w-full overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-left transition-colors hover:border-brand-500/50"
             >
-              <GridThumb thumb={img.thumbUrl} full={img.url} alt={img.label} loading="lazy" className="aspect-[3/4] w-full bg-neutral-900 object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
+              <GridThumb thumb={img.thumbUrl} full={img.url} alt={img.label} loading="lazy" draggable={false} className="aspect-[3/4] w-full bg-neutral-900 object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
               <span className="block px-2.5 py-1.5 text-xs font-medium text-neutral-300">{img.label}</span>
             </button>
+            {/* Touch screens can't drag: move buttons instead (hidden for a mouse). */}
+            {canSort && idx > 0 && (
+              <button type="button" aria-label={`Move ${img.label} earlier`} onClick={() => void order.move(img.refPath as string, images[idx - 1].refPath as string)} className="absolute bottom-10 left-2 hidden h-9 w-9 items-center justify-center rounded-full bg-black/70 text-lg leading-none text-white ring-1 ring-white/20 [@media(pointer:coarse)]:flex">‹</button>
+            )}
+            {canSort && idx < images.length - 1 && (
+              <button type="button" aria-label={`Move ${img.label} later`} onClick={() => void order.move(img.refPath as string, images[idx + 1].refPath as string)} className="absolute bottom-10 right-2 hidden h-9 w-9 items-center justify-center rounded-full bg-black/70 text-lg leading-none text-white ring-1 ring-white/20 [@media(pointer:coarse)]:flex">›</button>
+            )}
           </li>
         ))}
       </ul>

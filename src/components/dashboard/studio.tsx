@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { BadgeCheck, CircleAlert, Clapperboard, ImagePlus, Plus, Upload } from "lucide-react";
 import { InjectIcon, PasteIcon } from "@/components/icons";
+import { CharacterImagesButton, openCharacterImages } from "@/components/character-card-actions";
 import { usePasteTarget } from "@/components/paste-router";
 import { readClipboardImages } from "@/lib/clipboard";
 import type { DashCharacter } from "@/lib/dashboard-types";
@@ -58,9 +59,16 @@ export function Studio({ characters, focusId, heroClass, dropClass }: { characte
           <div className="absolute inset-x-0 bottom-0 p-4">
             <p className="text-xs text-neutral-300">Working on</p>
             <h2 className="font-poster text-[2.6rem] leading-[0.9] tracking-wide text-white uppercase [text-wrap:balance]">{focus.name}</h2>
-            <p className="mt-1.5 text-xs text-neutral-300">
+            {/* Opens her images pop-up on its Reference images tab (reorder them there, or go to Edit character). */}
+            <button
+              type="button"
+              onClick={() => openCharacterImages(focus.id)}
+              aria-label={`See ${focus.name}'s reference photos`}
+              className="mt-1.5 rounded text-xs text-neutral-300 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+            >
               Reference photos <span className="font-semibold text-brand-300">{focus.refs}/{focus.maxRefs}</span>
-            </p>
+            </button>
+            <CharacterImagesButton key={focus.id} name={focus.name} characterId={focus.id} refCount={focus.refs} loadReferences />
           </div>
         </div>
         <div className="flex gap-2 p-3 pb-2">
