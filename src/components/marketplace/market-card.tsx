@@ -7,6 +7,7 @@ import { Fragment, ViewTransition } from "react";
 import { cn } from "@/lib/utils";
 import { AdminListingControls } from "@/components/admin-listing-controls";
 import { HeartButton } from "@/components/marketplace/heart-button";
+import { linkFailed } from "@/components/marketplace/fresh-links";
 import { ListingSlideshow } from "@/components/marketplace/listing-slideshow";
 import { formatPrice, listedAgo, type PublicListing } from "@/lib/marketplace/view";
 
@@ -79,7 +80,7 @@ export function MarketCard({
           <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-neutral-800 ring-2 ring-white/70">
             {face && (
               // eslint-disable-next-line @next/next/no-img-element -- signed storage link
-              <img src={face} alt="" className="h-full w-full object-cover" loading="lazy" draggable={false} />
+              <img src={face} alt="" className="h-full w-full object-cover" loading="lazy" draggable={false} onError={linkFailed} />
             )}
           </span>
           <span className="min-w-0 flex-1 leading-tight">

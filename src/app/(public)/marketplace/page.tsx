@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FreshLinks } from "@/components/marketplace/fresh-links";
 import { MarketBrowser } from "@/components/marketplace/market-browser";
 import { entitlements } from "@/lib/entitlements";
 import { getLikeStates } from "@/lib/marketplace/likes";
@@ -34,6 +35,8 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
   // Admins also get the Drafts tab (read with the service role, after the admin check).
   const [likes, stats, drafts] = await Promise.all([getLikeStates(ids), getListingStats(ids), isAdmin ? listDraftListings().catch(() => []) : null]);
   return (
+    <>
+    <FreshLinks />
     <MarketBrowser
       listings={listings}
       counts={counts}
@@ -46,5 +49,6 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
       initialFilter={parseFilter(params)}
       drafts={drafts}
     />
+    </>
   );
 }

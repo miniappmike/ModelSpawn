@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { cn } from "@/lib/utils";
 import { ChevronIcon } from "@/components/icons";
 import { slideStep } from "@/lib/marketplace/view";
+import { linkFailed } from "@/components/marketplace/fresh-links";
 
 /**
  * A swipeable picture slideshow used on cards and on the persona page.
@@ -59,6 +60,8 @@ export function ListingSlideshow({
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const player = useRef<HTMLVideoElement>(null);
+  // A fresh link (the page asked for new ones) gets another try.
+  useEffect(() => setVideoFailed(false), [video]);
   const hasVideo = !!video && !videoFailed;
   // The video is slide 0; pictures follow. Without one, this is just the pictures.
   const images: { id: string; url: string; video?: true }[] = hasVideo ? [{ id: "preview-video", url: video, video: true }, ...pictures] : pictures;
@@ -233,7 +236,10 @@ export function ListingSlideshow({
                   preload="auto"
                   disablePictureInPicture
                   aria-label={`${name} preview video`}
-                  onError={() => setVideoFailed(true)}
+                  onError={() => {
+                setVideoFailed(true);
+                linkFailed();
+              }}
                   onTimeUpdate={(e) => {
                     const v = e.currentTarget;
                     setProgress(v.duration ? v.currentTime / v.duration : 0);
@@ -248,6 +254,7 @@ export function ListingSlideshow({
                   loading={i === 0 && eager ? "eager" : "lazy"}
                   decoding="async"
                   draggable={false}
+                  onError={linkFailed}
                   className="absolute inset-0 h-full w-full object-cover"
                 />
               )}
@@ -269,7 +276,10 @@ export function ListingSlideshow({
               disablePictureInPicture
               aria-label={`${name} preview video`}
               aria-hidden={i !== index || undefined}
-              onError={() => setVideoFailed(true)}
+              onError={() => {
+                setVideoFailed(true);
+                linkFailed();
+              }}
               onTimeUpdate={(e) => {
                 const v = e.currentTarget;
                 setProgress(v.duration ? v.currentTime / v.duration : 0);
@@ -287,6 +297,7 @@ export function ListingSlideshow({
             loading={i === 0 && eager ? "eager" : "lazy"}
             decoding="async"
             draggable={false}
+            onError={linkFailed}
             className={cn("absolute inset-0 h-full w-full object-cover", !dragging && "transition-transform duration-[420ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]")}
             style={{ transform: `translate3d(calc(${at * 100}% + ${dragX}px), 0, 0)` }}
           />

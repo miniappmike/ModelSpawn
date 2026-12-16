@@ -20,6 +20,8 @@ export const XREF_CREDITS = 3;
 export const imageTokens = (resolution: ImageResolution, xrefs = 0) => IMAGE_CREDITS[resolution] + XREF_CREDITS * xrefs;
 /** One prompt run on the platform's key: each target photo in Inject, or one press of Write variations/variant edits/Plan carousel. */
 export const PROMPT_CREDITS = 1;
+/** One Vibes shoot plan on the platform's key: reading the photo's vibe and writing VIBE_SHOTS shots (owner: 3 tokens per 10). */
+export const VIBES_CREDITS = 3;
 
 export const PRO = {
   priceCents: 999,
