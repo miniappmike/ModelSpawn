@@ -3,6 +3,7 @@ import { DirectorTool } from "@/components/director-tool";
 import { CreateCharacterFirst } from "@/components/inject-tabs";
 import { requireUser } from "@/lib/auth";
 import { characterAvatars } from "@/lib/character-avatars";
+import { withoutListed } from "@/lib/listed-characters";
 import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Director" };
@@ -14,8 +15,10 @@ export default async function DirectorPage({ searchParams }: { searchParams: Pro
   const { character } = await searchParams;
   const { supabase } = await requireUser();
   const { data } = await supabase.from("characters").select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths").order("name");
-  const photos = await characterAvatars(supabase, data ?? []);
-  const characters = (data ?? []).map((c) => ({
+  // Characters on the marketplace (for sale or sold) aren't in the menus, as on the Characters page.
+  const chars = await withoutListed(data);
+  const photos = await characterAvatars(supabase, chars);
+  const characters = chars.map((c) => ({
     id: c.id,
     name: c.name,
     // Director always sends both sheets, so she needs both.

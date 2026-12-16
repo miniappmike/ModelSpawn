@@ -6,6 +6,7 @@ import { currentPack } from "@/lib/sheet-pack";
 import { refOptions } from "@/lib/generation-job";
 import { listOutfits } from "@/lib/outfits";
 import { characterAvatars } from "@/lib/character-avatars";
+import { withoutListed } from "@/lib/listed-characters";
 import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Inject" };
@@ -23,8 +24,10 @@ export default async function InjectPage({ searchParams }: { searchParams: Promi
   // Read on its own so the page still works before migration 0010 adds the column.
   const { data: packs } = await supabase.from("characters").select("id, sheet_pack");
   const packOf = new Map((packs ?? []).map((p) => [p.id as string, p.sheet_pack]));
-  const photos = await characterAvatars(supabase, data ?? []);
-  const characters = (data ?? []).map((c) => {
+  // Characters on the marketplace (for sale or sold) aren't in the menus, as on the Characters page.
+  const chars = await withoutListed(data);
+  const photos = await characterAvatars(supabase, chars);
+  const characters = chars.map((c) => {
     const refCount = referenceList(c).length;
     const hasProfile = Object.values((c.profile ?? {}) as Record<string, unknown>).some((v) => typeof v === "string" && v.trim());
     const pack = currentPack({ ...c, sheet_pack: packOf.get(c.id) });

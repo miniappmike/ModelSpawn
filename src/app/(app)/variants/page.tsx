@@ -4,6 +4,7 @@ import { CreateCharacterFirst } from "@/components/inject-tabs";
 import { requireUser } from "@/lib/auth";
 import { referenceList } from "@/lib/character-images";
 import { characterAvatars } from "@/lib/character-avatars";
+import { withoutListed } from "@/lib/listed-characters";
 import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Variants" };
@@ -17,8 +18,10 @@ export default async function VariantsPage() {
     .from("characters")
     .select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths")
     .order("name");
-  const photos = await characterAvatars(supabase, data ?? []);
-  const characters = (data ?? []).map((c) => ({
+  // Characters on the marketplace (for sale or sold) aren't in the menus, as on the Characters page.
+  const chars = await withoutListed(data);
+  const photos = await characterAvatars(supabase, chars);
+  const characters = chars.map((c) => ({
     id: c.id,
     name: c.name,
     ready: referenceList(c).length > 0,

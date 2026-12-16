@@ -3,6 +3,7 @@ import { LikenessChecker } from "@/components/likeness-checker";
 import { requireUser } from "@/lib/auth";
 import { referenceList } from "@/lib/character-images";
 import { characterAvatars } from "@/lib/character-avatars";
+import { withoutListed } from "@/lib/listed-characters";
 import { revisedRun, REFERENCES_RUN, type RevisedRun } from "@/lib/revised-run";
 import { PageIntro } from "@/components/page-intro";
 
@@ -42,8 +43,10 @@ export default async function LikenessPage({ searchParams }: { searchParams: Pro
     .from("characters")
     .select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths")
     .order("name");
-  const photos = await characterAvatars(supabase, data ?? []);
-  const characters = (data ?? []).map((c) => ({ id: c.id, name: c.name, ready: referenceList(c).length > 0, photo: photos.get(c.id) ?? null }));
+  // Characters on the marketplace (for sale or sold) aren't in the menus, as on the Characters page.
+  const chars = await withoutListed(data);
+  const photos = await characterAvatars(supabase, chars);
+  const characters = chars.map((c) => ({ id: c.id, name: c.name, ready: referenceList(c).length > 0, photo: photos.get(c.id) ?? null }));
 
   // "See likeness" on a generated image opens it here, ready to check, with the prompt it was made from.
   let generated: { id: string; url: string; prompt: string; run: RevisedRun } | null = null;
