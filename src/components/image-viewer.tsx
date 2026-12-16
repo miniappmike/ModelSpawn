@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/info-tip";
 import { EyeIcon } from "@/components/icons";
-import { RefreshCw } from "lucide-react";
+import { PinOff, RefreshCw } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { tokenGate } from "@/components/out-of-tokens";
 import { useToast } from "@/components/toast";
@@ -17,6 +17,7 @@ import { getImageInfo, regenerateImage } from "@/app/(app)/generate/actions";
 import { checkGeneration, POLL_MS } from "@/lib/generation-check";
 import { rememberGeneration, forgetGeneration, waitOrWake } from "@/lib/pending-generations";
 import { deleteGeneration } from "@/app/(app)/history/actions";
+import { unpinFromReferences } from "@/app/(app)/characters/pin-actions";
 import { generationDeleted, reportGeneration, SEND_TO_VARIANTS_EVENT, SEND_TO_VARIANTS_KEY, VIEW_IMAGE_EVENT, type ViewableImage } from "@/lib/panel-events";
 
 // For each generated image: the character it can be pinned to and whether it can be regenerated (and for how many
@@ -139,6 +140,26 @@ export function ImageViewer() {
     const at = list.findIndex((x) => x.url === img.url);
     const rest = list.filter((x) => x.url !== img.url);
     router.refresh();
+    if (!rest.length) return close();
+    setNatural(null);
+    setImage({ ...rest[Math.min(Math.max(at, 0), rest.length - 1)], gallery: rest });
+  }
+
+  // Unpin: takes one of her reference photos off her references (the file itself stays until she is deleted), then
+  // shows the next photo in the gallery, or closes when it was the last one. The page behind refreshes its list.
+  const [unpinning, setUnpinning] = useState(false);
+  async function unpinCurrent(img: ViewableImage) {
+    const ref = img.reference;
+    if (!ref || unpinning || !window.confirm("Unpin this photo? It comes off her reference photos.")) return;
+    setUnpinning(true);
+    const r = await unpinFromReferences(ref).catch((): Awaited<ReturnType<typeof unpinFromReferences>> => ({ ok: false, error: "Couldn't unpin it. Try again." }));
+    setUnpinning(false);
+    if (!r.ok) return show(r.error);
+    const list = img.gallery ?? [];
+    const at = list.findIndex((x) => x.url === img.url);
+    const rest = list.filter((x) => x.url !== img.url);
+    router.refresh();
+    show("Unpinned from her reference photos");
     if (!rest.length) return close();
     setNatural(null);
     setImage({ ...rest[Math.min(Math.max(at, 0), rest.length - 1)], gallery: rest });
@@ -695,6 +716,12 @@ export function ImageViewer() {
         {image.prompt && (
           <Button type="button" size="sm" variant="secondary" className={action} aria-expanded={promptOpen} onClick={() => setPromptOpen((o) => !o)}>
             {promptOpen ? "Hide prompt" : "View prompt"}
+          </Button>
+        )}
+        {image.reference && (
+          <Button type="button" size="sm" variant="secondary" className={`gap-1.5 ${action}`} disabled={unpinning} onClick={() => void unpinCurrent(image)}>
+            <PinOff aria-hidden="true" className="h-4 w-4" />
+            {unpinning ? "Unpinning…" : "Unpin"}
           </Button>
         )}
         {generationId && !pinKnown && <span aria-hidden="true" className={`h-8 w-16 animate-pulse rounded-lg bg-neutral-800 ${action}`} />}

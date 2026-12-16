@@ -47,6 +47,7 @@ export default async function CharactersPage() {
     { label: "Profile photo", path: c.profile_photo_path },
     ...c.reference_paths.map((path, i) => ({ label: `Reference ${i + 1}`, path })),
   ].filter((x): x is { label: string; path: string } => !!x.path);
+  const isReference = (label: string) => label.startsWith("Reference ");
   const urls = await signedUrlMap(supabase, (characters ?? []).flatMap((c) => [c.profile_photo_path, c.reference_paths[0], ...thumbs(c), ...labelled(c).map((x) => x.path)]));
 
   return (
@@ -69,7 +70,7 @@ export default async function CharactersPage() {
         createdAt: c.created_at,
         updatedAt: c.updated_at,
         sortOrder: c.sort_order ?? null,
-        images: labelled(c).flatMap((x) => (urls[x.path] ? [{ label: x.label, url: urls[x.path] }] : [])),
+        images: labelled(c).flatMap((x) => (urls[x.path] ? [{ label: x.label, url: urls[x.path], ...(isReference(x.label) ? { refPath: x.path } : {}) }] : [])),
       }))}
     />
   );
