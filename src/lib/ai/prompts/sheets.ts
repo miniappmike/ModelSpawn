@@ -1,5 +1,6 @@
 /** Reference sheet prompts. The face sheet is deliberately short and plain: a 2 by 3 grid, no accessories. */
 import { fence } from "./rules";
+import { CENTRE_PLACES, tattooPlaceLabel, type SheetTattoo } from "@/lib/sheet-options";
 
 // The original, full wording: the sheet prompts were left out of the shortening (see ./rules-full.ts).
 import { PROPORTIONS_RULE } from "./rules-full";
@@ -18,6 +19,28 @@ export interface SheetOptions {
   blend?: boolean;
   /** true: copy her tattoos into the sheet; false: clean skin; left out: no tattoo wording at all (older requests). */
   tattoos?: boolean;
+  /** With tattoos on: tattoos her photos don't show, described by hand (a close-up photo of each one marked `photo`). */
+  customTattoos?: SheetTattoo[];
+}
+
+const INK: Record<string, string> = { black: "black ink", grey: "black and grey shaded", color: "full colour" };
+
+/**
+ * The tattoos she added by hand, each placed by name (and drawn from its close-up photo when one came with it).
+ * `firstPhoto` is the @image number of the first close-up photo: the photos follow her body photos, in list order.
+ */
+export function customTattooLine(list: SheetTattoo[] | undefined, firstPhoto: number): string {
+  const items = (list ?? []).filter((t) => t.design.trim());
+  if (!items.length) return "";
+  let photo = firstPhoto;
+  const each = items.map((t) => {
+    const spot = tattooPlaceLabel(t.place).toLowerCase();
+    const where = CENTRE_PLACES.includes(t.place) || !t.side || t.side === "middle" ? `on her ${spot}, centred` : `on her ${spot}, on the ${t.side} side of her body`;
+    const look = [t.size, t.ink && INK[t.ink]].filter(Boolean).join(", ");
+    const ref = t.photo ? `, its design copied exactly from @image${photo++}, the close-up photo of this tattoo` : "";
+    return `${look ? `a ${look} ` : "a "}tattoo of ${fence(t.design.trim()).slice(0, 160)} ${where}${ref}`;
+  });
+  return `She also has these tattoos that her photos don't show; add each one exactly as described, on that spot, in every view where that spot is visible (a tattoo on her back shows only in the back and side views it faces): ${each.join("; ")}.`;
 }
 
 /**
@@ -51,7 +74,7 @@ export function sheetPrompts(hasSheet: boolean, bodies: boolean | number, o: She
   const BIKINI = 'a plain black bikini, a fitted triangle top and a matching bikini bottom, with bare feet';
   const outfit = o.outfit === 'photo' ? 'the exact outfit she wears in @image2' : o.outfit === 'custom' && o.outfitText?.trim() ? fence(o.outfitText.trim()) : o.outfit === 'bikini' ? BIKINI : COVERED;
   const tune = tuneLine(o);
-  const tat = tattooSheetLine(o.tattoos, blend ? '' : n === 3 ? '@image2, @image3 and @image4' : n === 2 ? '@image2 and @image3' : '@image2');
+  const tat = [tattooSheetLine(o.tattoos, blend ? '' : n === 3 ? '@image2, @image3 and @image4' : n === 2 ? '@image2 and @image3' : '@image2'), o.tattoos ? customTattooLine(o.customTattoos, n + 2) : ''].filter(Boolean).join(' ');
   const ident = (ref: string) => `Identity must be identical in every panel: the same face shape, eyes and eye colour, brows, nose, lips, jaw, skin tone, freckles, moles and marks as ${ref}, and the exact same hairstyle, hair colour, parting and length. She is an adult woman.`;
   const keep = tune ? 'Apart from the listed body adjustments, do not beautify, slim, shrink, age or change her.' : 'Do not beautify, slim, shrink, age or change her.';
   const look = 'Flat, even, diffused front studio lighting with soft fill and no dramatic shadows, neutral white balance so skin tone and hair colour read accurately, sharp focus on the face. Real, unretouched skin with fine visible pores and natural tonal variation. SKIN REALISM, always: render her as a real photographed person, never as a render, doll or illustration. If any input image looks waxy, airbrushed, plastic, over-smoothed, CGI, cartoon or anime, ignore that surface finish completely and keep only her identity, features and true skin tone. Her skin shows natural texture: visible pores on the nose, cheeks and forehead, fine peach fuzz, faint natural redness around the nose and cheeks, slight unevenness in tone, and a few tiny imperfections such as small blemishes, faint freckles or fine lines where they fit her. Natural skin with a little natural oil on the nose, no glossy, plastic, porcelain or blurred skin and no beauty filter. Hair has individual strands and a few flyaways. No earrings or necklaces. No text, labels, numbers, arrows, logos or watermarks anywhere.';

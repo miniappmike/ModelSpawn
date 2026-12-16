@@ -377,10 +377,14 @@ async function buildJobBase(
     const face = request.meta.sourceGeneration ? await generationSource(supabase, request.meta.sourceGeneration) : request.extraPaths[0];
     if (!face) throw new UserFacingError(sh.kind === "face" ? "Step 1 needs a face photo." : "Step 2 needs a face sheet or a face photo.");
     if (sh.kind === "face") return { prompt: sheetPrompts(false, false).face, paths: [face], photoEdit: false };
-    const bodies = request.meta.sourceGeneration ? request.extraPaths : request.extraPaths.slice(1);
+    // Her body photos, then a close-up photo for each added tattoo that has one (in list order).
+    const shots = sh.tattoos ? (sh.customTattoos ?? []).filter((t) => t.photo).length : 0;
+    const rest = request.meta.sourceGeneration ? request.extraPaths : request.extraPaths.slice(1);
+    const bodies = rest.slice(0, rest.length - shots);
+    const tattooShots = rest.slice(rest.length - shots);
     if (!bodies.length) throw new UserFacingError("Step 2 needs at least one body photo.");
     if (bodies.length > MAX_BODY_PHOTOS) throw new UserFacingError(`Use at most ${MAX_BODY_PHOTOS} body photos.`);
-    return { prompt: sheetPrompts(!!sh.hasSheet, bodies.length, sh).body, paths: [face, ...bodies], photoEdit: false };
+    return { prompt: sheetPrompts(!!sh.hasSheet, bodies.length, sh).body, paths: [face, ...bodies, ...tattooShots], photoEdit: false };
   }
 
   if (request.kind === "direct_swap" && request.meta?.target) {

@@ -21,6 +21,7 @@ import { CUPS, GLUTE_SHAPES, GLUTE_SIZES, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO, S
 import type { UploadSlot } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { tokenGate } from "@/components/out-of-tokens";
+import { SheetTattoos, type TattooEntry } from "@/components/sheet-tattoos";
 
 export interface SheetImage {
   path: string;
@@ -280,6 +281,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const [saved, setSaved] = useState<Record<string, { face?: SheetImage | null; body?: SheetImage | null }>>({});
   const [madeFace, setMadeFace] = useState<{ id: string; url: string } | null>(null);
   const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", gluteSize: "match", gluteShape: "match", cup: "match", blend: false, tattoos: false });
+  const [tattooList, setTattooList] = useState<TattooEntry[]>([]);
 
   const character = list.find((c) => c.id === characterId) ?? null;
   const isNew = !character;
@@ -321,7 +323,12 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
     ...(opts.cup !== "match" ? { cup: opts.cup } : {}),
     ...(opts.blend && bodies.length > 1 ? { blend: true } : {}),
     tattoos: opts.tattoos,
+    ...(opts.tattoos && tattooList.length
+      ? { customTattoos: tattooList.map((t) => ({ place: t.place, side: t.side, design: t.design, size: t.size, ink: t.ink, ...(t.photo?.path ? { photo: true } : {}) })) }
+      : {}),
   };
+  // Close-up photos of added tattoos go after her body photos, in list order.
+  const tattooShots = opts.tattoos ? tattooList.filter((t): t is TattooEntry & { photo: { path: string; preview: string } } => !!t.photo?.path) : [];
 
   // Step 1 -> 2: a new persona is created now (just her name), so sheets can be made for her and saved.
   async function finishStep1() {
@@ -342,6 +349,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const bodyAttach: AttachTile[] = [
     { tag: "@image1", label: face?.isSheet ? "her face sheet" : "her face photo", source: "ref", url: face?.preview },
     ...bodies.map((b, i) => ({ tag: `@image${i + 2}`, label: `body photo ${i + 1}`, source: "ref" as const, url: b.preview })),
+    ...tattooShots.map((t, i) => ({ tag: `@image${bodies.length + i + 2}`, label: `tattoo: ${t.design}`, source: "ref" as const, url: t.photo.preview })),
   ];
 
   return (
@@ -558,13 +566,14 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               <span className="block text-xs text-neutral-500">Copies every tattoo from her face sheet and body photos onto the same spot in all four views, and her prompts follow them from then on.</span>
             </span>
           </label>
+          {opts.tattoos && <SheetTattoos value={tattooList} onChange={setTattooList} />}
           {generation ? (
             face && bodies.length ? (
               <GenerateImage
                 key={`body-${character.id}-${bodyPaths.join(",")}`}
                 prompt="Face and body sheet"
                 characterId={character.id}
-                extraPaths={face.generation ? bodyPaths : [face.path as string, ...bodyPaths]}
+                extraPaths={[...(face.generation ? [] : [face.path as string]), ...bodyPaths, ...tattooShots.map((t) => t.photo.path)]}
                 meta={{ sheet: { kind: "body", hasSheet: face.isSheet, ...sheetOpts }, ...(face.generation ? { sourceGeneration: face.generation } : {}) }}
                 kind="reference_sheet"
                 aspectRatio={SHEET_ASPECT_RATIO.body}

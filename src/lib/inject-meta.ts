@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { UGC_CAMERAS } from "@/lib/ugc-meta";
+import { MAX_SHEET_TATTOOS, TATTOO_PLACE_IDS } from "@/lib/sheet-options";
 
 // Browser-safe: the prompt text itself stays on the server (src/lib/ai/prompts).
 export const POSE_MODES = ["keep", "natural", "social"] as const;
@@ -78,6 +79,19 @@ export const injectMetaSchema = z.object({
       cup: z.string().max(4).optional(),
       blend: z.boolean().optional(),
       tattoos: z.boolean().optional(),
+      customTattoos: z
+        .array(
+          z.object({
+            place: z.string().refine((p) => TATTOO_PLACE_IDS.includes(p), "Pick where the tattoo is."),
+            side: z.enum(["left", "middle", "right"]).optional(),
+            design: z.string().trim().min(1).max(160),
+            size: z.enum(["tiny", "small", "medium", "large"]).optional(),
+            ink: z.enum(["black", "grey", "color"]).optional(),
+            photo: z.boolean().optional(),
+          }),
+        )
+        .max(MAX_SHEET_TATTOOS)
+        .optional(),
     })
     .optional(),
 });

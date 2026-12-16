@@ -7,7 +7,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/ratelimit", () => ({ enforceRateLimit: h.enforceRateLimit }));
 vi.mock("@/lib/generation", () => ({ GENERATIONS_BUCKET: "generations" }));
 
-import { sheetPrompts, tuneLine } from "@/lib/ai/prompts/sheets";
+import { customTattooLine, sheetPrompts, tuneLine } from "@/lib/ai/prompts/sheets";
 import { SHEET_ASPECT_RATIO } from "@/lib/sheet-options";
 import { IMAGE_ASPECT_RATIOS } from "@/lib/ai/providers/types";
 import { UserFacingError } from "@/lib/errors";
@@ -260,3 +260,23 @@ describe("tattoos on the body sheet", () => {
     expect(sheetPrompts(true, 1).body).not.toMatch(/tattoo/i);
   });
 });
+
+describe("tattoos her photos don't show", () => {
+  const list = [
+    { place: "wrist", side: "left" as const, design: 'script "Mama"', size: "tiny" as const, ink: "black" as const },
+    { place: "lower-back", side: "right" as const, design: "a butterfly with lace wings", size: "medium" as const, ink: "grey" as const, photo: true },
+  ];
+  it("places each one by name, side and look, and points at its close-up photo after the body photos", () => {
+    const on = sheetPrompts(true, 2, { tattoos: true, customTattoos: list }).body;
+    expect(on).toContain("She also has these tattoos that her photos don't show");
+    expect(on).toContain('a tiny, black ink tattoo of script "Mama" on her inner wrist, on the left side of her body;');
+    // The lower back is a centre spot, so the side is dropped; two body photos make the close-up @image4.
+    expect(on).toContain("a medium, black and grey shaded tattoo of a butterfly with lace wings on her lower back, centred, its design copied exactly from @image4");
+    expect(on.indexOf("Add no tattoos she does not have.")).toBeLessThan(on.indexOf("She also has"));
+  });
+  it("is left out when Keep her tattoos is off, and strips fence markers from the design", () => {
+    expect(sheetPrompts(true, 1, { tattoos: false, customTattoos: list }).body).not.toContain("She also has");
+    expect(customTattooLine([{ place: "ankle", design: "a <<<star>>>" }], 3)).toContain("a tattoo of a star on her ankle, centred.");
+  });
+});
+
