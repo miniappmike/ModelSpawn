@@ -45,24 +45,36 @@ function usePhone() {
  */
 export function PageModelBox() {
   const path = usePathname();
+  const kinds: QuickKind[] = [...(IMAGE_PAGES.some((re) => re.test(path)) ? ["image" as const] : []), ...(TEXT_PAGES.some((re) => re.test(path)) ? ["text" as const] : [])];
+  if (!kinds.length) return null;
+  return (
+    <div className="mx-auto max-w-6xl px-4 pt-3 sm:px-6 sm:pt-5 2xl:max-w-[88rem] max-sm:pt-2 empty:hidden">
+      <ModelSwitch kinds={kinds} />
+    </div>
+  );
+}
+
+/**
+ * The Image model / Text model buttons themselves, for a page or pop-up that isn't matched by path above (the Vibes shoot
+ * pop-up, the Library's Prompts tab). `layer` lifts the phone sheet above a pop-up.
+ */
+export function ModelSwitch({ kinds: want, layer, className }: { kinds: QuickKind[]; layer?: string; className?: string }) {
   const image = usePageModelChoice("image");
   const text = usePageModelChoice("text");
-  const showImage = image.options.length > 1 && IMAGE_PAGES.some((re) => re.test(path));
-  const showText = text.options.length > 1 && TEXT_PAGES.some((re) => re.test(path));
   const [open, setOpen] = useState<QuickKind | null>(null);
   const phone = usePhone();
-  if (!showImage && !showText) return null;
-  const kinds: QuickKind[] = [...(showImage ? ["image" as const] : []), ...(showText ? ["text" as const] : [])];
+  const kinds = want.filter((k) => (k === "image" ? image : text).options.length > 1);
+  if (!kinds.length) return null;
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-3 sm:px-6 sm:pt-5 2xl:max-w-[88rem] max-sm:pt-2">
-      <div className="flex items-center justify-end gap-2 max-sm:gap-2">
+    <>
+      <div className={cn("flex items-center justify-end gap-2 max-sm:gap-2", className)}>
         <span className="mr-1 text-sm text-neutral-500 max-sm:hidden">Models</span>
         {kinds.map((k) => (
           <ModelButton key={k} kind={k} choice={k === "image" ? image : text} open={open === k} onOpen={(v) => setOpen(v ? k : null)} phone={phone} />
         ))}
       </div>
       {phone && open && (
-        <MobileSheet open onClose={() => setOpen(null)} title="Models for this page" className="panel p-4">
+        <MobileSheet open onClose={() => setOpen(null)} title="Models for this page" className="panel p-4" layer={layer}>
           {kinds.length > 1 && (
             <div role="tablist" aria-label="Model type" className="mb-3 flex rounded-xl border border-neutral-800 bg-neutral-950 p-1">
               {kinds.map((k) => (
@@ -75,7 +87,7 @@ export function PageModelBox() {
           <ModelList kind={open} choice={open === "image" ? image : text} onPicked={() => setOpen(null)} />
         </MobileSheet>
       )}
-    </div>
+    </>
   );
 }
 
