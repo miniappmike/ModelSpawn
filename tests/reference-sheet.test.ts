@@ -243,3 +243,20 @@ describe("exaggerated proportions", () => {
     expect(body).toContain("never smaller or more modest proportions");
   });
 });
+
+describe("tattoos on the body sheet", () => {
+  it("copies her tattoos from the face sheet and body photos when asked", () => {
+    const on = sheetPrompts(true, 2, { tattoos: true }).body;
+    expect(on).toContain("she keeps every tattoo she has in @image1 and in @image2 and @image3");
+    expect(on).toContain("a tattoo on her neck in @image1 stays on her neck in all four views");
+    expect(on).toContain("Add no tattoos she does not have.");
+  });
+  it("blended bodies give only their bodies, so tattoos come from her face sheet", () => {
+    const on = sheetPrompts(true, 3, { tattoos: true, blend: true }).body;
+    expect(on).toContain("she keeps every tattoo she has in @image1, each");
+  });
+  it("shows clean skin when unchecked, and says nothing for older requests", () => {
+    expect(sheetPrompts(true, 1, { tattoos: false }).body).toContain("Her skin has no tattoos in any view.");
+    expect(sheetPrompts(true, 1).body).not.toMatch(/tattoo/i);
+  });
+});

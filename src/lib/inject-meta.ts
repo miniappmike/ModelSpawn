@@ -77,6 +77,7 @@ export const injectMetaSchema = z.object({
       gluteShape: z.string().max(20).optional(),
       cup: z.string().max(4).optional(),
       blend: z.boolean().optional(),
+      tattoos: z.boolean().optional(),
     })
     .optional(),
 });

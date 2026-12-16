@@ -54,7 +54,7 @@ describe("UGC image prompt", () => {
     expect(t).toContain("\n\nHER LOOK (fixed, the same in every image): Face: oval face, almond-shaped green eyes, small straight nose with a ring in the left nostril, full lips. Hair: deep auburn red, mid-back length, loose waves. Skin: fair with a warm undertone, freckles across the nose, a small butterfly tattoo on the right hip. Build: narrow shoulders, very large full bust.\n\n");
     expect(t).not.toContain("thick thighs");
     expect(t).not.toContain("58%");
-    expect(t).toContain("Her tattoos show only on bare skin, never on clothing.");
+    expect(t).toContain("they show only on bare skin, never on clothing.");
     // A full-body shot brings the rest of her build back.
     expect(ugcPrompt(sheets, 1, product, { ...shot, frame: "" })).toContain("very small waist, very wide hips; thick thighs.");
   });
