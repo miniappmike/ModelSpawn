@@ -5,7 +5,7 @@ import { isSpicyHost, ROLES } from "@/lib/ai/roles";
 
 export type LedgerJob = "vision" | "llm" | "image";
 export type CostSource = "provider" | "list_price" | "your_price";
-export type TextFeature = "profile" | "sheet" | "prompt" | "outfit" | "cleanup" | "likeness" | "variants" | "carousel" | "condense" | "test" | "pin" | "ugc" | "listing";
+export type TextFeature = "profile" | "sheet" | "prompt" | "outfit" | "cleanup" | "likeness" | "variants" | "carousel" | "condense" | "test" | "pin" | "ugc" | "listing" | "vibes";
 export type LedgerRange = "today" | "week" | "month" | "all";
 
 export const LEDGER_RANGES: { id: LedgerRange; label: string }[] = [
@@ -31,6 +31,7 @@ const FEATURES: Record<string, string> = {
   likeness: "Likeness check",
   variants: "Photoshoot plan",
   carousel: "Moments plan",
+  vibes: "Vibes shoot plan",
   test: "Test key",
   pin: "Pin check",
   ugc: "UGC plan",

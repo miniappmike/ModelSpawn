@@ -69,13 +69,20 @@ export async function useDaily(supabase: SupabaseClient, userId: string, key: Da
 
 /**
  * Runs `fn` on one unit of today's allowance (free plan), given back if it fails. A prompt run on the platform's key
- * also costs PROMPT_CREDITS, given back the same way; with their own key (Pro) it costs nothing.
+ * also costs PROMPT_CREDITS (or `charge`, for a bigger job such as a Vibes shoot), given back the same way; with their
+ * own key (Pro) it costs nothing.
  */
-export async function withDaily<T>(supabase: SupabaseClient, userId: string, key: DailyKey, fn: () => Promise<T>): Promise<T> {
+export async function withDaily<T>(
+  supabase: SupabaseClient,
+  userId: string,
+  key: DailyKey,
+  fn: () => Promise<T>,
+  charge: { credits: number; reason: string } = { credits: PROMPT_CREDITS, reason: "prompt" },
+): Promise<T> {
   const slot = await useDaily(supabase, userId, key);
   let spend: CreditSpend = NO_SPEND;
   try {
-    if (key === "runs" && !(await hasOwnAiKey(supabase, userId))) spend = await spendCredits(userId, PROMPT_CREDITS, "prompt");
+    if (key === "runs" && !(await hasOwnAiKey(supabase, userId))) spend = await spendCredits(userId, charge.credits, charge.reason);
     return await fn();
   } catch (e) {
     await slot.release().catch(() => {});

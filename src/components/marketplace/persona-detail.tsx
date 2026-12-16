@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { linkFailed } from "@/components/marketplace/fresh-links";
 import { PosterName } from "@/components/marketplace/poster-name";
 import { ViewTransition, useEffect, useState } from "react";
 import { BackIcon } from "@/components/icons";
@@ -392,6 +393,7 @@ function Thumbnails({
                     src={it.url}
                     alt=""
                     loading="lazy"
+                    onError={linkFailed}
                     className="h-full w-full object-cover object-top"
                   />
                 )
