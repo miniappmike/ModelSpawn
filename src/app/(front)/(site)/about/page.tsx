@@ -34,7 +34,7 @@ export const metadata = {
 const REASONS = [
   { icon: CircleDollarSign, title: "The pricing was ridiculous", body: "AI model tools charge hundreds of dollars before you have made a single picture. That is a lot to risk on something you are only trying out." },
   { icon: Hourglass, title: "Prompting is 90% of the work", body: "The image takes seconds. Writing, rewriting and fixing the prompt takes the evening. That is the part worth automating." },
-  { icon: ScanFace, title: "Faces still drift", body: "Even good generators lose the face after a few pictures. So we built likeness checks that score an image against your model before it goes anywhere." },
+  { icon: ScanFace, title: "Faces still drift", body: "Even good generators lose the face after a few pictures. So her face and body sheets go into every prompt, and Likeness scores a picture against her when something looks off." },
   { icon: Zap, title: "No fluff", body: "Practical tools, guides and harnesses that cut your creation time. If it doesn't get you to a finished picture faster, it isn't here." },
 ];
 
@@ -112,7 +112,7 @@ export default function AboutPage() {
             <li className="grid gap-1 bg-white/[0.08] px-5 py-5 sm:grid-cols-[1.1fr_1fr_1.3fr] sm:items-center sm:gap-6 sm:px-7">
               <span className="text-[15px] font-bold text-white">ModelSpawn</span>
               <span className="text-[15px] font-semibold text-white">Free to start, {dollars(PRO.priceCents)} for Pro</span>
-              <span className="text-sm text-white/85">Generation tools, identity lock and likeness checks included</span>
+              <span className="text-sm text-white/85">Generation tools, identity lock, Vibes shoots and likeness checks included</span>
             </li>
           </ul>
         </div>

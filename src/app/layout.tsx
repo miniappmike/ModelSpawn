@@ -11,7 +11,7 @@ import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "ModelSpawn", template: "%s | ModelSpawn" },
-  description: "A creation suite for AI models. ModelSpawn writes the prompts, locks her identity into every picture and scores the results for likeness.",
+  description: "A creation suite for AI models. Create your model once, or buy a one-of-one, and ModelSpawn writes every prompt with her face and body built in. Free to start.",
   applicationName: "ModelSpawn",
   openGraph: { siteName: "ModelSpawn", type: "website", locale: "en_US" },
   twitter: { card: "summary" },

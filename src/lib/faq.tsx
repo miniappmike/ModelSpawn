@@ -33,7 +33,7 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
     items: [
       {
         q: "What is ModelSpawn?",
-        a: "A creation suite for AI models and influencers. You create a model once, and ModelSpawn keeps her face and body the same in every picture: it writes the prompts, locks her identity into them, and scores the results for likeness.",
+        a: "A creation suite for AI models and influencers. You create a model once, bring one you already run, or buy a one-of-one from the marketplace. ModelSpawn keeps her face and body the same in every picture: it writes the prompts and locks her identity into them.",
       },
       {
         q: "I've never made an AI model. How long until my first picture?",
@@ -102,7 +102,7 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         q: "What do I get when I buy a model from the marketplace?",
         a: (
           <>
-            Each persona is exclusive: she is sold once, to one owner. You get two reference sheets and three to five photos of her, yours to post, train with elsewhere or take off the platform entirely.<ProTip>Use Photoshoot mode to make variants of the photos that come with her.</ProTip>
+            Each persona is exclusive: she is sold once, to one owner. You get her full-size face and body sheets, all of her reference photos and her written profile, yours to post, train with elsewhere or take off the platform entirely.<ProTip>Use Vibes or Photoshoot to fill her feed fast with new shots of her.</ProTip>
           </>
         ),
       },
@@ -148,7 +148,7 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         q: "What is \"bring your own key\"?",
         a: (
           <>
-            You bring your own generation power and blend it with our prompt optimization. On Pro you add your own API key, and images made on it cost no tokens. Our <KeyGuide /> walks you through getting one.
+            You bring your own generation power and blend it with our prompt writing. On Pro you add your own API keys: text keys work with any provider that takes OpenAI-style requests, and image keys work with SpicyAPI for now. Images made on your own key cost no tokens. Our <KeyGuide /> walks you through it step by step.
           </>
         ),
       },
