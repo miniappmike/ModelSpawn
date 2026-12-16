@@ -20,6 +20,8 @@ export interface ViewableImage {
   gallery?: ViewableImage[];
   /** The person blurred it (dashboard's Recent images): the viewer opens it blurred until they press Show. */
   blurred?: boolean;
+  /** One of her reference photos (its stored path), so the viewer offers Unpin to take it off her references. */
+  reference?: { characterId: string; path: string };
 }
 
 /** The image the viewer's Variants button hands to the Variants page ({ generationId, url } as JSON, this tab only). */

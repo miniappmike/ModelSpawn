@@ -27,6 +27,8 @@ export interface CardImage {
   downloadUrl?: string | null;
   prompt?: string | null;
   kind?: string;
+  /** Her reference photo's stored path, so the full-screen viewer can offer Unpin. */
+  refPath?: string;
 }
 
 /** Delete with a confirmation. Deleting also removes her stored images, so it asks first. */
@@ -192,7 +194,7 @@ export function CharacterImagesButton({ name, characterId, refCount = MAX_REFERE
                   references.length === 0 ? (
                     <p className="py-10 text-center text-sm text-neutral-400">{name} has no reference photos yet. Pin her best images from Latest generations.</p>
                   ) : (
-                    <ImageStrip key="references" name={name} images={references} characterId={characterId} freeSlots={0} onPinned={() => {}} hint="Tap a photo to see it full size. Pin more from Latest generations." />
+                    <ImageStrip key="references" name={name} images={references} characterId={characterId} freeSlots={0} onPinned={() => {}} hint="Tap a photo to see it full size (Unpin is there too). Pin more from Latest generations." />
                   )
                 ) : images === null ? (
                   <p className="py-10 text-center text-sm text-neutral-400" role="status">Loading…</p>
@@ -272,7 +274,7 @@ function ImageStrip({ name, images, characterId, freeSlots, onPinned, hint }: { 
             <button
               type="button"
               onClick={() => {
-                const shot = (x: CardImage) => ({ url: x.url, downloadUrl: x.downloadUrl, prompt: x.prompt, title: `${name}: ${x.label}`, generated: !!x.generationId, generationId: x.generationId });
+                const shot = (x: CardImage) => ({ url: x.url, downloadUrl: x.downloadUrl, prompt: x.prompt, title: `${name}: ${x.label}`, generated: !!x.generationId, generationId: x.generationId, ...(x.refPath ? { reference: { characterId, path: x.refPath } } : {}) });
                 viewImage({ ...shot(img), gallery: images.map(shot) });
               }}
               className="group block w-full overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 text-left transition-colors hover:border-brand-500/50"
