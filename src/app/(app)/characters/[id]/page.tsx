@@ -1,5 +1,5 @@
-import { ViewGalleryButton } from "@/components/view-gallery-button";
 import { VibesShootDialog, VibesShootStrip, VibesShootTile } from "@/components/vibes-shoot";
+import { ReferenceHeaderStrip } from "@/components/reference-header-strip";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -111,26 +111,16 @@ export default async function EditCharacterPage({
   const gallery = [
     ...c.reference_paths.map((p, i) => ({ path: p, label: i === 0 ? "Cover" : `Reference ${i + 1}` })),
   ].filter((x): x is { path: string; label: string } => !!x.path && !!urls[x.path]);
-  const viewerGallery = gallery.map((g) => ({ url: urls[g.path], title: `${c.name}: ${g.label}` }));
   // Empty reference spots: the header strip shows them after her photos, with a tile that starts a Vibes shoot to fill them.
   const emptyRefs = Math.max(0, MAX_REFERENCE_PHOTOS - c.reference_paths.length);
+  // Her photos can be dragged into a new order here (the first is her cover).
   const strip = gallery.length || emptyRefs ? (
-    <ul
-      className="-mb-4 -mt-1 flex snap-x gap-3 overflow-x-auto pb-6 pt-3.5 [scrollbar-width:thin] max-sm:grid max-sm:grid-cols-3 max-sm:overflow-visible"
-      aria-label={`${c.name}'s images, scroll sideways`}
-    >
-      {gallery.map((g, i) => (
-        <li key={g.path} className="group relative w-36 shrink-0 snap-start overflow-hidden rounded-2xl ring-1 ring-white/10 max-sm:w-auto sm:w-44">
-          {/* Opens the full-screen viewer; the arrow keys step through her other reference photos. */}
-          <ViewGalleryButton images={viewerGallery} index={i} label={`View ${g.label} full size`} className="block w-full cursor-zoom-in text-left">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={urls[g.path]} alt={g.label} className="aspect-[3/4] w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2 pt-6 text-xs font-semibold text-white">{g.label}</span>
-          </ViewGalleryButton>
-        </li>
-      ))}
-      {emptyRefs > 0 && <VibesShootStrip empty={emptyRefs} filled={c.reference_paths.length} />}
-    </ul>
+    <ReferenceHeaderStrip
+      characterId={c.id}
+      name={c.name}
+      photos={gallery.map((g) => ({ path: g.path, url: urls[g.path] }))}
+      tail={emptyRefs > 0 ? <VibesShootStrip empty={emptyRefs} filled={c.reference_paths.length} /> : undefined}
+    />
   ) : null;
 
   return (
