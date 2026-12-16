@@ -10,6 +10,7 @@ import { readClipboardImages } from "@/lib/clipboard";
 import type { DashCharacter } from "@/lib/dashboard-types";
 import { stashFiles } from "@/lib/handoff";
 import { cn } from "@/lib/utils";
+import { CARD_HOVER } from "./card-hover";
 
 const ACTION = "flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60";
 
@@ -41,7 +42,7 @@ export function Studio({ characters, focusId, heroClass, dropClass }: { characte
 
   return (
     <>
-      <section aria-label="Your model" className={cn("panel flex flex-col overflow-hidden", heroClass)}>
+      <section aria-label="Your model" className={cn("panel flex flex-col overflow-hidden", CARD_HOVER, heroClass)}>
         <div className="relative min-h-[15rem] flex-1 bg-gradient-to-br from-neutral-800 to-neutral-950">
           {focus.cover && (
             // eslint-disable-next-line @next/next/no-img-element
