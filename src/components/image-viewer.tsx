@@ -15,6 +15,7 @@ import { useToast } from "@/components/toast";
 import { PinToReferences } from "@/components/pin-to-references";
 import { getImageInfo, regenerateImage } from "@/app/(app)/generate/actions";
 import { checkGeneration, POLL_MS } from "@/lib/generation-check";
+import { regenLabel, regenRoot } from "@/lib/regen-label";
 import { rememberGeneration, forgetGeneration, waitOrWake } from "@/lib/pending-generations";
 import { deleteGeneration } from "@/app/(app)/history/actions";
 import { unpinFromReferences } from "@/app/(app)/characters/pin-actions";
@@ -26,7 +27,6 @@ type ImageInfo = NonNullable<Awaited<ReturnType<typeof getImageInfo>>>;
 const infoCache = new Map<string, ImageInfo>();
 // How long Regenerate keeps checking a job from the viewer (about 10 minutes); the tray keeps checking after that.
 const REGEN_MAX_POLLS = 75;
-
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 8;
 const clamp = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
@@ -300,7 +300,8 @@ export function ImageViewer() {
     const original = img.generationId;
     if (!original || regenerating.has(original)) return;
     setRegen(original, true);
-    const tray = { key: crypto.randomUUID(), label: img.title ? `${img.title} (again)` : "Regenerated", prompt: img.prompt ?? "" };
+    const { label, root } = regenLabel(original, img.title);
+    const tray = { key: crypto.randomUUID(), label, prompt: img.prompt ?? "" };
     const started = await regenerateImage(original, crypto.randomUUID()).catch(
       (): Awaited<ReturnType<typeof regenerateImage>> => ({ ok: false, error: "Couldn't start the image. Try again." }),
     );
@@ -310,6 +311,7 @@ export function ImageViewer() {
       return show(tokenGate(started.error));
     }
     const newId = started.generationId;
+    regenRoot.set(newId, root);
     // The new image has started: free the button so it can be pressed again, and say so.
     setRegen(original, false);
     show("New image started. You can regenerate again.");
@@ -338,7 +340,7 @@ export function ImageViewer() {
       // Regenerate straight away, without a lookup that can queue behind the page refresh below.
       const known = infoCache.get(original);
       if (known && !infoCache.has(newId)) infoCache.set(newId, known);
-      const made: ViewableImage = { url: status.url, downloadUrl: status.downloadUrl, prompt: img.prompt, title: img.title, generated: true, generationId: newId };
+      const made: ViewableImage = { url: status.url, downloadUrl: status.downloadUrl, prompt: img.prompt, title: label, generated: true, generationId: newId };
       // Added to the gallery just after the original (which stays); shown at once if the original is still on screen.
       setImage((cur) => {
         if (!cur) return cur;

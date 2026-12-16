@@ -95,13 +95,13 @@ const verified = { id: U, email_confirmed_at: "2026-01-01T00:00:00Z" };
 const unverified = { id: U, email_confirmed_at: null };
 
 // The signed-in user's client: their character, signed links, and their generation rows.
-function userClient(opts: { refs?: string[]; noCharacter?: boolean } = {}) {
+function userClient(opts: { refs?: string[]; noCharacter?: boolean; bodySheet?: string } = {}) {
   const refs = opts.refs ?? [`${U}/characters/${C}/face.jpg`, `${U}/characters/${C}/ref1.jpg`];
   return {
     from: (table: string) => ({
       select: () => ({
         eq: (_c: string, id: string) => ({
-          maybeSingle: async () => (table === "characters" ? (opts.noCharacter ? { data: null } : { data: { face_sheet_path: refs[0] ?? null, body_sheet_path: null, reference_paths: refs.slice(1) } }) : { data: db.rows.find((r) => r.id === id) ?? null }),
+          maybeSingle: async () => (table === "characters" ? (opts.noCharacter ? { data: null } : { data: { face_sheet_path: refs[0] ?? null, body_sheet_path: opts.bodySheet ?? null, reference_paths: refs.slice(1) } }) : { data: db.rows.find((r) => r.id === id) ?? null }),
         }),
       }),
     }),
@@ -190,6 +190,27 @@ describe("Regenerate (the image viewer)", () => {
     expect(h.spend).toHaveBeenCalledTimes(2);
     expect(h.spend).toHaveBeenLastCalledWith(U, 4, "image:inject");
     expect(h.submit.mock.calls[1][0].input).toEqual(h.submit.mock.calls[0][0].input);
+  });
+
+  it("keeps the exact prompt it sent, and Regenerate sends that prompt again with no text model (Director too)", async () => {
+    await startGeneration(userClient(), verified, request());
+    expect(db.rows[0].params.sent_prompt).toBe(h.submit.mock.calls[0][0].input.prompt);
+
+    // A Director image: its row keeps the direction, and the prompt the text model wrote is in sent_prompt. Run again,
+    // that exact prompt goes (the text model here would fail if it were called), with her two sheets.
+    const sent = "@image1 is her face sheet, @image2 her body sheet. She sits on a balcony at sunset.";
+    db.rows.push({ id: "dir", user_id: U, status: "complete", prompt: "on a balcony at sunset", params: { request: request({ extraPaths: [], prompt: "on a balcony at sunset", meta: { direct: true } }), sent_prompt: sent } });
+    await regenerateGeneration(userClient({ bodySheet: `${U}/characters/${C}/body.jpg` }), verified, "dir");
+    const input = h.submit.mock.calls[1][0].input;
+    expect(input.prompt).toBe(sent);
+    expect(input.imageUrls).toEqual([`https://signed.test/${U}/characters/${C}/face.jpg`, `https://signed.test/${U}/characters/${C}/body.jpg`]);
+    expect(db.rows.at(-1)?.params).toMatchObject({ regenerated_from: "dir", sent_prompt: sent });
+  });
+
+  it("an older image without a saved prompt runs again with the prompt on its row", async () => {
+    db.rows.push({ id: "older", user_id: U, status: "complete", prompt: "The exact old prompt with @image1.", params: { request: request({ kind: "edit", meta: {} }) } });
+    await regenerateGeneration(userClient(), verified, "older");
+    expect(h.submit.mock.calls[0][0].input.prompt).toBe("The exact old prompt with @image1.");
   });
 
   it("refuses images made before rows kept their request, and other people's images", async () => {
