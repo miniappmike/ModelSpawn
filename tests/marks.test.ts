@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bareLine, marksOf, marksScrub, refRoles } from "@/lib/ai/prompts/lean";
+import { bareLine, marksOf, marksScrub, refRoles, tattooLine } from "@/lib/ai/prompts/lean";
 import type { Anchors } from "@/lib/ai/prompts/identity";
 
 const plain: Anchors = { face: "oval face, pale blue-grey eyes", hair: "pink and black split-dye bob", skin: "fair, clear", upper: "slim shoulders", mid: "slim waist", legs: "slim thighs" } as Anchors;
@@ -14,6 +14,23 @@ describe("piercings and tattoos only when her sheets show them", () => {
     expect(marksOf({ ...plain, face: "septum ring, thin brows" } as Anchors)?.pierced).toBe(true);
     expect(marksOf(inked)).toEqual({ tattoo: true, pierced: false });
     expect(marksOf(null)).toBeNull();
+  });
+
+  it("reads \"no tattoos\" as no tattoos (Jada's case: tattoo lines were added for a tattoo-free model)", () => {
+    const jada = { ...plain, skin: "deep warm brown skin with golden undertone, no freckles, no moles, no tattoos" } as Anchors;
+    expect(marksOf(jada)).toEqual({ tattoo: false, pierced: false });
+    expect(refRoles({ ...sheets, anchors: jada }, ["@image1", "@image2"])).not.toMatch(/tattoo/);
+    expect(bareLine(jada)).toBe("Her skin is clear and free of tattoos, and her ears, nose, lips, brows and navel are unpierced.");
+    expect(tattooLine("Skin: deep warm brown skin with golden undertone, no freckles, no moles, no tattoos.")).toBe("");
+    for (const skin of ["clear skin, free of tattoos", "tattoo-free, smooth", "un-tattooed", "No visible tattoos or piercings", "smooth skin without any tattoos", "Tattoos: none"])
+      expect(marksOf({ ...plain, skin } as Anchors)?.tattoo).toBe(false);
+    expect(marksOf({ ...plain, face: "unpierced ears" } as Anchors)?.pierced).toBe(false);
+  });
+
+  it("still sees tattoos she has next to a \"no\"", () => {
+    for (const skin of ["small rose tattoo on her ankle, no other marks", "rose tattoo on left hip but no piercings", "no freckles, script tattoo on her ribs", "butterfly tattoo on lower back and no moles"])
+      expect(marksOf({ ...plain, skin } as Anchors)?.tattoo).toBe(true);
+    expect(tattooLine("Skin: fair, small rose tattoo on left hip, no freckles.")).toMatch(/^Copy her tattoos/);
   });
 
   it("never asks the image model for piercings or tattoos she doesn't have", () => {
