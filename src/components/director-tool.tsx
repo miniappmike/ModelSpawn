@@ -16,6 +16,8 @@ import { tokenGate } from "@/components/out-of-tokens";
 import { MAX_DIRECTION } from "@/lib/ai/prompts/director";
 import { directorEditPrompt, MAX_EDIT_CHANGES } from "@/lib/ai/prompts/director-edit";
 import { writeDirectorEdit } from "@/app/(app)/director/actions";
+import { importGeneratedImage } from "@/app/(app)/variants/actions";
+import { SEND_TO_EDIT_EVENT, SEND_TO_EDIT_KEY } from "@/lib/panel-events";
 import { useDraftState } from "@/lib/drafts";
 import { TagTextarea } from "@/components/tag-textarea";
 
@@ -98,7 +100,53 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
       set({ preview, error: e instanceof Error ? e.message : "Upload failed" });
     }
   };
-  const removePhoto = (preview: string) => setPhotos((list) => list.filter((p) => p.preview !== preview));
+  // The viewer's Edit button: its picture becomes @image1 on "Edit a photo" (any photos already there are replaced).
+  const [sentNote, setSentNote] = useState<{ text: string; good: boolean } | null>(null);
+  useEffect(() => {
+    const take = async () => {
+      let sent: { generationId?: string | null; url?: string } | null = null;
+      try {
+        const raw = sessionStorage.getItem(SEND_TO_EDIT_KEY);
+        sessionStorage.removeItem(SEND_TO_EDIT_KEY);
+        sent = raw ? JSON.parse(raw) : null;
+      } catch {
+        return;
+      }
+      if (!sent?.generationId && !sent?.url) return;
+      setMode("edit");
+      setWritten("");
+      setSentNote({ text: "Adding your image…", good: true });
+      try {
+        // A site image is copied on the server by its id (its link can be the provider's, which the browser can't read).
+        if (sent.generationId) {
+          const r = await importGeneratedImage(sent.generationId);
+          if (!r.ok) throw new Error(tokenGate(r.error));
+          count.current = 1;
+          setPhotos([{ preview: r.preview, path: r.path }]);
+        } else {
+          const res = await fetch(sent.url as string);
+          if (!res.ok) throw new Error();
+          const blob = await res.blob();
+          const type = ["image/png", "image/webp"].includes(blob.type) ? blob.type : "image/jpeg";
+          const file = new File([blob], `photo.${type.split("/")[1]}`, { type });
+          count.current = 0;
+          setPhotos([]);
+          await pickPhoto(file);
+        }
+        setSentNote({ text: "Opened from your image. Say what should change.", good: true });
+      } catch (e) {
+        setSentNote({ text: (e instanceof Error && e.message) || "Couldn't load that image. Download it and add it here instead.", good: false });
+      }
+    };
+    void take();
+    window.addEventListener(SEND_TO_EDIT_EVENT, take);
+    return () => window.removeEventListener(SEND_TO_EDIT_EVENT, take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const removePhoto = (preview: string) => {
+    setSentNote(null);
+    setPhotos((list) => list.filter((p) => p.preview !== preview));
+  };
   const ready = photos.length > 0 && photos.every((p) => p.path);
   const paths = photos.flatMap((p) => (p.path ? [p.path] : []));
   const photo = photos[0];
@@ -162,6 +210,7 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
         </div>
         {editing ? (
           <>
+            {sentNote && <p className={`text-xs ${sentNote.good ? "text-brand-200" : "text-red-400"}`}>{sentNote.text}</p>}
             <Label>Photos ({photos.length}/{maxPhotos})</Label>
             <ImageDrop
               title={photos.length ? "Add more photos" : "Photos"}

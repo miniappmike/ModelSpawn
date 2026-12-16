@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/info-tip";
 import { EyeIcon } from "@/components/icons";
-import { PinOff, RefreshCw } from "lucide-react";
+import { Pencil, PinOff, RefreshCw } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { tokenGate } from "@/components/out-of-tokens";
 import { useToast } from "@/components/toast";
@@ -19,7 +19,7 @@ import { regenLabel, regenRoot } from "@/lib/regen-label";
 import { rememberGeneration, forgetGeneration, waitOrWake } from "@/lib/pending-generations";
 import { deleteGeneration } from "@/app/(app)/history/actions";
 import { unpinFromReferences } from "@/app/(app)/characters/pin-actions";
-import { generationDeleted, reportGeneration, SEND_TO_VARIANTS_EVENT, SEND_TO_VARIANTS_KEY, VIEW_IMAGE_EVENT, type ViewableImage } from "@/lib/panel-events";
+import { generationDeleted, reportGeneration, SEND_TO_EDIT_EVENT, SEND_TO_EDIT_KEY, SEND_TO_VARIANTS_EVENT, SEND_TO_VARIANTS_KEY, VIEW_IMAGE_EVENT, type ViewableImage } from "@/lib/panel-events";
 
 // For each generated image: the character it can be pinned to and whether it can be regenerated (and for how many
 // tokens), remembered so stepping between images shows Pin It and Regenerate at once.
@@ -175,6 +175,18 @@ export function ImageViewer() {
     close();
     if (pathname.startsWith("/variants")) window.dispatchEvent(new Event(SEND_TO_VARIANTS_EVENT));
     else router.push("/variants");
+  }
+
+  // Opens Director on "Edit a photo" with this picture as @image1.
+  function sendToEdit(img: ViewableImage) {
+    try {
+      sessionStorage.setItem(SEND_TO_EDIT_KEY, JSON.stringify({ generationId: img.generationId ?? null, url: img.downloadUrl ?? img.url }));
+    } catch {
+      return show("Couldn't open Director in this window.");
+    }
+    close();
+    if (pathname.startsWith("/director")) window.dispatchEvent(new Event(SEND_TO_EDIT_EVENT));
+    else router.push("/director");
   }
 
   useEffect(() => {
@@ -749,6 +761,10 @@ export function ImageViewer() {
             {regenerating.has(generationId) ? "Regenerating…" : "Regenerate"}
           </Button>
         )}
+        <Button type="button" size="sm" className={`gap-1.5 ${action}`} title="Edit this photo in Director" onClick={() => sendToEdit(image)}>
+          <Pencil aria-hidden="true" className="h-4 w-4" />
+          Edit
+        </Button>
         {image.generated && (
           <Button type="button" size="sm" className={action} onClick={() => sendToVariants(image)}>
             Variants
