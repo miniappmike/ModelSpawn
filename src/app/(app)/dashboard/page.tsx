@@ -2,6 +2,7 @@ import { PersonaCheckout } from "@/components/marketplace/persona-checkout";
 import { listingPath } from "@/lib/marketplace/slug";
 import Link from "next/link";
 import { ArrowRight, Flame, Settings } from "lucide-react";
+import { CARD_HOVER } from "@/components/dashboard/card-hover";
 import { Studio } from "@/components/dashboard/studio";
 import { GenerationSwitch, NextStep, RecentImages } from "@/components/dashboard/tiles";
 import { DiscordIcon } from "@/components/social-icons";
@@ -58,9 +59,9 @@ export default async function DashboardPage() {
         <GenerationSwitch enabled={d.generation} className="col-span-2 lg:col-span-3 lg:col-start-7 lg:row-start-3" />
 
         {/* The persona with the best rank among those still for sale. It changes when the ranking does, or when she sells. */}
-        <section aria-label="Marketplace" className="panel relative col-span-6 flex overflow-hidden md:col-span-3 lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1 lg:flex-col max-lg:h-40">
+        <section aria-label="Marketplace" className={cn("panel relative col-span-6 flex overflow-hidden md:col-span-3 lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1 lg:flex-col max-lg:h-40", CARD_HOVER)}>
           {d.trending ? (
-            // No zoom on hover (it showed the picture's edges): the glowing Buy button rises beside her name instead.
+            // No zoom on hover (it showed the picture's edges): the card lifts and glows, and the glowing Buy button rises under her name.
             <div className="group relative w-28 shrink-0 sm:w-32 lg:aspect-[2/3] lg:w-full lg:flex-1">
             <Link href={listingPath(d.trending)} className="absolute inset-0 block bg-gradient-to-br from-neutral-800 to-neutral-950">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -78,14 +79,14 @@ export default async function DashboardPage() {
                 </span>
               </span>
             </Link>
-            {/* Wide screens: beside her name, floating up on hover (always shown where there's no hover). */}
+            {/* Wide screens: on the "View in Marketplace" line, below her name, floating up on hover (always shown where there's no hover). */}
             <PersonaCheckout
               listingId={d.trending.id}
               name={d.trending.name}
               priceCents={d.trending.priceCents}
               signedIn
               look="glow"
-              className="absolute bottom-[3.15rem] right-4 z-10 hidden translate-y-3 opacity-0 transition duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100 focus-within:translate-y-0 focus-within:opacity-100 has-[[aria-expanded=true]]:translate-y-0 has-[[aria-expanded=true]]:opacity-100 lg:block [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
+              className="absolute bottom-3 right-4 z-10 hidden translate-y-2 opacity-0 transition duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100 focus-within:translate-y-0 focus-within:opacity-100 has-[[aria-expanded=true]]:translate-y-0 has-[[aria-expanded=true]]:opacity-100 lg:block [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
             />
             </div>
           ) : (
