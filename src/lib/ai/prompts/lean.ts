@@ -24,9 +24,26 @@ export const isSheetKind = (k: string | undefined) => !!k && (FACE_KINDS.has(k) 
  * from her own sheets, so with none there she has none.
  */
 const PIERCED = /piercing|pierced|septum|nose (?:ring|stud|hoop)|nostril (?:ring|stud|hoop)|(?:ring|stud|hoop) in (?:the |her )?(?:left |right )?(?:nostril|nose|lip|eyebrow|brow|navel|belly button)|navel (?:ring|bar)|belly (?:button )?ring|lip ring|eyebrow ring|labret|earrings?|ear studs?|helix/i;
+const NEGATED = /\b(?:no|not|none|never|nor|without|free|lacks?|lacking|zero|clear of|unpierced|un-?tattooed)\b|tattoo-free|piercing-free/i;
+
+/**
+ * The parts of a description that say she HAS something: a clause that says she has none ("no tattoos", "free of
+ * tattoos", "unpierced") is dropped, because a bare word match read "no freckles, no moles, no tattoos" as tattooed and
+ * put tattoo lines in the prompt of a model with none.
+ */
+export function affirmed(text: string): string {
+  return String(text || "")
+    .split(/[,.;!?\n]+|\s+(?:but|and|while|whereas)\s+/i)
+    .filter((c) => !NEGATED.test(c))
+    .join(", ");
+}
+
+/** True when the text says she has a tattoo (not just "no tattoos"). */
+export const hasTattoo = (text: string) => /tattoo/i.test(affirmed(text));
+
 export function marksOf(a: Anchors | null | undefined): { tattoo: boolean; pierced: boolean } | null {
   if (!a) return null;
-  const text = [a.face, a.skin, a.upper, a.mid, a.legs].filter(Boolean).join(" ");
+  const text = affirmed([a.face, a.skin, a.upper, a.mid, a.legs].filter(Boolean).join(". "));
   return { tattoo: /tattoo/i.test(text), pierced: PIERCED.test(text) };
 }
 
@@ -162,10 +179,9 @@ export function marksLine(a: Anchors | null | undefined): string {
   return "Remove any tattoo or piercing that isn't hers.";
 }
 
-/** Tattoos stay on skin: added only when her block mentions one. */
-/** Her tattoos, when her identity block names any: copied exactly from her sheets, and only on bare skin. */
+/** Her tattoos, when her identity block says she has any ("no tattoos" doesn't count): copied exactly from her sheets, and only on bare skin. */
 export const tattooLine = (block: string) =>
-  /tattoo/i.test(block) ? "Copy her tattoos exactly as they appear on her reference sheets, with the same design, size and placement; they show only on bare skin, never on clothing." : "";
+  hasTattoo(block) ? "Copy her tattoos exactly as they appear on her reference sheets, with the same design, size and placement; they show only on bare skin, never on clothing." : "";
 
 /** Only the person comes from her references, never the sheet itself or what she wears in it. */
 export function personOnly(refs: string[], sheet: boolean, sheetOutfit?: string): string {
