@@ -115,7 +115,7 @@ export default async function EditCharacterPage({
   const emptyRefs = Math.max(0, MAX_REFERENCE_PHOTOS - c.reference_paths.length);
   const strip = gallery.length || emptyRefs ? (
     <ul
-      className="flex snap-x gap-3 overflow-x-auto pb-2 pt-2.5 [scrollbar-width:thin] max-sm:grid max-sm:grid-cols-3 max-sm:overflow-visible"
+      className="-mb-4 -mt-1 flex snap-x gap-3 overflow-x-auto pb-6 pt-3.5 [scrollbar-width:thin] max-sm:grid max-sm:grid-cols-3 max-sm:overflow-visible"
       aria-label={`${c.name}'s images, scroll sideways`}
     >
       {gallery.map((g, i) => (

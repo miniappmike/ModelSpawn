@@ -89,13 +89,14 @@ export function VibesShootTile({ empty }: { empty: number }) {
 export function VibesShootStrip({ empty, filled }: { empty: number; filled: number }) {
   return (
     <>
-      <li className="relative shrink-0 snap-start max-sm:w-auto w-36 sm:w-44">
+      {/* Hover (mouse only): the tile lifts and glows, and the empty spots after it light up pink to show what it fills. */}
+      <li className="peer/vibes relative shrink-0 snap-start max-sm:w-auto w-36 sm:w-44">
         <button
           type="button"
           onClick={openVibes}
-          className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-brand-500/70 bg-gradient-to-br from-brand-500/45 to-iris-500/35 p-3 text-center text-white shadow-[0_10px_30px_-10px_rgb(232_38_94/0.8)] transition-transform active:scale-95"
+          className="group/vibes flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-brand-500/70 bg-gradient-to-br from-brand-500/45 to-iris-500/35 p-3 text-center text-white shadow-[0_10px_30px_-10px_rgb(232_38_94/0.8)] transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-brand-300 hover:shadow-[0_18px_40px_-14px_rgb(232_38_94/0.9)] motion-safe:hover:-translate-y-1 active:scale-95"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 max-sm:h-8 max-sm:w-8">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:group-hover/vibes:rotate-12 motion-safe:group-hover/vibes:scale-110 max-sm:h-8 max-sm:w-8">
             <Sparkle />
           </span>
           <span className="font-display text-sm font-bold leading-tight max-sm:text-xs">
@@ -110,7 +111,7 @@ export function VibesShootStrip({ empty, filled }: { empty: number; filled: numb
           key={i}
           aria-hidden="true"
           className={cn(
-            "flex aspect-[3/4] w-36 shrink-0 snap-start items-end rounded-2xl border-[1.5px] border-dashed border-white/25 bg-black/25 p-2.5 text-[11px] font-semibold text-white/55 max-sm:w-auto sm:w-44",
+            "flex aspect-[3/4] w-36 shrink-0 snap-start items-end rounded-2xl border-[1.5px] border-dashed border-white/25 bg-black/25 p-2.5 text-[11px] font-semibold text-white/55 transition-colors duration-200 peer-hover/vibes:border-brand-400/75 peer-hover/vibes:bg-gradient-to-b peer-hover/vibes:from-brand-500/15 peer-hover/vibes:to-iris-500/10 peer-hover/vibes:text-white/85 max-sm:w-auto sm:w-44",
             i >= 3 && "max-sm:hidden",
           )}
         >
