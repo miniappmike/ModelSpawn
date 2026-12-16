@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CharacterForm } from "@/components/character-form";
 import { ImageSlot } from "@/components/image-slot";
 import { requireUser } from "@/lib/auth";
+import { toolsListed } from "@/lib/listed-characters";
 import { signedUrlMap } from "@/lib/media-urls";
 import { entitlements } from "@/lib/entitlements";
 import { hasOwnAiKey } from "@/lib/daily-limits";
@@ -86,7 +87,9 @@ export default async function EditCharacterPage({
 
   // The marketplace panel is for admins only. The listing data is read with the service role, after this admin check.
   const isAdmin = (await entitlements.planOf(user.id)) === "admin";
-  const [listing, library] = isAdmin ? await Promise.all([loadEditorListing(c.id), loadLookLibrary()]) : [null, null];
+  const [listing, library, inTools] = isAdmin
+    ? await Promise.all([loadEditorListing(c.id), loadLookLibrary(), toolsListed(supabase, user.id).catch(() => [] as string[])])
+    : [null, null, [] as string[]];
   // A draft that was never published doesn't take over her page: Edit is her normal profile. The marketplace panel shows
   // when the person pressed List (?list=1) or the listing is live, reserved, delisted or sold.
   const showListing = isAdmin && (listParam === "1" || (!!listing && listing.status !== "draft"));
@@ -185,6 +188,7 @@ export default async function EditCharacterPage({
           hasAssets={!!c.face_sheet_path || !!c.body_sheet_path || c.reference_paths.length > 0}
           ownImages={ownImages}
           library={library}
+          useInTools={inTools.includes(c.id)}
         />
       )}
 

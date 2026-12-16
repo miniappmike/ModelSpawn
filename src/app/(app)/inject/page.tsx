@@ -6,7 +6,7 @@ import { currentPack } from "@/lib/sheet-pack";
 import { refOptions } from "@/lib/generation-job";
 import { listOutfits } from "@/lib/outfits";
 import { characterAvatars } from "@/lib/character-avatars";
-import { withoutListed } from "@/lib/listed-characters";
+import { menuCharacters } from "@/lib/listed-characters";
 import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Inject" };
@@ -16,7 +16,7 @@ export const maxDuration = 300;
 
 export default async function InjectPage({ searchParams }: { searchParams: Promise<{ character?: string }> }) {
   const { character } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { data } = await supabase
     .from("characters")
     .select("id, name, profile, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths")
@@ -24,8 +24,8 @@ export default async function InjectPage({ searchParams }: { searchParams: Promi
   // Read on its own so the page still works before migration 0010 adds the column.
   const { data: packs } = await supabase.from("characters").select("id, sheet_pack");
   const packOf = new Map((packs ?? []).map((p) => [p.id as string, p.sheet_pack]));
-  // Characters on the marketplace (for sale or sold) aren't in the menus, as on the Characters page.
-  const chars = await withoutListed(data);
+  // Characters on the marketplace (for sale or sold) aren't in the menus, unless "Use her in my tools" is on for her.
+  const chars = await menuCharacters(supabase, user.id, data);
   const photos = await characterAvatars(supabase, chars);
   const characters = chars.map((c) => {
     const refCount = referenceList(c).length;

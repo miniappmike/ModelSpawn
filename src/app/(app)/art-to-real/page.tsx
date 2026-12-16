@@ -3,16 +3,16 @@ import { ArtToReal } from "@/components/art-to-real";
 import { requireUser } from "@/lib/auth";
 import { referenceList } from "@/lib/character-images";
 import { characterAvatars } from "@/lib/character-avatars";
-import { withoutListed } from "@/lib/listed-characters";
+import { menuCharacters } from "@/lib/listed-characters";
 import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Art to Real" };
 
 export default async function ArtToRealPage() {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { data } = await supabase.from("characters").select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths").order("name");
-  // Characters on the marketplace (for sale or sold) aren't in the menus, as on the Characters page.
-  const chars = await withoutListed(data);
+  // Characters on the marketplace (for sale or sold) aren't in the menus, unless "Use her in my tools" is on for her.
+  const chars = await menuCharacters(supabase, user.id, data);
   const photos = await characterAvatars(supabase, chars);
   const characters = chars.map((c) => ({ id: c.id, name: c.name, ready: referenceList(c).length > 0, photo: photos.get(c.id) ?? null }));
   return (

@@ -36,6 +36,7 @@ import type { EditorListing } from "@/lib/marketplace/admin-data";
 import type { LookLibrary, Looks } from "@/lib/marketplace/looks";
 import { LookPicker } from "@/components/marketplace/look-picker";
 import { ListingAvatarPicker } from "@/components/marketplace/listing-avatar-picker";
+import { UseInTools } from "@/components/marketplace/use-in-tools";
 import { savedAgo } from "@/lib/marketplace/view";
 import { listingPath, splitName } from "@/lib/marketplace/slug";
 import {
@@ -81,6 +82,7 @@ export function ListingEditor({
   hasAssets,
   ownImages,
   library,
+  useInTools = false,
 }: {
   characterId: string;
   characterName: string;
@@ -91,6 +93,8 @@ export function ListingEditor({
   ownImages: OwnImage[];
   /** Every look used on a listing so far, with counts (Hair color, Skin tone, Eye color). */
   library: LookLibrary;
+  /** "Use her in my tools" is on: she stays in the admin's own tool menus while listed or sold. */
+  useInTools?: boolean;
 }) {
   const router = useRouter();
   const { toast, show } = useToast();
@@ -148,6 +152,7 @@ export function ListingEditor({
       hasAssets={hasAssets}
       ownImages={ownImages}
       library={library}
+      useInTools={useInTools}
       busy={busy}
       act={act}
       setError={setError}
@@ -165,6 +170,7 @@ function EditorBody({
   hasAssets,
   ownImages,
   library,
+  useInTools,
   busy,
   act,
   setError,
@@ -176,6 +182,7 @@ function EditorBody({
   hasAssets: boolean;
   ownImages: OwnImage[];
   library: LookLibrary;
+  useInTools: boolean;
   busy: boolean;
   act: Act;
   setError: (e: string | undefined) => void;
@@ -279,6 +286,8 @@ function EditorBody({
           />
         )}
       </div>
+      {/* Listed, mid-checkout or sold: she's out of the admin's tool menus unless this is on. */}
+      {(live || listing.status === "reserved" || sold) && <UseInTools characterId={characterId} initial={useInTools} />}
       {listing.status === "delisted" && (
         <p className="text-xs text-neutral-400">She's off the marketplace and back on your Characters page. Press Relist to put her back, or Update listing below to refresh her copy first.</p>
       )}

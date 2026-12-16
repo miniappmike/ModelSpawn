@@ -130,7 +130,7 @@ http.createServer((req, res) => {
       const t = p.slice('/rest/v1/'.length); let rows = tables[t] ?? [];
       const id = u.searchParams.get('id'); if (id && id.startsWith('eq.')) rows = rows.filter((r) => r.id === id.slice(3)); const kq = u.searchParams.get('kind'); if (kq && kq.startsWith('in.(')) { const ks = kq.slice(4, -1).split(','); rows = rows.filter((r) => ks.includes(r.kind)); } const cq = u.searchParams.get('character_id'); if (cq === 'is.null') rows = rows.filter((r) => !r.character_id); else if (cq && cq.startsWith('eq.')) rows = rows.filter((r) => r.character_id === cq.slice(3));
       if (t === 'generations' && u.search.includes('expires_at=gt.')) { const off = Number(u.searchParams.get('offset') || 0); const lim = Number(u.searchParams.get('limit') || 1000); const total = rows.length; rows = rows.slice(off, off + lim); if ((req.headers.prefer || '').includes('count=exact')) { res.writeHead(200, { 'content-type': 'application/json', 'content-range': `${off}-${off + rows.length - 1}/${total}` }); return res.end(JSON.stringify(rows)); } }
-      if (t.startsWith('crm_') || t === 'email_prefs' || t === 'listing_images' || t === 'marketplace_listings') {
+      if (t.startsWith('crm_') || t === 'email_prefs' || t === 'user_settings' || t === 'listing_images' || t === 'marketplace_listings') {
         for (const [k, v] of u.searchParams) {
           if (['select', 'order', 'limit', 'offset', 'id'].includes(k)) continue;
           if (v.startsWith('eq.')) rows = rows.filter((r) => String(r[k]) === v.slice(3));
@@ -141,7 +141,7 @@ http.createServer((req, res) => {
         }
         if (req.method === 'POST') {
           const j = body ? JSON.parse(body) : {}; const list = Array.isArray(j) ? j : [j];
-          const made = list.map((x) => { const key = t === 'crm_rules' ? 'kind' : t === 'email_prefs' || t === 'crm_notes' ? 'user_id' : 'id'; const ex = (tables[t] ??= []).find((r) => key !== 'id' ? r[key] === x[key] : x.id && r.id === x.id); if (ex) return Object.assign(ex, x); const row = { id: require('crypto').randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), status: t === 'crm_blasts' ? 'draft' : undefined, total: 0, sent_count: 0, failed_count: 0, ...x }; tables[t].push(row); return row; });
+          const made = list.map((x) => { const key = t === 'crm_rules' ? 'kind' : t === 'email_prefs' || t === 'user_settings' || t === 'crm_notes' ? 'user_id' : 'id'; const ex = (tables[t] ??= []).find((r) => key !== 'id' ? r[key] === x[key] : x.id && r.id === x.id); if (ex) return Object.assign(ex, x); const row = { id: require('crypto').randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), status: t === 'crm_blasts' ? 'draft' : undefined, total: 0, sent_count: 0, failed_count: 0, ...x }; tables[t].push(row); return row; });
           if ((req.headers.accept || '').includes('vnd.pgrst.object')) return send(201, made[0]);
           return send(201, made);
         }

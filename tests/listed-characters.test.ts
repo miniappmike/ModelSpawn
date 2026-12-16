@@ -24,7 +24,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-import { withoutListed } from "@/lib/listed-characters";
+import { toolsListedOf, withoutListed } from "@/lib/listed-characters";
 
 const rows = [{ id: "greta" }, { id: "nova" }, { id: "mila" }];
 
@@ -52,5 +52,18 @@ describe("withoutListed", () => {
     expect(await withoutListed(rows)).toEqual(rows);
     throws = true;
     expect(await withoutListed(rows)).toEqual(rows);
+  });
+
+  it("keeps listed characters the admin switched on for their tools", async () => {
+    answer = { data: [{ source_character_id: "greta" }, { source_character_id: "mila" }], error: null };
+    expect(await withoutListed(rows, ["greta"])).toEqual([{ id: "greta" }, { id: "nova" }]);
+  });
+});
+
+describe("toolsListedOf", () => {
+  it("reads only the ids in the setting", () => {
+    expect(toolsListedOf({ toolsListed: ["greta", 4, null, "mila"] })).toEqual(["greta", "mila"]);
+    expect(toolsListedOf({})).toEqual([]);
+    expect(toolsListedOf(null)).toEqual([]);
   });
 });
