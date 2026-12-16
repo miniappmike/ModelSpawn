@@ -4,11 +4,11 @@ import { UserFacingError } from "@/lib/errors";
 import type { InjectMeta } from "@/lib/inject-meta";
 import { isOwnPath } from "@/lib/uploads";
 import { referencesFor } from "@/lib/character-images";
-import { currentPack, ensureSheetPack, selectCharacter } from "@/lib/sheet-pack";
+import { currentPack, ensureSheetPack, selectCharacter, tattooedOf } from "@/lib/sheet-pack";
 import { getUserTextClient, withDeclineFallback } from "@/lib/ai/text-client";
 import { clampTags, fitCrops, condenseTask, framePrompt, sceneCondenseTask, sheetLines, lockRefs, modelFamily, outfitLock, type RefSet, type SheetPack } from "@/lib/ai/prompts/identity";
 import { fence, OVERLAY_RULE } from "@/lib/ai/prompts/rules";
-import { marksLine } from "@/lib/ai/prompts/lean";
+import { marksLine, noTattoos } from "@/lib/ai/prompts/lean";
 import { directorEditPrompt } from "@/lib/ai/prompts/director-edit";
 import { phoneWriterRule } from "@/lib/ai/prompts/phone";
 import { loadPhone } from "@/lib/character-phone";
@@ -300,12 +300,28 @@ export async function buildJob(
   request: JobRequest,
   opts: { model: string; max: number; forQuote?: boolean },
 ): Promise<BuiltJob> {
-  const job = await buildJobBase(supabase, userId, request, opts);
+  const job = await withoutTattooWords(supabase, request, await buildJobBase(supabase, userId, request, opts));
   // "X references" on any other generation: her X Reference photos go last. Inject prompts and Direct swap add them
   // themselves (before any shortening), and a sheet or group photo isn't made from one character's references.
   const own = (request.kind === "inject" && !request.meta?.direct) || request.kind === "direct_swap";
   if (!request.meta?.xref || own || !request.characterId || request.kind === "reference_sheet" || request.kind === "group_photo") return job;
   return withXRefs(supabase, { id: request.characterId } as JobCharacter, job, request.meta, opts.max);
+}
+
+/**
+ * The owner's rule: unless her tattoo setting is on, her prompt never says "tattoo" (naming them, even "no tattoos",
+ * made the image model add some). A group photo keeps the word only if one of them is set as tattooed. A reference
+ * sheet follows its own "Keep her tattoos" box instead.
+ */
+async function withoutTattooWords(supabase: SupabaseClient, request: JobRequest, job: BuiltJob): Promise<BuiltJob> {
+  if (request.kind === "reference_sheet" || !/tattoo/i.test(job.prompt)) return job;
+  // The person's own words (an Edit or a Director direction) that ask about a tattoo are theirs to keep.
+  if ((request.kind === "edit" || request.meta?.direct) && /tattoo/i.test(request.prompt)) return job;
+  const ids = request.kind === "group_photo" ? [...new Set(request.meta?.group ?? [])] : request.characterId ? [request.characterId] : [];
+  if (!ids.length) return job;
+  const packs = await Promise.all(ids.map((id) => selectCharacter<{ sheet_pack?: unknown }>(supabase, id, "id, sheet_pack")));
+  if (packs.some((p) => tattooedOf(p?.sheet_pack))) return job;
+  return { ...job, prompt: noTattoos(job.prompt) };
 }
 
 async function buildJobBase(

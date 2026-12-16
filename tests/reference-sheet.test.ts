@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 
-const h = vi.hoisted(() => ({ enforceRateLimit: vi.fn(async () => {}) }));
+const h = vi.hoisted(() => ({ enforceRateLimit: vi.fn(async () => {}), setTattooed: vi.fn(async (..._a: unknown[]) => true) }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/ratelimit", () => ({ enforceRateLimit: h.enforceRateLimit }));
 vi.mock("@/lib/generation", () => ({ GENERATIONS_BUCKET: "generations" }));
+vi.mock("@/lib/sheet-pack", () => ({ setTattooed: h.setTattooed }));
 
 import { sheetPrompts, tuneLine } from "@/lib/ai/prompts/sheets";
 import { SHEET_ASPECT_RATIO } from "@/lib/sheet-options";
@@ -145,7 +146,7 @@ async function setup(opts: Opts = {}) {
 
 const save = (supabase: never, over: Record<string, unknown> = {}) => attachGeneratedSheet(supabase, user, { generationId: G, characterId: C, slot: "face_sheet", ...over } as never);
 
-beforeEach(() => h.enforceRateLimit.mockClear());
+beforeEach(() => (h.enforceRateLimit.mockClear(), h.setTattooed.mockClear()));
 
 describe("attachGeneratedSheet", () => {
   it("copies the finished sheet into the character's own storage and makes it the face sheet", async () => {
@@ -166,6 +167,19 @@ describe("attachGeneratedSheet", () => {
     expect(saved.path).toBe(up.path);
     expect(saved.url).toBe(`https://signed.test/character-media/${up.path}`);
     expect(h.enforceRateLimit).toHaveBeenCalledWith(U, "sheet-save", 20, 60);
+  });
+
+  it("saves her tattoo setting from the sheet's \"Keep her tattoos\" box", async () => {
+    const withBox = (tattoos?: boolean) => ({ id: G, kind: "reference_sheet", status: "complete", output_path: `${U}/${G}.png`, expires_at: future(), character_id: C, params: { request: { meta: { sheet: { kind: "body", tattoos } } } } });
+    await save((await setup({ gen: withBox(true) } as never)).supabase, { slot: "body_sheet" });
+    expect(h.setTattooed).toHaveBeenLastCalledWith(expect.anything(), C, true);
+    await save((await setup({ gen: withBox(false) } as never)).supabase, { slot: "body_sheet" });
+    expect(h.setTattooed).toHaveBeenLastCalledWith(expect.anything(), C, false);
+    h.setTattooed.mockClear();
+    // A face sheet only turns it on; an older sheet (no box) leaves it alone.
+    await save((await setup({ gen: withBox(false) } as never)).supabase, { slot: "face_sheet" });
+    await save((await setup()).supabase, { slot: "body_sheet" });
+    expect(h.setTattooed).not.toHaveBeenCalled();
   });
 
   it("replaces the old face sheet file, but only the face sheet", async () => {

@@ -11,6 +11,7 @@ import { featureLabel } from "@/lib/ledger-types";
 import { MORE_NAV } from "@/lib/nav";
 
 const anchors = {
+  tattooed: true,
   hair: "deep auburn red, mid-back length, loose waves",
   face: "oval face, almond-shaped green eyes, small straight nose with a ring in the left nostril, full lips",
   skin: "fair with a warm undertone, freckles across the nose, a small butterfly tattoo on the right hip",

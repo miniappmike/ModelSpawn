@@ -269,7 +269,7 @@ export function likenessFixPrompt(R: FixRefs, fixes: string[], frame: string | u
       `Rebuild only who she is: the woman in @image1 becomes the woman from ${joinTags(tags)}, with her facial structure, hair, skin tone and body proportions, not those of the woman currently in @image1.`,
       who.length > 0 && `Fix in particular: ${who.join("; ")}.`,
       priority("the photo"),
-      tattooLine(block),
+      tattooLine(R.usePack ? R.anchors : null),
     ),
     sentences(keep && `OUTFIT TO KEEP, exactly as @image1 shows it: ${keep}.`, OUTFIT_LOCK, SHEET_CLOTHES_RULE, personOnly(tags, true, sheetOutfit || ""), "Keep the makeup from @image1 and add no tattoos or piercings she lacks."),
     realKeep("@image1"),

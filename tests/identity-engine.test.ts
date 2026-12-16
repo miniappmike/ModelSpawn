@@ -172,6 +172,7 @@ describe("mergeAnalyses and crops", () => {
 });
 
 const anchors: Anchors = {
+  tattooed: true,
   hair: "espresso brown, collarbone length",
   face: "oval face, dark brown almond eyes",
   skin: "light olive, small rose tattoo on left hip",

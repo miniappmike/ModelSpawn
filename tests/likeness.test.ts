@@ -204,7 +204,7 @@ describe("fix jobs", () => {
     const job = fixJob("likeness_fix", c, pack, "gen:u1/g.png", { fixes: ["make her body slimmer"] }, "bytedance/seedream-5.0-pro/edit", 4);
     expect(job.paths).toEqual(["gen:u1/g.png"]);
     expect(job.prompt).toBe(
-      "Make her body slimmer. Her clothes stay the same garments, refitted to her new body. She has no tattoos or piercings: remove them all. Keep her pose, expression, the background, the light and the framing the same.",
+      "Make her body slimmer. Her clothes stay the same garments, refitted to her new body. She has no piercings: remove them all. Keep her pose, expression, the background, the light and the framing the same.",
     );
   });
 
@@ -215,11 +215,14 @@ describe("fix jobs", () => {
     expect(face.prompt).toBe("Change her eyes to blue eyes. Keep everything else in @image1 exactly the same.");
   });
 
-  it("the marks line follows her sheet's words", async () => {
+  it("the marks line follows her tattoo setting and her sheet's piercings", async () => {
     const { marksLine } = await import("@/lib/ai/prompts/lean");
     expect(marksLine(null)).toBe("");
-    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist" })).toBe("She has no piercings: remove every one, and any tattoo that isn't hers.");
-    expect(marksLine({ face: "a septum piercing", skin: "a tattoo on her ribs" })).toBe("Remove any tattoo or piercing that isn't hers.");
+    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist", tattooed: true })).toBe("She has no piercings: remove every one, and any tattoo that isn't hers.");
+    expect(marksLine({ face: "a septum piercing", skin: "a tattoo on her ribs", tattooed: true })).toBe("Remove any tattoo or piercing that isn't hers.");
+    // Not set as tattooed: the word never appears, whatever the reading says.
+    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist" })).toBe("She has no piercings: remove them all.");
+    expect(marksLine({ face: "a septum piercing" })).toBe("Remove any piercing that isn't hers.");
   });
 
   it("a likeness fix uses her sheets, or 2 photos without one", () => {
