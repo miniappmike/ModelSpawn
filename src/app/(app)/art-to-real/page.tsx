@@ -8,11 +8,12 @@ import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Art to Real" };
 
-export default async function ArtToRealPage() {
+export default async function ArtToRealPage({ searchParams }: { searchParams: Promise<{ character?: string }> }) {
+  const { character } = await searchParams;
   const { supabase, user } = await requireUser();
   const { data } = await supabase.from("characters").select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths").order("name");
-  // Characters on the marketplace (for sale or sold) aren't in the menus, unless "Use her in my tools" is on for her.
-  const chars = await menuCharacters(supabase, user.id, data);
+  // Characters on the marketplace (for sale or sold) aren't in the menus, except the one opened with ?character= ("Prompt with her").
+  const chars = await menuCharacters(data, character);
   const photos = await characterAvatars(supabase, chars);
   const characters = chars.map((c) => ({ id: c.id, name: c.name, ready: referenceList(c).length > 0, photo: photos.get(c.id) ?? null }));
   return (
@@ -26,7 +27,7 @@ export default async function ArtToRealPage() {
         { title: "Pick a character", body: "Optional. Leave it empty to make the drawn woman real as she is." },
         { title: "Make Real", body: "Each artwork becomes a realistic photo." },
       ]} />
-      <ArtToReal characters={characters} />
+      <ArtToReal characters={characters} initialCharacterId={characters.some((c) => c.id === character) ? character : undefined} />
     </div>
   );
 }

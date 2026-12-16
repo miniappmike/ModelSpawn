@@ -13,8 +13,8 @@ export default async function ReferenceSheetPage({ searchParams }: { searchParam
   const { character } = await searchParams;
   const { supabase, user } = await requireUser();
   const { data } = await supabase.from("characters").select("id, name, profile_photo_path, reference_paths, face_sheet_path, body_sheet_path").order("name");
-  // Characters on the marketplace (for sale or sold) aren't in the menus, unless "Use her in my tools" is on for her.
-  const rows = await menuCharacters(supabase, user.id, data);
+  // Characters on the marketplace (for sale or sold) aren't in the menus, except the one opened with ?character= ("Prompt with her").
+  const rows = await menuCharacters(data, character);
   const [urls, photos] = await Promise.all([signedUrlMap(supabase, rows.flatMap((c) => [c.face_sheet_path, c.body_sheet_path])), characterAvatars(supabase, rows)]);
   const image = (path: string | null) => (path && urls[path] ? { path, url: urls[path] } : null);
   const characters = rows.map((c) => ({ id: c.id, name: c.name, faceSheet: image(c.face_sheet_path), bodySheet: image(c.body_sheet_path), photo: photos.get(c.id) ?? null }));

@@ -27,7 +27,6 @@ import { getUserTextClient } from "@/lib/ai/text-client";
 import { askJson } from "@/lib/ai/json";
 import { listingPitchPrompt, parseListingPitch } from "@/lib/ai/prompts/listing-pitch";
 import { fullName, type CharacterProfile } from "@/lib/characters";
-import { TOOLS_PREF, toolsListedOf } from "@/lib/listed-characters";
 import { holdIsLive, loadListing, mustNotBeSold, revalidateListing as revalidate, savePrice, syncListingSlug, type ListingRow } from "@/lib/marketplace/listing-core";
 
 /**
@@ -502,20 +501,3 @@ export async function setListingCounts(listingId: string, views: number, likes: 
   });
 }
 
-/**
- * "Use her in my tools": keeps a listed character in this admin's own tool menus (Inject, Director, Variants...).
- * Saved in their settings (`toolsListed`), so it stays until switched off. Shoppers and buyers never see it.
- */
-export async function setUseInTools(characterId: string, on: boolean): Promise<Result> {
-  return run(async (adminId) => {
-    const id = parseId(characterId);
-    await loadOwnCharacter(id, adminId);
-    const db = adminClient();
-    const { data } = await db.from("user_settings").select("prefs").eq("user_id", adminId).maybeSingle();
-    const prefs = (data?.prefs as Record<string, unknown> | null) ?? {};
-    const list = toolsListedOf(prefs).filter((x) => x !== id);
-    const { error } = await db.from("user_settings").upsert({ user_id: adminId, prefs: { ...prefs, [TOOLS_PREF]: on ? [...list, id] : list } }, { onConflict: "user_id" });
-    if (error) throw new Error(error.message);
-    return {};
-  });
-}

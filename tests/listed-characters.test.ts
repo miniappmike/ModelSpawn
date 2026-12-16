@@ -24,7 +24,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-import { toolsListedOf, withoutListed } from "@/lib/listed-characters";
+import { menuCharacters, withoutListed } from "@/lib/listed-characters";
 
 const rows = [{ id: "greta" }, { id: "nova" }, { id: "mila" }];
 
@@ -54,16 +54,16 @@ describe("withoutListed", () => {
     expect(await withoutListed(rows)).toEqual(rows);
   });
 
-  it("keeps listed characters the admin switched on for their tools", async () => {
+  it("keeps listed characters the admin opened a tool with", async () => {
     answer = { data: [{ source_character_id: "greta" }, { source_character_id: "mila" }], error: null };
     expect(await withoutListed(rows, ["greta"])).toEqual([{ id: "greta" }, { id: "nova" }]);
   });
 });
 
-describe("toolsListedOf", () => {
-  it("reads only the ids in the setting", () => {
-    expect(toolsListedOf({ toolsListed: ["greta", 4, null, "mila"] })).toEqual(["greta", "mila"]);
-    expect(toolsListedOf({})).toEqual([]);
-    expect(toolsListedOf(null)).toEqual([]);
+describe("menuCharacters", () => {
+  it("keeps only the listed character the page was opened with", async () => {
+    answer = { data: [{ source_character_id: "greta" }, { source_character_id: "mila" }], error: null };
+    expect(await menuCharacters(rows, "mila")).toEqual([{ id: "nova" }, { id: "mila" }]);
+    expect(await menuCharacters(rows)).toEqual([{ id: "nova" }]);
   });
 });

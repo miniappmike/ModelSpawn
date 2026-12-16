@@ -12,14 +12,15 @@ export const metadata = { title: "Variants" };
 // Calls a vision model with several images.
 export const maxDuration = 60;
 
-export default async function VariantsPage() {
+export default async function VariantsPage({ searchParams }: { searchParams: Promise<{ character?: string }> }) {
+  const { character } = await searchParams;
   const { supabase, user } = await requireUser();
   const { data } = await supabase
     .from("characters")
     .select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths")
     .order("name");
-  // Characters on the marketplace (for sale or sold) aren't in the menus, unless "Use her in my tools" is on for her.
-  const chars = await menuCharacters(supabase, user.id, data);
+  // Characters on the marketplace (for sale or sold) aren't in the menus, except the one opened with ?character= ("Prompt with her").
+  const chars = await menuCharacters(data, character);
   const photos = await characterAvatars(supabase, chars);
   const characters = chars.map((c) => ({
     id: c.id,
@@ -39,7 +40,7 @@ export default async function VariantsPage() {
         { title: "Add an image", body: "The photo you want new versions of, plus optional extras for the vibe." },
         { title: "Choose what changes", body: "Write the takes or moments, then generate them one by one or all at once." },
       ]} />
-      {characters.length ? <VariantsTool characters={characters} /> : <CreateCharacterFirst />}
+      {characters.length ? <VariantsTool characters={characters} initialCharacterId={characters.some((c) => c.id === character) ? character : undefined} /> : <CreateCharacterFirst />}
     </div>
   );
 }

@@ -29,7 +29,7 @@ export interface ArtCharacter {
  * Art to Real: an artwork, anime or any non-photo image becomes a realistic photo. Importing one of your characters is
  * optional; with none, the woman in the artwork is made real as she is.
  */
-export function ArtToReal({ characters }: { characters: ArtCharacter[] }) {
+export function ArtToReal({ characters, initialCharacterId }: { characters: ArtCharacter[]; /** Opened with ?character=<id>: start on her. */ initialCharacterId?: string }) {
   const generation = useGeneration();
   const [arts, setArts] = useState<Photo[]>([]);
   // Mirrors `arts` so several files picked in the same moment still respect the limit.
@@ -39,7 +39,7 @@ export function ArtToReal({ characters }: { characters: ArtCharacter[] }) {
   const [runAll, setRunAll] = useState(0);
   const { billing } = useApp();
   // The character, the note and the artworks come back if the phone closes the app (see src/lib/drafts.ts).
-  const [characterId, setCharacterId] = useDraftState("art.character", "", { decode: (v) => (characters.some((c) => c.id === v) ? (v as string) : null) });
+  const [characterId, setCharacterId] = useDraftState("art.character", initialCharacterId ?? "", { skip: !!initialCharacterId, decode: (v) => (characters.some((c) => c.id === v) ? (v as string) : null) });
   const [direction, setDirection] = useDraftState("art.direction", "", { decode: (v) => (typeof v === "string" ? v.slice(0, 600) : null) });
   // The picked files, by artwork id, so they can be kept in the browser and shown again after a reload.
   const files = useRef(new Map<string, File>());

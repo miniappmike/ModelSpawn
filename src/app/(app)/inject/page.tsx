@@ -24,8 +24,8 @@ export default async function InjectPage({ searchParams }: { searchParams: Promi
   // Read on its own so the page still works before migration 0010 adds the column.
   const { data: packs } = await supabase.from("characters").select("id, sheet_pack");
   const packOf = new Map((packs ?? []).map((p) => [p.id as string, p.sheet_pack]));
-  // Characters on the marketplace (for sale or sold) aren't in the menus, unless "Use her in my tools" is on for her.
-  const chars = await menuCharacters(supabase, user.id, data);
+  // Characters on the marketplace (for sale or sold) aren't in the menus, except the one opened with ?character= ("Prompt with her").
+  const chars = await menuCharacters(data, character);
   const photos = await characterAvatars(supabase, chars);
   const characters = chars.map((c) => {
     const refCount = referenceList(c).length;

@@ -15,8 +15,8 @@ export default async function DirectorPage({ searchParams }: { searchParams: Pro
   const { character } = await searchParams;
   const { supabase, user } = await requireUser();
   const { data } = await supabase.from("characters").select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths").order("name");
-  // Characters on the marketplace (for sale or sold) aren't in the menus, unless "Use her in my tools" is on for her.
-  const chars = await menuCharacters(supabase, user.id, data);
+  // Characters on the marketplace (for sale or sold) aren't in the menus, except the one opened with ?character= ("Prompt with her").
+  const chars = await menuCharacters(data, character);
   const photos = await characterAvatars(supabase, chars);
   const characters = chars.map((c) => ({
     id: c.id,
