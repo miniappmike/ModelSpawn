@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { packFiles, selectCharacter } from "@/lib/sheet-pack";
+import { packFiles, selectCharacter, setTattooed } from "@/lib/sheet-pack";
 import { requireUser } from "@/lib/auth";
 import { limitMessage } from "@/lib/limits";
 import { runProfileBuild } from "@/lib/ai/build-profile";
@@ -123,4 +123,17 @@ export async function deleteCharacter(id: string) {
   if (remove.length) await supabase.storage.from(MEDIA_BUCKET).remove(remove);
   revalidatePath("/characters");
   redirect("/characters");
+}
+
+/**
+ * The "She has tattoos" box on her page. Only with it on do her image prompts mention tattoos (copied from her sheets);
+ * off, the word never appears. Also set when her body sheet is made with "Keep her tattoos".
+ */
+export async function setCharacterTattoos(id: string, on: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (typeof id !== "string" || typeof on !== "boolean") return { ok: false, error: "That request wasn't valid." };
+  const { supabase } = await requireUser();
+  // RLS limits the read and the update to her owner's own characters.
+  if (!(await setTattooed(supabase, id, on))) return { ok: false, error: "Couldn't save that. Try again." };
+  revalidatePath(`/characters/${id}`);
+  return { ok: true };
 }

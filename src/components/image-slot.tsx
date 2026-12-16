@@ -52,6 +52,7 @@ export function ImageSlot({
   max = 1,
   hint,
   tail,
+  footer,
 }: {
   label: string;
   slot: Exclude<UploadSlot, "target">;
@@ -64,6 +65,8 @@ export function ImageSlot({
   hint?: string;
   /** Shown after the photos (and the Drop more tile), such as the Vibes shoot tile on her reference photos. */
   tail?: React.ReactNode;
+  /** Shown at the bottom of the box, such as the "She has tattoos" checkbox on her body sheet. */
+  footer?: React.ReactNode;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -336,6 +339,7 @@ export function ImageSlot({
         </div>
       )}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+      {footer}
       {queue.cropper}
       {cropping && (
         <PhotoCropper
