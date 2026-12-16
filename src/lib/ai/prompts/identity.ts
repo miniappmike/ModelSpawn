@@ -14,6 +14,11 @@ export type Box = [number, number, number, number];
 export type CropKind = "front" | "faces" | "side" | "body";
 
 export interface Anchors {
+  /**
+   * The owner's setting: true only when she was built with "Keep her tattoos" ticked, or it was turned on on her page.
+   * Without it she gets no tattoo wording, whatever the sheet reading says (a reading can misread "no tattoos").
+   */
+  tattooed?: boolean;
   hair?: string;
   face?: string;
   skin?: string;
@@ -398,7 +403,7 @@ export function framePrompt(
     ox.realism === false ? "Keep the look, light and style described above." : sentences(QUALITY_SHADING_MATCH, !hasQualityLine(t) && REALISM_FIX.quality),
     !/gibberish|garbled/i.test(t) && TEXT_SHORT,
   );
-  return paragraphs(head, block, sentences(priority(), tattooLine(block), bareLine(R.anchors)), t, tail);
+  return paragraphs(head, block, sentences(priority(), tattooLine(R.anchors), bareLine(R.anchors)), t, tail);
 }
 
 /** What a photo edit may change; everything else in the target is kept. */
@@ -432,7 +437,7 @@ export function swapCore(R: RefSet, o: { who?: string; frame?: string; keep: str
       refRoles(R, tags),
     ),
     block,
-    sentences(priority("the photo"), "Her body replaces the original person's completely, with none of that person's tattoos, piercings or marks.", tattooLine(block)),
+    sentences(priority("the photo"), "Her body replaces the original person's completely, with none of that person's tattoos, piercings or marks.", tattooLine(R.anchors)),
     sentences(ch && `Change: ${ch.replace(/\.?$/, ".")}`, o.poseChanges && "Adjust the framing only as much as the new pose needs.", wear, personOnly(tags, sheet, R.anchors?.sheetOutfit)),
     sentences(realKeep("@image1"), "A drawing or render becomes a real photograph, and garbled text becomes short, clean wording.", o.clean && OVERLAY_RULE),
   );

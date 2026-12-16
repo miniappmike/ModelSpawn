@@ -132,7 +132,7 @@ export function ugcPrompt(R: RefSet, products: number, p: UgcProduct, shot: UgcS
       `${joinTags(prodTags)} ${prodTags.length > 1 ? "show the product (the same product in each)" : "is the product"}${product ? `: ${product}` : ""}. Keep its shape, colours, materials, logo and printed text exactly${label ? `, reading "${label}"` : ""}, at its real size.`,
     ),
     block,
-    sentences(priority(), tattooLine(block), bareLine(R.anchors)),
+    sentences(priority(), tattooLine(R.anchors), bareLine(R.anchors)),
     sentences(`She ${action}, the product clearly visible and in focus.`, scene, cameraLine(camera)),
     sentences(outfit ? `She wears ${p.worn ? "the product with " : ""}${outfit}.` : "Her clothes suit the scene.", personOnly(refTags, sheet, R.anchors?.sheetOutfit)),
     REAL_NEW,

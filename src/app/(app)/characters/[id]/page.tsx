@@ -13,7 +13,8 @@ import { PROFILE_BUILD_CREDITS } from "@/lib/plans";
 import { FREE_LIMITS } from "@/lib/limits";
 import { referenceList } from "@/lib/character-images";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
-import { selectCharacter } from "@/lib/sheet-pack";
+import { selectCharacter, tattooedOf } from "@/lib/sheet-pack";
+import { TattooToggle } from "@/components/tattoo-toggle";
 import { MAX_X_REFERENCES } from "@/lib/reference-limits";
 import { fullName, type CharacterProfile } from "@/lib/characters";
 import { isUuid } from "@/lib/marketplace/slug";
@@ -195,7 +196,7 @@ export default async function EditCharacterPage({
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
               <ImageSlot label="Profile photo" slot="profile_photo" characterId={c.id} images={imgs([c.profile_photo_path])} hint="Display only, never sent to an AI model." />
               <ImageSlot label="Face sheet" slot="face_sheet" characterId={c.id} images={imgs([c.face_sheet_path])} hint="Her face from several angles." />
-              <ImageSlot label="Body sheet" slot="body_sheet" characterId={c.id} images={imgs([c.body_sheet_path])} hint="Front, back and side." />
+              <ImageSlot label="Body sheet" slot="body_sheet" characterId={c.id} images={imgs([c.body_sheet_path])} hint="Front, back and side." footer={<TattooToggle characterId={c.id} initial={tattooedOf(c.sheet_pack)} />} />
             </div>
             {(!c.face_sheet_path || !c.body_sheet_path) && (
               <p className="text-sm text-neutral-400">

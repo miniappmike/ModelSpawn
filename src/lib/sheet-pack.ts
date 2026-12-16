@@ -31,13 +31,34 @@ const RETRY_AFTER_MS = 10 * 60_000;
 /** Which sheets a pack was read from. New uploads get new paths, so a changed sheet changes this. */
 export const packSig = (c: Pick<PackCharacter, "face_sheet_path" | "body_sheet_path">) => `${c.body_sheet_path ?? ""}|${c.face_sheet_path ?? ""}`;
 
-type Stored = SheetPack | { v: number; sig: string; failed: true; at: string };
+/**
+ * `tattooed` is the owner's tattoo setting ("Keep her tattoos" when her sheet was made, or the box on her page). It
+ * lives on the stored pack so it needs no new column, and is carried over every rebuild.
+ */
+type Stored = (SheetPack | { v: number; sig: string; failed: true; at: string } | { v?: undefined }) & { tattooed?: boolean };
 
-/** The character's saved pack, if it was read from her current sheets. */
+/** The owner's tattoo setting from a stored pack (false when never set). */
+export const tattooedOf = (pack: unknown) => (pack as Stored | null | undefined)?.tattooed === true;
+
+/** The character's saved pack, if it was read from her current sheets. Her tattoo setting is put on its anchors. */
 export function currentPack(c: PackCharacter): SheetPack | null {
   const p = c.sheet_pack as Stored | null | undefined;
-  if (!p || p.v !== PACK_V || p.sig !== packSig(c) || "failed" in p) return null;
-  return Array.isArray(p.crops) ? p : null;
+  if (!p || p.v !== PACK_V || !("sig" in p) || p.sig !== packSig(c) || "failed" in p) return null;
+  if (!("crops" in p) || !Array.isArray(p.crops)) return null;
+  return { ...p, anchors: { ...p.anchors, tattooed: p.tattooed === true } };
+}
+
+/**
+ * Saves the owner's tattoo setting on her stored pack, keeping the rest. A missing pack becomes just the setting (it
+ * isn't a usable pack, so the next generation reads her sheets and carries the setting over).
+ */
+export async function setTattooed(supabase: SupabaseClient, characterId: string, on: boolean): Promise<boolean> {
+  const { data, error } = await supabase.from("characters").select("id, sheet_pack").eq("id", characterId).maybeSingle();
+  if (error || !data) return false;
+  const old = (data as { sheet_pack?: unknown }).sheet_pack;
+  const next = old && typeof old === "object" ? { ...(old as object), tattooed: on } : { tattooed: on };
+  const { data: saved, error: e2 } = await supabase.from("characters").update({ sheet_pack: next }).eq("id", characterId).select("id");
+  return !e2 && !!saved?.length;
 }
 
 const busy = new Map<string, Promise<SheetPack | null>>();
@@ -61,7 +82,7 @@ export async function ensureSheetPack(supabase: SupabaseClient, userId: string, 
   if (have) return have;
   const stored = c.sheet_pack as Stored | null | undefined;
   const sig = packSig(c);
-  if (!opts.force && stored && "failed" in stored && stored.v === PACK_V && stored.sig === sig && Date.now() - Date.parse(stored.at) < RETRY_AFTER_MS) return null;
+  if (!opts.force && stored && "failed" in stored && stored.v === PACK_V && "sig" in stored && stored.sig === sig && Date.now() - Date.parse(stored.at) < RETRY_AFTER_MS) return null;
 
   const key = `${c.id}:${sig}`;
   let job = busy.get(key);
@@ -122,7 +143,8 @@ async function buildPack(supabase: SupabaseClient, userId: string, c: PackCharac
       crops.push({ kind: plan.kind, role: plan.role, path });
     }
 
-    const pack: SheetPack = { ...merged, v: PACK_V, sig, crops, at: new Date().toISOString() };
+    const tattooed = tattooedOf(c.sheet_pack);
+    const pack: SheetPack & { tattooed: boolean } = { ...merged, v: PACK_V, sig, crops, at: new Date().toISOString(), tattooed };
     // Saved only if the sheets are still the ones that were read.
     let q = supabase.from("characters").update({ sheet_pack: pack }).eq("id", c.id);
     q = c.face_sheet_path ? q.eq("face_sheet_path", c.face_sheet_path) : q.is("face_sheet_path", null);
@@ -130,13 +152,13 @@ async function buildPack(supabase: SupabaseClient, userId: string, c: PackCharac
     const { data: saved, error } = await q.select("id");
     if (error || !saved?.length) throw new Error("The sheets changed while they were being read");
     await removePackFiles(supabase, userId, c.sheet_pack);
-    return pack;
+    return { ...pack, anchors: { ...pack.anchors, tattooed } };
   } catch {
     if (created.length) await supabase.storage.from(MEDIA_BUCKET).remove(created);
     // Remembered so every generation doesn't pay to read a sheet that can't be read; tried again later.
     await supabase
       .from("characters")
-      .update({ sheet_pack: { v: PACK_V, sig, failed: true, at: new Date().toISOString() } })
+      .update({ sheet_pack: { v: PACK_V, sig, failed: true, at: new Date().toISOString(), tattooed: tattooedOf(c.sheet_pack) } })
       .eq("id", c.id);
     await removePackFiles(supabase, userId, c.sheet_pack);
     return null;

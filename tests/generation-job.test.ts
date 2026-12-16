@@ -49,7 +49,8 @@ describe("injectJob", () => {
     // The outfit is refitted, never in the keep list (keeping it exactly held the original person's figure).
     expect(job.prompt).toContain("Keep everything else in @image3 exactly: background, light, camera angle, framing, image quality.");
     expect(job.prompt).toContain("She wears the same clothes, refitted to her new body.");
-    expect(job.prompt).toContain("She has no tattoos or piercings: remove them all.");
+    expect(job.prompt).toContain("She has no piercings: remove them all.");
+    expect(job.prompt).not.toMatch(/tattoo/i);
     // Her body in words, and the figure redrawn to it (edit models otherwise swap only the face).
     expect(job.prompt).toContain("HER BODY (from @image2): wide hips.");
     expect(job.prompt).toContain("Reshape the figure in @image3 to @image2's size and curves wherever they differ");

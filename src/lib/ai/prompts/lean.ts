@@ -8,7 +8,8 @@
  *   5. one outfit guard and one realism line.
  * Pure, so the server and the tests share it.
  */
-import { joinTags } from "./rules";
+import { joinTags, MODS_RULE as MODS_SHORT, SKIN_ART_RULE as SKIN_ART_SHORT_RULE, SKIN_ART_SHORT } from "./rules";
+import { MODS_RULE, SKIN_ART_RULE } from "./rules-full";
 import type { Anchors } from "./identity";
 
 export const BODY_PARTS = "body proportions (bust, waist, hips, glutes, thighs, shoulders)";
@@ -20,8 +21,9 @@ const BODY_KINDS = new Set(["body", "side"]);
 export const isSheetKind = (k: string | undefined) => !!k && (FACE_KINDS.has(k) || BODY_KINDS.has(k));
 
 /**
- * Whether her sheet reading mentions tattoos or piercings. null without a reading (nothing is known). The words come
- * from her own sheets, so with none there she has none.
+ * Whether she has tattoos or piercings. null without a reading (nothing is known). Tattoos come only from the owner's
+ * setting (`tattooed`: "Keep her tattoos" when she was built, or the box on her page), never from the reading's words.
+ * Piercings come from the reading: with none there she has none.
  */
 const PIERCED = /piercing|pierced|septum|nose (?:ring|stud|hoop)|nostril (?:ring|stud|hoop)|(?:ring|stud|hoop) in (?:the |her )?(?:left |right )?(?:nostril|nose|lip|eyebrow|brow|navel|belly button)|navel (?:ring|bar)|belly (?:button )?ring|lip ring|eyebrow ring|labret|earrings?|ear studs?|helix/i;
 const NEGATED = /\b(?:no|not|none|never|nor|without|free|lacks?|lacking|zero|clear of|unpierced|un-?tattooed)\b|tattoo-free|piercing-free/i;
@@ -38,13 +40,10 @@ export function affirmed(text: string): string {
     .join(", ");
 }
 
-/** True when the text says she has a tattoo (not just "no tattoos"). */
-export const hasTattoo = (text: string) => /tattoo/i.test(affirmed(text));
-
 export function marksOf(a: Anchors | null | undefined): { tattoo: boolean; pierced: boolean } | null {
   if (!a) return null;
   const text = affirmed([a.face, a.skin, a.upper, a.mid, a.legs].filter(Boolean).join(". "));
-  return { tattoo: /tattoo/i.test(text), pierced: PIERCED.test(text) };
+  return { tattoo: a.tattooed === true, pierced: PIERCED.test(text) };
 }
 
 /**
@@ -79,8 +78,8 @@ export function refRoles(R: { roles: string[]; kinds: string[]; anchors?: Anchor
 export function bareLine(a: Anchors | null | undefined): string {
   const m = marksOf(a);
   if (!m || (m.tattoo && m.pierced)) return "";
-  if (!m.tattoo && !m.pierced) return "Her skin is clear and free of tattoos, and her ears, nose, lips, brows and navel are unpierced.";
-  return m.pierced ? "Her skin is clear and free of tattoos." : "Her ears, nose, lips, brows and navel are unpierced.";
+  // A tattoo-free model's prompt never says "tattoo", even "no tattoos": naming them made the image model add some.
+  return m.pierced ? "" : "Her ears, nose, lips, brows and navel are unpierced.";
 }
 
 const MARK_WORDS = /\b(?:tattoo|tattooed|tattoos|piercings?|pierced|septum|nose (?:ring|stud)|navel (?:ring|bar)|belly (?:ring|button ring)|lip ring|eyebrow ring|labret|ear cuffs?|earrings? up the ear|helix)\b/i;
@@ -156,7 +155,9 @@ export function identityBlock(a: Anchors | null | undefined, frame?: string): st
   if (!a) return "";
   const v = inFrame(frame);
   const build = [v.upper && clip(a.upper, 110), v.mid && clip(a.mid, 110), v.legs && clip(a.legs, 90)].filter(Boolean).join("; ");
-  const parts = [v.face && a.face && `Face: ${clip(a.face, 200)}.`, v.hair && a.hair && `Hair: ${clip(a.hair, 140)}.`, a.skin && `Skin: ${clip(a.skin, 170)}.`, build && `Build: ${build}.`].filter(Boolean);
+  // Without the tattoo setting, any tattoo the reading names is left out of her skin, so the block can't ask for one.
+  const skin = a.tattooed ? a.skin : marksScrub(a.skin || "", a).replace(/^[\s,.;]+/, "");
+  const parts = [v.face && a.face && `Face: ${clip(a.face, 200)}.`, v.hair && a.hair && `Hair: ${clip(a.hair, 140)}.`, skin && `Skin: ${clip(skin, 170)}.`, build && `Build: ${build}.`].filter(Boolean);
   return parts.length ? `HER LOOK (fixed, the same in every image): ${parts.join(" ")}` : "";
 }
 
@@ -173,15 +174,16 @@ export function marksLine(a: Anchors | null | undefined): string {
   const m = marksOf(a);
   if (!m) return "";
   const { tattoo, pierced } = m;
-  if (!tattoo && !pierced) return "She has no tattoos or piercings: remove them all.";
-  if (!tattoo) return "She has no tattoos: remove every one from her skin, and any piercing that isn't hers.";
+  // Without her tattoo setting the word is never written (see noTattoos); her skin is described as clear instead.
+  if (!tattoo && !pierced) return "She has no piercings: remove them all.";
+  if (!tattoo) return "Remove any piercing that isn't hers.";
   if (!pierced) return "She has no piercings: remove every one, and any tattoo that isn't hers.";
   return "Remove any tattoo or piercing that isn't hers.";
 }
 
-/** Her tattoos, when her identity block says she has any ("no tattoos" doesn't count): copied exactly from her sheets, and only on bare skin. */
-export const tattooLine = (block: string) =>
-  hasTattoo(block) ? "Copy her tattoos exactly as they appear on her reference sheets, with the same design, size and placement; they show only on bare skin, never on clothing." : "";
+/** Her tattoos, only when the owner set her as tattooed: copied exactly from her sheets, and only on bare skin. */
+export const tattooLine = (a: Anchors | null | undefined) =>
+  marksOf(a)?.tattoo ? "Copy her tattoos exactly as they appear on her reference sheets, with the same design, size and placement; they show only on bare skin, never on clothing." : "";
 
 /** Only the person comes from her references, never the sheet itself or what she wears in it. */
 export function personOnly(refs: string[], sheet: boolean, sheetOutfit?: string): string {
@@ -204,3 +206,41 @@ export const REAL_NEW =
 export const paragraphs = (...p: (string | false | null | undefined)[]) => p.filter((x): x is string => !!x && !!x.trim()).join("\n\n");
 /** Joins sentences, dropping empty ones. */
 export const sentences = (...p: (string | false | null | undefined)[]) => p.filter((x): x is string => !!x && !!x.trim()).join(" ");
+
+/**
+ * The owner's rule: when she isn't set as tattooed, the image prompt never contains the word "tattoo" (even "no
+ * tattoos" made the image model add some). Run on every finished prompt for such a model: the fixed tattoo rules come
+ * out whole, "tattoos" is taken out of lists ("tattoos, piercings or marks" -> "piercings or marks"), and any other
+ * clause that still names one is dropped.
+ */
+export function noTattoos(text: string): string {
+  if (!/tattoo/i.test(text)) return text;
+  let t = text;
+  const bodyMods = (rule: string, skinArt: string) => rule.slice(0, rule.length - skinArt.length).trim();
+  for (const [whole, keep] of [
+    [MODS_RULE, bodyMods(MODS_RULE, SKIN_ART_RULE)],
+    [MODS_SHORT, bodyMods(MODS_SHORT, SKIN_ART_SHORT_RULE)],
+  ] as const)
+    t = t.split(whole).join(keep);
+  for (const r of [SKIN_ART_RULE, SKIN_ART_SHORT_RULE, SKIN_ART_SHORT]) t = t.split(r).join("");
+  t = t
+    .replace(/\b(?:no|any)\s+(?:visible\s+|other\s+)?tattoos?\s*,\s*(?=(?:no|any)\b)/gi, "")
+    .replace(/\b(?:tattoos?|tattooed)\s*(?:,\s*(?:or\s+|and\s+)?|\s+or\s+|\s+and\s+|\/\s*)(?=[a-z])/gi, "")
+    .replace(/(?:,\s*(?:or\s+|and\s+)?|\s+or\s+|\s+and\s+|\s*\/\s*)(?:any\s+|her\s+)?(?:tattoos?|tattooed)\b/gi, "");
+  t = t
+    .split("\n")
+    .map((line) =>
+      line
+        .split(/(?<=[.!?])\s+/)
+        .map((sentence) => {
+          if (!/tattoo/i.test(sentence)) return sentence;
+          const end = /[.!?]$/.test(sentence) ? sentence.slice(-1) : "";
+          const kept = sentence.replace(/[.!?]$/, "").split(/,\s+|;\s+/).filter((c) => !/tattoo/i.test(c));
+          return kept.length ? kept.join(", ") + end : "";
+        })
+        .filter(Boolean)
+        .join(" "),
+    )
+    .join("\n");
+  return t.replace(/[ \t]{2,}/g, " ").replace(/ +([.,;:])/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+}

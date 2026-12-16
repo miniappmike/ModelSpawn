@@ -6,9 +6,16 @@ import { GENERATIONS_BUCKET, type Actor } from "@/lib/generation";
 import { MEDIA_BUCKET, stripAndNormalize } from "@/lib/images";
 import { timeLeft } from "@/lib/retention";
 import { finalPath, isOwnPath } from "@/lib/uploads";
+import { setTattooed } from "@/lib/sheet-pack";
 
 export const SHEET_SLOTS = ["face_sheet", "body_sheet"] as const;
 export type SheetSlot = (typeof SHEET_SLOTS)[number];
+
+/** The "Keep her tattoos" box a sheet was made with; undefined for older sheets made before the box. */
+export function sheetTattoos(params: unknown): boolean | undefined {
+  const t = (params as { request?: { meta?: { sheet?: { tattoos?: unknown } } } } | null)?.request?.meta?.sheet?.tattoos;
+  return typeof t === "boolean" ? t : undefined;
+}
 
 const COLUMN = { face_sheet: "face_sheet_path", body_sheet: "body_sheet_path" } as const;
 
@@ -24,7 +31,7 @@ export async function attachGeneratedSheet(
 
   const { data: gen } = await supabase
     .from("generations")
-    .select("id, kind, status, output_path, expires_at, character_id")
+    .select("id, kind, status, output_path, expires_at, character_id, params")
     .eq("id", input.generationId)
     .maybeSingle();
   if (!gen || gen.kind !== "reference_sheet") throw new UserFacingError("That sheet couldn't be found.");
@@ -58,6 +65,9 @@ export async function attachGeneratedSheet(
   }
 
   if (previous && previous !== path && isOwnPath(user.id, previous)) await media.remove([previous]);
+  // "Keep her tattoos": a body sheet sets her tattoo setting either way; a face sheet only turns it on.
+  const tattoos = sheetTattoos(gen.params);
+  if (tattoos === true || (tattoos === false && input.slot === "body_sheet")) await setTattooed(supabase, input.characterId, tattoos);
   const { data: signed } = await media.createSignedUrl(path, 3600);
   return { path, url: signed?.signedUrl ?? "" };
 }

@@ -69,7 +69,9 @@ const character = (extra: Record<string, unknown> = {}) => ({ id: "c1", face_she
 describe("currentPack", () => {
   it("is the saved pack only when it was read from her current sheets at the current version", () => {
     const pack = { v: PACK_V, sig: packSig(character()), crops: [] };
-    expect(currentPack(character({ sheet_pack: pack }))).toBe(pack);
+    expect(currentPack(character({ sheet_pack: pack }))).toEqual({ ...pack, anchors: { tattooed: false } });
+    expect(currentPack(character({ sheet_pack: { ...pack, tattooed: true } }))?.anchors.tattooed).toBe(true);
+    expect(currentPack(character({ sheet_pack: { tattooed: true } }))).toBeNull();
     expect(currentPack(character({ sheet_pack: { ...pack, v: 2 } }))).toBeNull();
     expect(currentPack(character({ sheet_pack: pack, body_sheet_path: `${U}/characters/c1/new.jpg` }))).toBeNull();
     expect(currentPack(character({ sheet_pack: { ...pack, failed: true } }))).toBeNull();
@@ -103,7 +105,9 @@ describe("ensureSheetPack", () => {
     expect(calls.uploads).toHaveLength(4);
     for (const u of calls.uploads) expect(u.path.startsWith(`${U}/characters/c1/pack/`)).toBe(true);
     expect(Math.min(calls.uploads[0].size.width!, calls.uploads[0].size.height!)).toBe(640);
-    expect(calls.updates[0]).toEqual({ sheet_pack: pack });
+    const { anchors: withFlag, ...rest } = pack!;
+    expect(withFlag.tattooed).toBe(false);
+    expect(calls.updates[0]).toEqual({ sheet_pack: { ...rest, anchors: { ...withFlag, tattooed: undefined }, tattooed: false } });
     expect(calls.filters).toEqual(["id=c1", "face_sheet_path is null", `body_sheet_path=${BODY}`]);
     // The old pack's files go; files outside the user's folder are never touched.
     expect(calls.removed).toEqual([`${U}/characters/c1/pack/old.jpg`]);
