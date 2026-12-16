@@ -137,6 +137,14 @@ describe("buildJob", () => {
     expect(sheet.paths).toEqual([`${U}/x.jpg`]);
   });
 
+  it("a body sheet keeps tattoo close-ups after her body photos, out of the body count", async () => {
+    const meta = { sheet: { kind: "body" as const, hasSheet: true, tattoos: true, customTattoos: [{ place: "ribs", design: "a rose", photo: true }] } };
+    const job = await buildJob(userClient(), U, { kind: "reference_sheet", characterId: "c1", extraPaths: [`${U}/f.jpg`, `${U}/b1.jpg`, `${U}/t.jpg`], prompt: "Sheet.", meta }, { model: SEEDREAM, max: 10 });
+    expect(job.paths).toEqual([`${U}/f.jpg`, `${U}/b1.jpg`, `${U}/t.jpg`]);
+    expect(job.prompt).toContain("with her body taken from @image2 (body reference)");
+    expect(job.prompt).toContain("its design copied exactly from @image3");
+  });
+
   it("refuses someone else's images and a missing character", async () => {
     await expect(buildJob(userClient(), U, { kind: "inject", characterId: "c1", extraPaths: [], prompt: "p", meta: { target: "other/t.jpg" } }, { model: SEEDREAM, max: 10 })).rejects.toThrow(/couldn't be used/);
     await expect(buildJob(userClient(), U, { kind: "edit", extraPaths: ["../u1/x.jpg"], prompt: "p" }, { model: SEEDREAM, max: 10 })).rejects.toThrow(/couldn't be used/);
