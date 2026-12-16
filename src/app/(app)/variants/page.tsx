@@ -4,6 +4,7 @@ import { CreateCharacterFirst } from "@/components/inject-tabs";
 import { requireUser } from "@/lib/auth";
 import { referenceList } from "@/lib/character-images";
 import { characterAvatars } from "@/lib/character-avatars";
+import { menuCharacters } from "@/lib/listed-characters";
 import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Variants" };
@@ -11,14 +12,17 @@ export const metadata = { title: "Variants" };
 // Calls a vision model with several images.
 export const maxDuration = 60;
 
-export default async function VariantsPage() {
-  const { supabase } = await requireUser();
+export default async function VariantsPage({ searchParams }: { searchParams: Promise<{ character?: string }> }) {
+  const { character } = await searchParams;
+  const { supabase, user } = await requireUser();
   const { data } = await supabase
     .from("characters")
     .select("id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths")
     .order("name");
-  const photos = await characterAvatars(supabase, data ?? []);
-  const characters = (data ?? []).map((c) => ({
+  // Characters on the marketplace (for sale or sold) aren't in the menus, except the one opened with ?character= ("Prompt with her").
+  const chars = await menuCharacters(data, character);
+  const photos = await characterAvatars(supabase, chars);
+  const characters = chars.map((c) => ({
     id: c.id,
     name: c.name,
     ready: referenceList(c).length > 0,
@@ -36,7 +40,7 @@ export default async function VariantsPage() {
         { title: "Add an image", body: "The photo you want new versions of, plus optional extras for the vibe." },
         { title: "Choose what changes", body: "Write the takes or moments, then generate them one by one or all at once." },
       ]} />
-      {characters.length ? <VariantsTool characters={characters} /> : <CreateCharacterFirst />}
+      {characters.length ? <VariantsTool characters={characters} initialCharacterId={characters.some((c) => c.id === character) ? character : undefined} /> : <CreateCharacterFirst />}
     </div>
   );
 }

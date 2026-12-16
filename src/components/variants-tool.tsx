@@ -99,7 +99,14 @@ interface Result {
 const chip = chipItem;
 const selectClass = "h-10 rounded-lg border border-neutral-700/80 bg-neutral-950/60 px-3 text-sm";
 
-export function VariantsTool({ characters }: { characters: { id: string; name: string; ready: boolean; hasSheet?: boolean; photo?: string | null }[] }) {
+export function VariantsTool({
+  characters,
+  initialCharacterId,
+}: {
+  characters: { id: string; name: string; ready: boolean; hasSheet?: boolean; photo?: string | null }[];
+  /** Opened with ?character=<id>: start on her instead of the saved choice. */
+  initialCharacterId?: string;
+}) {
   const router = useRouter();
   const generation = useGeneration();
   // The choices on this page are drafts: they come back if the phone closes the app (see src/lib/drafts.ts).
@@ -116,7 +123,7 @@ export function VariantsTool({ characters }: { characters: { id: string; name: s
   }, []);
   // What a run makes: Moments made elsewhere are the finished-prompt kind.
   const mode: Mode = tab === "carousel" && elsewhere ? "write" : tab;
-  const [characterId, setCharacterId] = useDraftState("variants.character", "", { decode: (v) => (characters.some((c) => c.id === v) ? (v as string) : null) });
+  const [characterId, setCharacterId] = useDraftState("variants.character", initialCharacterId ?? "", { skip: !!initialCharacterId, decode: (v) => (characters.some((c) => c.id === v) ? (v as string) : null) });
   // Phones: the choices live in a bottom sheet, so the image, her face and the button fit on one screen.
   const [sheet, setSheet] = useState(false);
   const [phone, setPhone] = useState(false);

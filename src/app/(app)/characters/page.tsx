@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { signedUrlMap } from "@/lib/media-urls";
 import { entitlements } from "@/lib/entitlements";
 import { FREE_LIMITS, limitMessage } from "@/lib/limits";
-import { adminClient } from "@/lib/supabase/admin";
+import { withoutListed } from "@/lib/listed-characters";
 import type { CharacterProfile } from "@/lib/characters";
 
 export const metadata = { title: "Characters" };
@@ -25,18 +25,9 @@ export default async function CharactersPage() {
   // Beta Testers have no character limit too, but duplicating stays a Pro feature.
   const [unlimited, unlimitedCharacters] = await Promise.all([entitlements.isUnlimited(user.id), entitlements.hasUnlimitedCharacters(user.id)]);
   const atLimit = !unlimitedCharacters && (allCharacters?.length ?? 0) >= FREE_LIMITS.characters;
-  // An admin's characters that are on the marketplace (live, mid-checkout or sold) live there, not in this grid.
-  let characters = allCharacters;
+  // Characters on the marketplace (live, mid-checkout or sold) live there, not in this grid (only admins can list one).
   const isAdmin = (await entitlements.planOf(user.id)) === "admin";
-  if (allCharacters?.length && isAdmin) {
-    const { data: listed } = await adminClient()
-      .from("marketplace_listings")
-      .select("source_character_id")
-      .in("source_character_id", allCharacters.map((c) => c.id))
-      .in("status", ["available", "reserved", "sold"]);
-    const hidden = new Set((listed ?? []).map((l) => l.source_character_id));
-    characters = allCharacters.filter((c) => !hidden.has(c.id));
-  }
+  const characters = await withoutListed(allCharacters);
   // Up to three thumbnails per card: the reference photos first, then the sheets.
   const thumbs = (c: { reference_paths: string[]; face_sheet_path: string | null; body_sheet_path: string | null }) =>
     [...c.reference_paths, c.face_sheet_path, c.body_sheet_path].filter((p): p is string => !!p).slice(0, 3);

@@ -2,6 +2,7 @@ import { zoneMonthStart } from "@/lib/zone";
 import { viewerTz } from "@/lib/tz-server";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { withoutListed } from "@/lib/listed-characters";
 import { characterAvatars } from "@/lib/character-avatars";
 import { creditBalance } from "@/lib/credits";
 import { loadGenerationState } from "@/lib/generation-access";
@@ -54,7 +55,8 @@ export async function loadDashboard(supabase: SupabaseClient, user: Actor & { em
     marketplaceCounts().catch(() => ({ available: 0, sold: 0 })),
   ]);
 
-  const rows = chars.data ?? [];
+  // Characters on the marketplace (for sale or sold) aren't in this strip, as on the Characters page.
+  const rows = await withoutListed(chars.data);
   const [photos, covers] = await Promise.all([characterAvatars(supabase, rows, "profile"), characterAvatars(supabase, rows, "cover")]);
   const characters: DashCharacter[] = rows.map((c) => ({
     id: c.id,

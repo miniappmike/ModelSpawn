@@ -500,3 +500,4 @@ export async function setListingCounts(listingId: string, views: number, likes: 
     return { views, likes };
   });
 }
+

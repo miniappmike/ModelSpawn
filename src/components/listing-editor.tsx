@@ -36,6 +36,7 @@ import type { EditorListing } from "@/lib/marketplace/admin-data";
 import type { LookLibrary, Looks } from "@/lib/marketplace/looks";
 import { LookPicker } from "@/components/marketplace/look-picker";
 import { ListingAvatarPicker } from "@/components/marketplace/listing-avatar-picker";
+import { PromptWithHer } from "@/components/marketplace/prompt-with-her";
 import { savedAgo } from "@/lib/marketplace/view";
 import { listingPath, splitName } from "@/lib/marketplace/slug";
 import {
@@ -279,6 +280,8 @@ function EditorBody({
           />
         )}
       </div>
+      {/* Listed, mid-checkout or sold: she's out of the admin's tool menus; this opens one with her picked. */}
+      {(live || listing.status === "reserved" || sold) && <PromptWithHer characterId={characterId} />}
       {listing.status === "delisted" && (
         <p className="text-xs text-neutral-400">She's off the marketplace and back on your Characters page. Press Relist to put her back, or Update listing below to refresh her copy first.</p>
       )}
