@@ -34,6 +34,7 @@ import {
   MOMENT_GROUPS,
   DEFAULT_SPICE,
   VARIANT_DIMS,
+  XREF_SPICE,
   isSpice,
   spiceLabel,
   type CarouselTypeId,
@@ -606,7 +607,7 @@ export function VariantsTool({
                   <p className="whitespace-pre-wrap break-words">{item.copy}</p>
                 )}
                 {result.elsewhere ? null : result.mode === "edits" ? (
-                  <GenerateImage prompt={item.copy} characterId={result.characterId} extraPaths={[result.path, ...result.extraPaths]} kind="variant" runSignal={runAll} runDelayMs={staggerDelay(i)} historyId={item.historyId} />
+                  <GenerateImage prompt={item.copy} characterId={result.characterId} extraPaths={[result.path, ...result.extraPaths]} kind="variant" runSignal={runAll} runDelayMs={staggerDelay(i)} historyId={item.historyId} xrefs={result.spice >= XREF_SPICE} />
                 ) : (
                   <GenerateImage
                     prompt={item.slidePrompt as string}
@@ -618,7 +619,7 @@ export function VariantsTool({
                     runDelayMs={staggerDelay(i)}
                     checkLikeness={item.person === "full"}
                     historyId={item.historyId}
-                    xrefs={item.person !== "none"}
+                    xrefs={result.spice >= XREF_SPICE && item.person !== "none"}
                   />
                 )}
               </CardContent>

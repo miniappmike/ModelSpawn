@@ -55,6 +55,8 @@ export const SPICE_LEVELS = [
 export type SpiceLevel = (typeof SPICE_LEVELS)[number]["level"];
 export const DEFAULT_SPICE: SpiceLevel = 1;
 export const MAX_SPICE: SpiceLevel = 4;
+/** From this level up, Generate cards offer her X references. */
+export const XREF_SPICE: SpiceLevel = 3;
 export const isSpice = (v: unknown): v is SpiceLevel => v === 1 || v === 2 || v === 3 || v === 4;
 export const spiceLabel = (n: SpiceLevel) => SPICE_LEVELS.find((s) => s.level === n)!.label;
 
