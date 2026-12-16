@@ -265,7 +265,8 @@ export function ImageViewer() {
   const pinCharacter = info?.pin ?? null;
 
   // Regenerate: runs this image's generation again (same prompt, character, pictures and settings) as a new image
-  // beside it. The images being regenerated, by the original's generation id, so their button shows it's working.
+  // beside it. The images whose regenerate is still starting, by the original's generation id, so their button shows
+  // "Regenerating…" until the new job has started; then it frees up (with a toast) while the new image keeps generating.
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   const setRegen = (id: string, on: boolean) =>
     setRegenerating((cur) => {
@@ -288,6 +289,9 @@ export function ImageViewer() {
       return show(tokenGate(started.error));
     }
     const newId = started.generationId;
+    // The new image has started: free the button so it can be pressed again, and say so.
+    setRegen(original, false);
+    show("New image started. You can regenerate again.");
     // The tray shows it generating (and keeps checking if this gives up), and a reload of the page picks it back up.
     reportGeneration({ ...tray, state: "generating", generationId: newId });
     rememberGeneration({ generationId: newId, key: tray.key, request: `regen:${original}`, path: location.pathname, label: tray.label, prompt: tray.prompt, startedAt: Date.now() });
@@ -299,19 +303,16 @@ export function ImageViewer() {
         if (++errors < 3) continue;
         forgetGeneration(newId);
         reportGeneration({ ...tray, state: "failed", error: status.error });
-        setRegen(original, false);
         return show(status.error);
       }
       errors = 0;
       if (status.state === "failed") {
         forgetGeneration(newId);
         reportGeneration({ ...tray, state: "failed", error: status.error });
-        setRegen(original, false);
         return show(status.error ?? "The new image failed. Nothing more was charged.");
       }
       if (status.state !== "complete") continue;
       reportGeneration({ ...tray, state: "ready", url: status.url, downloadUrl: status.downloadUrl });
-      setRegen(original, false);
       // The new image is the same job run again (same character, same request), so it gets the original's Pin It and
       // Regenerate straight away, without a lookup that can queue behind the page refresh below.
       const known = infoCache.get(original);
@@ -335,7 +336,6 @@ export function ImageViewer() {
     }
     // Still running: the tray keeps checking and shows it when it's ready.
     reportGeneration({ ...tray, state: "generating", generationId: newId, detached: true });
-    setRegen(original, false);
     show("Still working on it. It will show up in the tray and in History when it's ready.");
   }
 
