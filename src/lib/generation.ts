@@ -114,9 +114,11 @@ async function prepareInput(
   userId: string,
   request: GenerationRequest,
   model: string,
-  { forQuote = false } = {},
+  { forQuote = false, exactPrompt }: { forQuote?: boolean; exactPrompt?: string } = {},
 ): Promise<{ prompt: string; imageUrls: string[]; photoEdit: boolean; xrefs: number }> {
-  const job = await buildJob(supabase, userId, request, { model, max: MAX_INPUT_IMAGES, forQuote });
+  // Regenerate sends the exact prompt the image was made with, so nothing is written again: the job is built the way a
+  // price check builds it (no text model; only its pictures are used) and the saved prompt goes instead of its prompt.
+  const job = await buildJob(supabase, userId, request, { model, max: MAX_INPUT_IMAGES, forQuote: forQuote || exactPrompt !== undefined });
   const paths = job.paths;
   if (!paths.length) throw new UserFacingError("Add at least one image.");
   if (paths.length > MAX_INPUT_IMAGES) throw new UserFacingError(`That's too many images (${MAX_INPUT_IMAGES} at most).`);
@@ -130,7 +132,7 @@ async function prepareInput(
   const byPath = new Map([...(m.data ?? []).map((d) => [d.path, d.signedUrl] as const), ...(g.data ?? []).map((d) => [GEN_PREFIX + d.path, d.signedUrl] as const)]);
   const urls = paths.map((p) => byPath.get(p));
   if (m.error || g.error || urls.some((u) => !u)) throw new UserFacingError("Couldn't load one of the images. Try again.");
-  const prompt = await fitPrompt(supabase, userId, job.prompt, paths.length, { forQuote });
+  const prompt = await fitPrompt(supabase, userId, exactPrompt ?? job.prompt, paths.length, { forQuote: forQuote || exactPrompt !== undefined });
   return { prompt, imageUrls: urls as string[], photoEdit: job.photoEdit, xrefs: job.xrefs ?? 0 };
 }
 
@@ -147,7 +149,7 @@ export type StartResult = { generationId: string; free: boolean };
 /** What a generation's row keeps of its request, so the viewer's Regenerate can run it again as it was. */
 export const replayable = ({ clientRef: _ref, ...rest }: GenerationRequest) => rest;
 
-export async function startGeneration(supabase: SupabaseClient, user: Actor, raw: unknown, opts: { regenOf?: string } = {}): Promise<StartResult> {
+export async function startGeneration(supabase: SupabaseClient, user: Actor, raw: unknown, opts: { regenOf?: string; exactPrompt?: string } = {}): Promise<StartResult> {
   const request = parseGenerationRequest(raw);
   // 12 a minute leaves room for "Generate all" on the largest carousel (7 slides) or variant set (8).
   await enforceRateLimit(user.id, "image", 12, 60);
@@ -160,7 +162,7 @@ export async function startGeneration(supabase: SupabaseClient, user: Actor, raw
   const db = adminClient();
   try {
     const resolution = request.resolution;
-    const prepared = await prepareInput(supabase, user.id, request, access.model);
+    const prepared = await prepareInput(supabase, user.id, request, access.model, { exactPrompt: opts.exactPrompt });
     // Credits (and the free plan's daily image cap) are taken only once the request is known to be good.
     // Each X Reference photo sent adds XREF_CREDITS (the provider charges extra for every reference image).
     const tokens = imageTokens(resolution, prepared.xrefs);
@@ -198,6 +200,8 @@ export async function startGeneration(supabase: SupabaseClient, user: Actor, raw
           ...(request.clientRef ? { client_ref: request.clientRef } : {}),
           // The whole request (prompt, character, pictures, options), so Regenerate can run the same job again.
           request: replayable(request),
+          // The exact prompt sent to the image model (Director's row keeps the direction instead), for Regenerate.
+          sent_prompt: prepared.prompt,
           ...(opts.regenOf ? { regenerated_from: opts.regenOf } : {}),
         },
       })
@@ -251,16 +255,27 @@ export async function startGeneration(supabase: SupabaseClient, user: Actor, raw
 }
 
 /**
- * Runs a finished generation again: the same request (prompt, character, pictures, options) as a new job and a new
- * image, charged the way any generation is (the original is untouched). Images made before rows kept their request
- * can't be run again.
+ * Runs a finished generation again: the exact prompt it was sent with, with the same character, pictures and options,
+ * as a new job and a new image, charged the way any generation is (the original is untouched). No text model is
+ * called: nothing is rewritten or condensed. Images made before rows kept their request can't be run again.
  */
 export async function regenerateGeneration(supabase: SupabaseClient, user: Actor, generationId: string, clientRef?: string): Promise<StartResult> {
-  const { data } = await supabase.from("generations").select("id, user_id, params").eq("id", generationId).maybeSingle();
-  const request = (data?.params as { request?: Record<string, unknown> } | null)?.request;
+  const { data } = await supabase.from("generations").select("id, user_id, prompt, params").eq("id", generationId).maybeSingle();
+  const params = data?.params as { request?: Record<string, unknown>; sent_prompt?: string } | null;
+  const request = params?.request;
   if (!data || data.user_id !== user.id) throw new UserFacingError("That image couldn't be found.");
   if (!request) throw new UserFacingError("This image can't be regenerated: it was made before Regenerate was added.");
-  return startGeneration(supabase, user, { ...request, ...(clientRef ? { clientRef } : {}) }, { regenOf: generationId });
+  return startGeneration(supabase, user, { ...request, ...(clientRef ? { clientRef } : {}) }, { regenOf: generationId, exactPrompt: exactPromptOf(data.prompt, params) });
+}
+
+/**
+ * The prompt a generation was sent with. Rows keep it in params.sent_prompt; older rows kept it as their prompt, except
+ * Director images, whose row keeps the person's direction (those few are written again, as before).
+ */
+export function exactPromptOf(prompt: unknown, params: { request?: Record<string, unknown>; sent_prompt?: string } | null): string | undefined {
+  if (typeof params?.sent_prompt === "string" && params.sent_prompt.trim()) return params.sent_prompt;
+  const direct = !!(params?.request?.meta as { direct?: unknown } | undefined)?.direct;
+  return !direct && typeof prompt === "string" && prompt.trim() ? prompt : undefined;
 }
 
 /** The price of a generation, or null when none applies (the free image has no price to show). */

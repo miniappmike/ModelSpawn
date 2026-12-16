@@ -28,6 +28,10 @@ export interface ViewableImage {
 export const SEND_TO_VARIANTS_KEY = "ms.sendToVariants";
 export const SEND_TO_VARIANTS_EVENT = "modelspawn:send-to-variants";
 
+/** The image the viewer's Edit button hands to Director's "Edit a photo" tab (same shape, this tab only). */
+export const SEND_TO_EDIT_KEY = "ms.sendToDirectorEdit";
+export const SEND_TO_EDIT_EVENT = "modelspawn:send-to-director-edit";
+
 /** Opens the full-screen image viewer from anywhere in the app. */
 export function viewImage(image: ViewableImage) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(VIEW_IMAGE_EVENT, { detail: image }));
