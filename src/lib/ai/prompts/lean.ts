@@ -163,7 +163,9 @@ export function marksLine(a: Anchors | null | undefined): string {
 }
 
 /** Tattoos stay on skin: added only when her block mentions one. */
-export const tattooLine = (block: string) => (/tattoo/i.test(block) ? "Her tattoos show only on bare skin, never on clothing." : "");
+/** Her tattoos, when her identity block names any: copied exactly from her sheets, and only on bare skin. */
+export const tattooLine = (block: string) =>
+  /tattoo/i.test(block) ? "Copy her tattoos exactly as they appear on her reference sheets, with the same design, size and placement; they show only on bare skin, never on clothing." : "";
 
 /** Only the person comes from her references, never the sheet itself or what she wears in it. */
 export function personOnly(refs: string[], sheet: boolean, sheetOutfit?: string): string {

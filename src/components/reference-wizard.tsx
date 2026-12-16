@@ -279,7 +279,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   // Sheets saved or made during this visit (null: removed during this visit).
   const [saved, setSaved] = useState<Record<string, { face?: SheetImage | null; body?: SheetImage | null }>>({});
   const [madeFace, setMadeFace] = useState<{ id: string; url: string } | null>(null);
-  const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", gluteSize: "match", gluteShape: "match", cup: "match", blend: false });
+  const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", gluteSize: "match", gluteShape: "match", cup: "match", blend: false, tattoos: false });
 
   const character = list.find((c) => c.id === characterId) ?? null;
   const isNew = !character;
@@ -320,6 +320,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
     ...(opts.gluteShape !== "match" ? { gluteShape: opts.gluteShape } : {}),
     ...(opts.cup !== "match" ? { cup: opts.cup } : {}),
     ...(opts.blend && bodies.length > 1 ? { blend: true } : {}),
+    tattoos: opts.tattoos,
   };
 
   // Step 1 -> 2: a new persona is created now (just her name), so sheets can be made for her and saved.
@@ -550,6 +551,13 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               {SHEET_LOOKS.find((l) => l.id === opts.outfit)?.hint}
             </p>
           </div>
+          <label className="flex items-start gap-2.5 text-sm text-neutral-300">
+            <input type="checkbox" className="mt-1" checked={opts.tattoos} onChange={(e) => setOpts((o) => ({ ...o, tattoos: e.target.checked }))} />
+            <span>
+              Keep her tattoos
+              <span className="block text-xs text-neutral-500">Copies every tattoo from her face sheet and body photos onto the same spot in all four views, and her prompts follow them from then on.</span>
+            </span>
+          </label>
           {generation ? (
             face && bodies.length ? (
               <GenerateImage

@@ -76,7 +76,7 @@ export const ANALYZE_SHEET_PROMPT = `The attached image is a character reference
 2. HER LOOK IN WORDS, from what the sheet shows. One definitive value per attribute, no ranges, no hedging, plain, concrete wording for the body, always an adult woman. Describe her body at its true size compared with an average adult woman, in whichever direction it goes: a slim figure is slim ("small bust", "narrow hips", "slim thighs"), an average one is moderate ("medium bust", "moderately full hips"), and only a figure that really is extreme gets extreme words ("very large bust", "very wide hips"). Never push it toward curvy or toward slim:
 - "hair": one named shade plus length, cut, texture and parting
 - "face": face shape, eye shape and one named eye colour, brows, nose, lips, any distinctive feature
-- "skin": tone with undertone, freckles, moles and marks with where they are
+- "skin": tone with undertone, freckles, moles and marks with where they are, and every tattoo with its design, size and exact place (for example "small black script tattoo on the left side of her neck"); leave tattoos out if she has none
 - "upper": shoulders, bust and arms
 - "mid": waist, hips and glutes
 - "legs": thighs, legs and the overall height impression
