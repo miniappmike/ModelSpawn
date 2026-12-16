@@ -9,7 +9,7 @@ import { useSheetDrag } from "@/lib/sheet-drag";
  * On a phone, its contents slide up as a bottom sheet over the page (opened by a button elsewhere); from the small
  * breakpoint up they sit in the page as usual. One copy of the contents either way, so nothing typed is lost.
  */
-export function MobileSheet({ open, onClose, title, className, children }: { open: boolean; onClose: () => void; title: string; className?: string; children: React.ReactNode }) {
+export function MobileSheet({ open, onClose, title, className, layer = "max-sm:z-50", children }: { open: boolean; onClose: () => void; title: string; className?: string; /** Its z-index on phones; raise it over a pop-up. */ layer?: string; children: React.ReactNode }) {
   const [phone, setPhone] = useState(false);
   const drag = useSheetDrag(onClose);
   useEffect(() => {
@@ -35,7 +35,7 @@ export function MobileSheet({ open, onClose, title, className, children }: { ope
     };
   }, [open, onClose]);
   const sheet = (
-    <div className={cn("max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:flex max-sm:flex-col max-sm:justify-end", !open && "max-sm:hidden")}>
+    <div className={cn("max-sm:fixed max-sm:inset-0 max-sm:flex max-sm:flex-col max-sm:justify-end", layer, !open && "max-sm:hidden")}>
       <div aria-hidden="true" onClick={onClose} className="absolute inset-0 animate-fade-in bg-black/65 backdrop-blur-[2px] sm:hidden" />
       <section
         role={open ? "dialog" : undefined}

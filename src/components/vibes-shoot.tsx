@@ -14,10 +14,12 @@ import { SpiceSlider } from "@/components/spice-slider";
 import { TokenCost } from "@/components/token-icon";
 import { PinToReferences } from "@/components/pin-to-references";
 import { useApp } from "@/components/app-context";
+import { ModelSwitch } from "@/components/page-model";
 import { tokenGate } from "@/components/out-of-tokens";
 import { writeVibeShoot } from "@/app/(app)/characters/vibes-actions";
 import { startImageGeneration } from "@/app/(app)/generate/actions";
 import { checkGeneration, POLL_MS } from "@/lib/generation-check";
+import { reportModelRefused, usePageModelForRequest } from "@/lib/page-model";
 import { reportGeneration, usageChanged, viewImage } from "@/lib/panel-events";
 import { GENERATE_STAGGER_MS } from "@/lib/stagger";
 import { IMAGE_CREDITS, VIBES_CREDITS } from "@/lib/plans";
@@ -127,6 +129,8 @@ export function VibesShootDialog({ characterId, name, hasSheets, refCount }: { c
   const router = useRouter();
   const { billing = "credits" } = useApp();
   const tokens = billing === "credits";
+  // The Image model / Text model picks for her page (the buttons at the top of this pop-up), as on the tool pages.
+  const pageModel = usePageModelForRequest();
   const [open, setOpen] = useState(false);
   const [photo, setPhoto] = useState<{ file?: File; preview: string; path?: string } | null>(null);
   const [spice, setSpice] = useState<SpiceLevel>(DEFAULT_SPICE);
@@ -184,10 +188,12 @@ export function VibesShootDialog({ characterId, name, hasSheets, refCount }: { c
       aspectRatio: VIBE_ASPECT_RATIO,
       outputFormat: "jpeg",
       meta: { direct: true, real: true },
+      ...(pageModel ? { model: pageModel } : {}),
       clientRef: crypto.randomUUID(),
     }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "Couldn't start the image. Try again.", redirectTo: undefined }));
     if (!started.ok) {
       reportGeneration({ ...tray, state: "failed", error: tokenGate(started.error) });
+      if ("reason" in started && started.reason) reportModelRefused({ reason: started.reason, model: pageModel ?? null });
       if (started.redirectTo && alive.current) return router.push(started.redirectTo);
       return patch(i, { phase: "failed", error: started.error });
     }
@@ -276,6 +282,7 @@ export function VibesShootDialog({ characterId, name, hasSheets, refCount }: { c
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          <ModelSwitch kinds={["image", "text"]} layer="max-sm:z-[65]" />
           <p className="text-sm text-neutral-400">
             {refCount}/10 reference photos.{empty ? ` Pin up to ${empty} more.` : " Pinning another replaces one in turn."}
           </p>
