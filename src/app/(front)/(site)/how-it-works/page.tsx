@@ -5,11 +5,12 @@ import {
   Check,
   Clapperboard,
   Copy,
-  History,
+  Images,
   KeyRound,
   Layers,
   Pin,
   ScanFace,
+  Sparkles,
   Store,
   Syringe,
   UserRoundPlus,
@@ -22,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata = {
   title: "How It Works",
-  description: "Create a model, put her in any photo, check the likeness. Every ModelSpawn tool, explained simply.",
+  description: "Create a model, put her in any photo, fill her feed with a Vibes shoot. Every ModelSpawn tool, explained simply.",
   alternates: { canonical: "/how-it-works" },
 };
 
@@ -30,7 +31,7 @@ const STEPS = [
   {
     icon: UserRoundPlus,
     title: "Create your model",
-    body: "Create Model walks you through her face, then her body, then builds the reference sheets that pin both down. Already have a model? Bring her photos instead.",
+    body: "Create Model walks you through her face, then her body, then builds the reference sheets that pin both down. Already have a model? Bring her photos instead. Or buy a one-of-one from the marketplace.",
     points: ["Face sheet and body sheet", "Blend up to three body photos into one", "A written profile that goes into every prompt"],
   },
   {
@@ -40,31 +41,32 @@ const STEPS = [
     points: ["Keep the outfit, recolour it, or choose your own", "Up to four versions at a time", "Or skip the photo: describe it in Director"],
   },
   {
-    icon: ScanFace,
-    title: "Check it, then post",
-    body: "Run the result through Likeness. You get a score for each trait and, when something drifted, a fixed prompt that repairs her face, hair, skin tone and proportions without touching the outfit.",
-    points: ["Trait-by-trait scores", "One-press fix prompt", "Pin the best ones as new reference photos"],
+    icon: Camera,
+    title: "Generate, then post",
+    body: "Make the picture here, or paste the prompt into the generator you already use. If her face looks off, Likeness scores it trait by trait and writes a fixed prompt.",
+    points: ["Pick the image model on every page", "Likeness check with a one-press fix", "Pin the best ones as new reference photos"],
   },
 ];
 
 const TOOLS = [
   { icon: UserRoundPlus, title: "Create Model", body: "A step-by-step builder for a new persona: her face, her body, and the reference sheets that keep both the same from one picture to the next." },
   { icon: Syringe, title: "Inject", body: "Put your model into any photo. Add a picture you like and get a prompt that swaps her in, or edit the photo itself." },
-  { icon: Clapperboard, title: "Director", body: "Say what you want to see in your own words. The prompt is written behind the scenes with her sheets locked in." },
+  { icon: Clapperboard, title: "Director", body: "Say what you want to see in your own words, or edit a photo you already have. The prompt is written with her sheets locked in." },
+  { icon: Sparkles, title: "Vibes", body: "Show it one photo with the mood you want. It writes 10 shots of her in that vibe, each with a new pose, scene and outfit." },
   { icon: Layers, title: "Variants", body: "Got an image you love? Photoshoot makes new takes of the same scene, and Moments plans shots from throughout her day." },
   { icon: ScanFace, title: "Likeness", body: "Score any image against your model, trait by trait, and get a fixed prompt to try again." },
   { icon: Brush, title: "Art to Real", body: "Turn anime, a drawing or a render into a realistic photo, or put one of your own models into it." },
   { icon: Package2, title: "UGC", body: "Drop a product photo and pick a model. She shows it off in a setting that fits the product, in one click." },
   { icon: Users, title: "Group photo", body: "Add up to four of your models in Director or Inject and they share one picture. Each keeps her own face and body." },
   { icon: Pin, title: "Pin It", body: "Pin your best generated images to a model as reference photos, up to ten each, so she keeps getting more consistent." },
-  { icon: History, title: "History", body: "Every prompt and image you have made, ready to copy, rerun or check again." },
-  { icon: Store, title: "Marketplace", body: "Browse ready-made personas with their own looks and backstories." },
+  { icon: Images, title: "Library", body: "Every image and prompt you have made, in one place, ready to download, edit, rerun or pin." },
+  { icon: Store, title: "Marketplace", body: "Buy a ready-made persona with her own look and backstory. Each one is sold once, to one owner." },
 ];
 
 const WAYS = [
   { icon: Copy, title: "Copy the prompt", body: "Take the finished prompt anywhere. Paste it into the image generator you already use, with the images in the order shown." },
   { icon: Camera, title: "Generate right here", body: `Make the image inside ModelSpawn with tokens: ${IMAGE_CREDITS["1k"]} to ${IMAGE_CREDITS["2k"]} an image depending on size, ${PROMPT_CREDITS} for a prompt.` },
-  { icon: KeyRound, title: "Bring your own key", body: "On Pro, plug in your own model keys. Images on your own image key cost no tokens, and your keys are stored encrypted." },
+  { icon: KeyRound, title: "Bring your own key", body: "On Pro, add your own API keys with our step-by-step guide. Images on your own image key cost no tokens, and your keys are stored encrypted." },
 ];
 
 export default function HowItWorksPage() {

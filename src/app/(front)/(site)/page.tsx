@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Fingerprint, KeyRound, ScanFace, UserRoundPlus, WandSparkles, Syringe } from "lucide-react";
+import { ArrowRight, Camera, Fingerprint, KeyRound, Sparkles, UserRoundPlus, WandSparkles, Syringe } from "lucide-react";
 import { FaqSection } from "@/components/front/faq";
 import { HeroCollage } from "@/components/front/hero-collage";
 import { ModelFaces, ViewModelsButton } from "@/components/front/view-models-button";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata = {
   title: { absolute: "ModelSpawn: create your AI model once, put her in any photo" },
-  description: "A creation suite for AI models. ModelSpawn writes the prompts, locks her identity into every picture and scores the results for likeness.",
+  description: "A creation suite for AI models. Create your model once, or buy a one-of-one, and ModelSpawn writes every prompt with her face and body built in. Free to start.",
   alternates: { canonical: "/" },
 };
 
@@ -19,15 +19,15 @@ export const revalidate = 1800;
 
 const FEATURES = [
   { icon: Fingerprint, title: "Identity lock, built in", body: "Her face and body sheets go into every prompt, so she is the same woman in picture one and picture one hundred." },
-  { icon: WandSparkles, title: "Prompts written for you", body: "Add a photo you like, or say what you want in your own words. The optimized prompt is written behind the scenes." },
-  { icon: ScanFace, title: "Likeness scores", body: "Check any image against your model, trait by trait, and get a fixed prompt when the face has drifted." },
-  { icon: KeyRound, title: "Private, on your terms", body: "Bring your own keys and your own model. No card details, ever. Your model and your data stay yours." },
+  { icon: WandSparkles, title: "Prompts written for you", body: "Drop in a photo you like, or say what you want in your own words. The prompt is written behind the scenes." },
+  { icon: Sparkles, title: "One photo, 10 shots", body: "Show Vibes a photo with the mood you want. It writes 10 new shots of her in that vibe." },
+  { icon: KeyRound, title: "Private, on your terms", body: "Add your own API keys on Pro, with step-by-step guides. We never ask for card details, and your models stay yours." },
 ];
 
 const STEPS = [
-  { icon: UserRoundPlus, title: "Create your model", body: "Build her face, then her body, then the reference sheet that keeps both the same." },
-  { icon: Syringe, title: "Put her in any photo", body: "Pick a photo with the pose, outfit and scene you want. ModelSpawn writes the prompt that puts her in it." },
-  { icon: ScanFace, title: "Check it, then post", body: "Score the result for likeness, fix what drifted, and keep the ones that are really her." },
+  { icon: UserRoundPlus, title: "Create your model", body: "Build her face, her body and the sheets that keep both the same. Or buy a ready-made model." },
+  { icon: Syringe, title: "Put her in any photo", body: "Pick a photo with the pose, outfit and scene you want, or describe it in Director. ModelSpawn writes the prompt that puts her in it." },
+  { icon: Camera, title: "Generate, then post", body: "Make it here or paste the prompt into any generator. Pin the best ones so she stays consistent." },
 ];
 
 export default async function LandingPage() {
@@ -44,7 +44,7 @@ export default async function LandingPage() {
               Start Posting.
             </h1>
             <p className="mt-5 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
-              Create your AI model once. ModelSpawn writes the prompts, locks her identity into every picture, and scores any picture for likeness before you post.
+              Create your AI model once, or buy one ready‑made. Drop in a photo or describe the shot, and ModelSpawn writes a prompt that keeps her face.
             </p>
             {/* Phones: two full-width bars. Wider: side by side, lined up along the bottom. The faces sit on View Models. */}
             <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-end sm:gap-3">
