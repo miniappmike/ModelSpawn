@@ -7,7 +7,7 @@ import { CharacterCoverButton, CharacterImagesButton, DeleteCharacterButton, Dow
 export interface CharacterCardData {
   id: string;
   name: string;
-  identityLine: string | null;
+  identityLine?: string | null;
   /** Signed links: her profile photo, and up to three reference images (photos first, then sheets). */
   photo: string | null;
   thumbs: string[];
@@ -26,7 +26,7 @@ export interface CharacterCardData {
 
 /**
  * A character as a poster: her first reference large, with her name over a dark fade, the rest of her references in a
- * strip, and her identity line. The whole card lifts and the picture zooms a little on hover.
+ * strip, and an optional identity line. The whole card lifts and the picture zooms a little on hover.
  */
 export function CharacterCard({ c, canList = false, canDuplicate = false }: { c: CharacterCardData; canList?: boolean; canDuplicate?: boolean }) {
   const sheets = c.images.filter((i) => i.label === "Face sheet" || i.label === "Body sheet").map((i) => ({ label: i.label, url: i.url }));
@@ -81,7 +81,9 @@ export function CharacterCard({ c, canList = false, canDuplicate = false }: { c:
           )}
           <h3 className="truncate text-xl font-bold text-neutral-50 drop-shadow max-sm:hidden">{c.name}</h3>
         </div>
-        <p className="line-clamp-3 text-sm leading-relaxed text-neutral-400 max-sm:line-clamp-1 max-sm:text-xs">{c.identityLine ?? "No identity line yet"}</p>
+        {c.identityLine !== undefined && (
+          <p className="line-clamp-3 text-sm leading-relaxed text-neutral-400 max-sm:line-clamp-1 max-sm:text-xs">{c.identityLine ?? "No identity line yet"}</p>
+        )}
         <div className="mt-auto flex justify-end gap-2 pt-1 max-sm:mt-2">
           {/* Phones: two rows. Edit (and List for admins) side by side, then Download, Duplicate (Pro and admin) and Delete as equal icon buttons. */}
           <div className="flex w-full flex-col gap-2 sm:hidden">

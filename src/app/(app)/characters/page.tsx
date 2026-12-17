@@ -4,13 +4,12 @@ import { signedUrlMap } from "@/lib/media-urls";
 import { entitlements } from "@/lib/entitlements";
 import { FREE_LIMITS, limitMessage } from "@/lib/limits";
 import { withoutListed } from "@/lib/listed-characters";
-import type { CharacterProfile } from "@/lib/characters";
 
 export const metadata = { title: "Characters" };
 
 export default async function CharactersPage() {
   const { supabase, user } = await requireUser();
-  const cols = "id, name, profile, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths, created_at, updated_at";
+  const cols = "id, name, profile_photo_path, face_sheet_path, body_sheet_path, reference_paths, created_at, updated_at";
   let { data: allCharacters, error } = await supabase
     .from("characters")
     .select(`${cols}, sort_order`)
@@ -51,7 +50,6 @@ export default async function CharactersPage() {
       characters={(characters ?? []).map((c) => ({
         id: c.id,
         name: c.name,
-        identityLine: (c.profile as CharacterProfile).identity_line ?? null,
         // The small circle: her profile photo (the big picture is her cover, thumbs[0], the first reference photo).
         // Falls back to the cover only when she has no profile photo.
         photo: (c.profile_photo_path ?? c.reference_paths[0]) ? (urls[(c.profile_photo_path ?? c.reference_paths[0]) as string] ?? null) : null,
