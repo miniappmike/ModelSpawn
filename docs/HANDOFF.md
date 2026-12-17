@@ -10,7 +10,7 @@ This is the one file every session reads first and updates last. It is the proje
 
 ## Current state (December 2026)
 
-**Characters grid.** /characters omits the profile column and description row on desktop and mobile. Individual profiles are unchanged. Isolated card renders passed with and without a cover. Next check the live grid.
+**Characters grid.** Option B uses 2:3 portrait covers with a short bottom fade and no hover zoom. /characters still omits descriptions. Individual profiles are unchanged. Isolated Chromium checks passed at 1360 and 390 px. Next check live photo framing.
 
 **Character wizard.** Face and body sheets have separate optional Extra direction notes (500 characters each) in both generation and copy mode. Three prompt tests passed. Checked navigation and prompt text in an isolated Chromium render. Live generation remains untested.
 
