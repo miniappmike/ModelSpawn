@@ -17,7 +17,8 @@ import { segItem, segTrack } from "@/components/ui/segmented";
 import { createPersona, saveReferenceSheet } from "@/app/(app)/reference-sheet/actions";
 import { sheetPrompts } from "@/lib/ai/prompts/sheets";
 import type { SheetSlot } from "@/lib/reference-sheet";
-import { CUPS, GLUTE_SHAPES, GLUTE_SIZES, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO, SHEET_LOOKS } from "@/lib/sheet-options";
+import { Textarea } from "@/components/ui/textarea";
+import { SHEET_DIRECTION_MAX, CUPS, GLUTE_SHAPES, GLUTE_SIZES, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO, SHEET_LOOKS } from "@/lib/sheet-options";
 import type { UploadSlot } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { tokenGate } from "@/components/out-of-tokens";
@@ -84,6 +85,26 @@ const FACE_MAKERS = [
  * The progress line across the top: numbered steps, done ones ticked and tappable to go back. Once a face photo is
  * added, the Face photo step shows it in place of its circle, so her face stays in view through every step.
  */
+function SheetDirection({ kind, value, onChange }: { kind: "face" | "body"; value: string; onChange: (value: string) => void }) {
+  const id = `sheet-direction-${kind}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <Label htmlFor={id}>Extra direction <span className="font-normal text-neutral-400">(optional)</span></Label>
+        <span className="text-xs tabular-nums text-neutral-400">{value.length}/{SHEET_DIRECTION_MAX}</span>
+      </div>
+      <Textarea
+        id={id}
+        rows={3}
+        maxLength={SHEET_DIRECTION_MAX}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={kind === "face" ? "Keep her freckles visible and tuck her hair behind her ears." : "Keep her shoulders relaxed and her hair behind her back in every view."}
+      />
+    </div>
+  );
+}
+
 function Stepper({ step, reached, onGo, face }: { step: number; reached: number; onGo: (n: number) => void; face?: string }) {
   return (
     <ol aria-label="Steps" className="flex items-start">
@@ -279,6 +300,8 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   // Sheets saved or made during this visit (null: removed during this visit).
   const [saved, setSaved] = useState<Record<string, { face?: SheetImage | null; body?: SheetImage | null }>>({});
   const [madeFace, setMadeFace] = useState<{ id: string; url: string } | null>(null);
+  const [faceDirection, setFaceDirection] = useState("");
+  const [bodyDirection, setBodyDirection] = useState("");
   const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", gluteSize: "match", gluteShape: "match", cup: "match", blend: false, tattoos: false });
 
   const character = list.find((c) => c.id === characterId) ?? null;
@@ -314,7 +337,9 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const bodies = [body1, body2, body3].filter((b): b is Photo & { path: string } => !!b?.path);
   const bodyPaths = bodies.map((b) => b.path);
 
+  const faceOpts = faceDirection.trim() ? { direction: faceDirection.trim() } : {};
   const sheetOpts = {
+    ...(bodyDirection.trim() ? { direction: bodyDirection.trim() } : {}),
     outfit: opts.outfit,
     ...(opts.gluteSize !== "match" ? { gluteSize: opts.gluteSize } : {}),
     ...(opts.gluteShape !== "match" ? { gluteShape: opts.gluteShape } : {}),
@@ -359,6 +384,10 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
                 id="wz-character"
                 value={characterId}
                 onChange={(id) => {
+                  if (id !== characterId) {
+                    setFaceDirection("");
+                    setBodyDirection("");
+                  }
                   setCharacterId(id);
                   setError(undefined);
                 }}
@@ -426,6 +455,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
           title="Make her face sheet"
           intro="One face photo becomes a clean sheet of the same face: straight and smiling, facing forward, at 45 degrees and in profile. It's the strict identity reference for everything that follows."
         >
+          <SheetDirection kind="face" value={faceDirection} onChange={setFaceDirection} />
           {generation ? (
             facePhoto?.path ? (
               <GenerateImage
@@ -434,7 +464,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
                 characterId={character.id}
                 extraPaths={[facePhoto.path]}
                 kind="reference_sheet"
-                meta={{ sheet: { kind: "face" } }}
+                meta={{ sheet: { kind: "face", ...faceOpts } }}
                 aspectRatio={SHEET_ASPECT_RATIO.face}
                 defaultResolution="2k"
                 actionLabel="Make face sheet"
@@ -450,7 +480,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
             )
           ) : (
             <PromptCard
-              prompt={sheetPrompts(false, false).face}
+              prompt={sheetPrompts(false, false, faceOpts).face}
               items={[{ tag: "@image1", label: "her face photo", source: "ref", url: facePhoto?.preview }]}
             />
           )}
@@ -558,6 +588,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               <span className="block text-xs text-neutral-500">Copies every tattoo from her face sheet and body photos onto the same spot in all four views, and her prompts follow them from then on.</span>
             </span>
           </label>
+          <SheetDirection kind="body" value={bodyDirection} onChange={setBodyDirection} />
           {generation ? (
             face && bodies.length ? (
               <GenerateImage

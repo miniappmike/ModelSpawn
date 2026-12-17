@@ -10,6 +10,8 @@ This is the one file every session reads first and updates last. It is the proje
 
 ## Current state (December 2026)
 
+**Character wizard.** Face and body sheets have separate optional Extra direction notes (500 characters each) in both generation and copy mode. Three prompt tests passed. Checked navigation and prompt text in an isolated Chromium render. Live generation remains untested.
+
 Live at modelspawn.com (also injektai.vercel.app). Everything below this section is the older build history; where the two disagree, this
 section is right.
 

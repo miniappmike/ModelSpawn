@@ -1,3 +1,4 @@
+import { SHEET_DIRECTION_MAX } from "@/lib/sheet-options";
 import { z } from "zod";
 import { UGC_CAMERAS } from "@/lib/ugc-meta";
 
@@ -77,6 +78,7 @@ export const injectMetaSchema = z.object({
       gluteShape: z.string().max(20).optional(),
       cup: z.string().max(4).optional(),
       blend: z.boolean().optional(),
+      direction: z.string().trim().max(SHEET_DIRECTION_MAX).optional(),
       tattoos: z.boolean().optional(),
     })
     .optional(),

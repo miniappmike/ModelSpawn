@@ -392,7 +392,7 @@ async function buildJobBase(
     const sh = request.meta.sheet;
     const face = request.meta.sourceGeneration ? await generationSource(supabase, request.meta.sourceGeneration) : request.extraPaths[0];
     if (!face) throw new UserFacingError(sh.kind === "face" ? "Step 1 needs a face photo." : "Step 2 needs a face sheet or a face photo.");
-    if (sh.kind === "face") return { prompt: sheetPrompts(false, false).face, paths: [face], photoEdit: false };
+    if (sh.kind === "face") return { prompt: sheetPrompts(false, false, { direction: sh.direction }).face, paths: [face], photoEdit: false };
     const bodies = request.meta.sourceGeneration ? request.extraPaths : request.extraPaths.slice(1);
     if (!bodies.length) throw new UserFacingError("Step 2 needs at least one body photo.");
     if (bodies.length > MAX_BODY_PHOTOS) throw new UserFacingError(`Use at most ${MAX_BODY_PHOTOS} body photos.`);
