@@ -28,6 +28,7 @@ export interface PublicListing {
   avatar?: string | null;
   /** Her optional preview video (a one-hour link), only on her own page; cards never get one. */
   video?: string | null;
+  videoSpeed?: number;
   /** What other model sites charge for a model like her (cents; $197 unless her listing sets another), for the "-N% vs. other model sites" tag. */
   compareCents?: number | null;
   /** Her page only: how many reference photos the buyer gets, and how many of those are among the pictures shown. */

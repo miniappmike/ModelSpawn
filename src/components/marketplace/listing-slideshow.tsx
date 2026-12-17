@@ -24,6 +24,7 @@ import { linkFailed } from "@/components/marketplace/fresh-links";
 export function ListingSlideshow({
   images: pictures,
   video = null,
+  videoSpeed = 1,
   name,
   variant = "card",
   onEdge,
@@ -37,6 +38,7 @@ export function ListingSlideshow({
   images: { id: string; url: string }[];
   /** A link to her preview video, shown first. Leave out (cards) for pictures only. */
   video?: string | null;
+  videoSpeed?: number;
   name: string;
   variant?: "card" | "hero";
   onEdge?: (dir: -1 | 1) => void;
@@ -89,6 +91,14 @@ export function ListingSlideshow({
       setReduced(true);
     }
   }, []);
+  // Swiping through photos can unmount the video. Restore the rate on return.
+  useEffect(() => {
+    const v = player.current;
+    if (!onVideo || !v) return;
+    v.defaultPlaybackRate = videoSpeed;
+    v.playbackRate = videoSpeed;
+  }, [onVideo, video, videoSpeed]);
+
   // It plays only while it's the slide on show and nobody paused it.
   useEffect(() => {
     const v = player.current;

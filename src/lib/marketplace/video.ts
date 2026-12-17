@@ -34,7 +34,12 @@ export async function signVideo(path: string | null | undefined): Promise<string
   }
 }
 
-/** One listing's video link, or null. */
-export async function videoUrlFor(listingId: string): Promise<string | null> {
-  return signVideo((await videoPathsFor([listingId])).get(listingId));
+/** Read the clip and its speed together. Keep older installations playable before 0048. */
+export async function previewVideoFor(listingId: string) {
+  const { data, error } = await adminClient().from("marketplace_listings")
+    .select("preview_video_path, preview_video_speed").eq("id", listingId).maybeSingle();
+  if (error) {
+    return { video: await signVideo((await videoPathsFor([listingId])).get(listingId)), videoSpeed: 1 };
+  }
+  return { video: await signVideo(data?.preview_video_path), videoSpeed: Number(data?.preview_video_speed ?? 1) };
 }

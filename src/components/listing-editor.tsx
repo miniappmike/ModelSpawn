@@ -26,6 +26,7 @@ import {
   reorderPreviews,
   requestPreviewVideoUpload,
   setPreviewVideo,
+  setPreviewVideoSpeed,
   updateListingDetails,
   updateListingPrice,
   suggestListingCopy,
@@ -854,9 +855,56 @@ function videoSeconds(file: File): Promise<number> {
 function VideoPicker({ listing, locked, setError }: { listing: EditorListing; locked: boolean; setError: (e: string | undefined) => void }) {
   const router = useRouter();
   const [url, setUrl] = useState<string | null>(listing.video);
-  const [working, setWorking] = useState<"" | "uploading" | "removing">("");
+  const [working, setWorking] = useState<"" | "uploading" | "removing" | "saving">("");
   const input = useRef<HTMLInputElement>(null);
+  const player = useRef<HTMLVideoElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [speed, setSpeed] = useState(listing.videoSpeed);
+  const saved = useRef(listing.videoSpeed);
+  const [message, setMessage] = useState("");
+
   useEffect(() => setUrl(listing.video), [listing.video]);
+  useEffect(() => {
+    saved.current = listing.videoSpeed;
+    setSpeed(listing.videoSpeed);
+  }, [listing.id, listing.videoSpeed]);
+
+  useEffect(() => {
+    if (player.current) {
+      player.current.defaultPlaybackRate = speed;
+      player.current.playbackRate = speed;
+    }
+  }, [speed, url]);
+
+  // Native change fires on release, while React's onChange previews every movement.
+  useEffect(() => {
+    const range = slider.current;
+    if (!range || locked) return;
+    async function commit() {
+      if (!range || range.valueAsNumber === saved.current) return;
+      const next = range.valueAsNumber;
+      setWorking("saving");
+      setMessage("Saving…");
+      try {
+        const result = await setPreviewVideoSpeed(listing.id, next);
+        if (!result.ok) {
+          setSpeed(saved.current);
+          setMessage(result.error);
+          return;
+        }
+        saved.current = next;
+        setMessage("Saved");
+      } catch {
+        setSpeed(saved.current);
+        setMessage("Couldn't save speed. Try again.");
+      } finally {
+        setWorking("");
+      }
+    }
+    range.addEventListener("change", commit);
+    return () => range.removeEventListener("change", commit);
+  }, [listing.id, locked, url]);
 
   async function upload(files: FileList | null) {
     const file = files?.[0];
@@ -880,6 +928,9 @@ function VideoPicker({ listing, locked, setError }: { listing: EditorListing; lo
       if (error) return setError("The upload didn't finish. Try again.");
       const r = await setPreviewVideo(listing.id, ticket.path);
       if (!r.ok) return setError(r.error);
+      saved.current = 1;
+      setSpeed(1);
+      setMessage("");
       setUrl(r.url);
       router.refresh();
     } catch {
@@ -915,12 +966,53 @@ function VideoPicker({ listing, locked, setError }: { listing: EditorListing; lo
         </p>
       </div>
       {url && (
-        <div className="relative w-36 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900">
-          <video src={url} muted loop autoPlay playsInline className={cn("aspect-[3/4] w-full object-cover", working === "removing" && "opacity-30")} aria-label="Her preview video" />
-          {!locked && working !== "removing" && (
-            <button type="button" aria-label="Remove the preview video" className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-neutral-950/80 text-lg text-white ring-1 ring-white/10 hover:bg-red-600" onClick={() => void remove()} disabled={!!working}>
-              ×
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="relative w-36 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900">
+            <video ref={player} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} src={url} muted loop autoPlay playsInline className={cn("aspect-[3/4] w-full object-cover", working === "removing" && "opacity-30")} aria-label="Her preview video" />
+            <button
+              type="button"
+              aria-label={paused ? "Play preview" : "Pause preview"}
+              className="absolute top-2 left-2 h-9 w-9 rounded-full bg-neutral-950/70 text-white ring-1 ring-white/10"
+              onClick={() => {
+                const v = player.current;
+                if (v?.paused) void v.play().catch(() => setPaused(true));
+                else v?.pause();
+              }}
+            >
+              {paused ? "▶" : "Ⅱ"}
             </button>
+            {!locked && working !== "removing" && (
+              <button type="button" aria-label="Remove the preview video" className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-neutral-950/80 text-lg text-white ring-1 ring-white/10 hover:bg-red-600" onClick={() => void remove()} disabled={!!working}>
+                ×
+              </button>
+            )}
+          </div>
+          {!locked && (
+            <div className="min-w-0 flex-1 basis-48">
+              <label className="flex items-center justify-between text-sm font-semibold" htmlFor="preview-speed">
+                Playback speed
+                <span className="text-brand-400 tabular-nums">{speed.toFixed(2)}×</span>
+              </label>
+              <input
+                ref={slider}
+                id="preview-speed"
+                type="range"
+                min={1}
+                max={3}
+                step={0.01}
+                value={speed}
+                aria-valuetext={speed + " times"}
+                disabled={!!working}
+                className="block h-10 w-full cursor-pointer accent-brand-500"
+                onChange={(event) => {
+                  setSpeed(event.currentTarget.valueAsNumber);
+                  setMessage("");
+                }}
+              />
+              <div className="flex justify-between text-xs text-neutral-300"><span>1×</span><span>3×</span></div>
+              <p className="mt-2 text-xs text-neutral-400">Viewers will see this video at the selected speed.</p>
+              <p role="status" className="min-h-5 text-xs text-neutral-300">{message}</p>
+            </div>
           )}
         </div>
       )}

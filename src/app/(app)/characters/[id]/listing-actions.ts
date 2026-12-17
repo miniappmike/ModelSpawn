@@ -391,6 +391,26 @@ export async function setPreviewVideo(listingId: string, path: string): Promise<
   });
 }
 
+export async function setPreviewVideoSpeed(listingId: string, speed: number): Promise<Result> {
+  return run(async (adminId) => {
+    const id = parseId(listingId);
+    if (!Number.isFinite(speed) || speed < 1 || speed > 3) throw new ActionError("Choose a supported playback speed.");
+    const listing = await loadListing(id);
+    mustNotBeSold(listing);
+    await loadOwnCharacter(listing.source_character_id, adminId);
+    const path = await currentVideoPath(id);
+    if (!path) throw new ActionError("Add a preview video first.");
+    const { data, error } = await adminClient().from("marketplace_listings")
+      .update({ preview_video_speed: speed })
+      .eq("id", id).eq("source_character_id", listing.source_character_id)
+      .eq("preview_video_path", path).eq("status", listing.status)
+      .select("id").maybeSingle();
+    if (error || !data) throw new ActionError("Couldn't save playback speed. Refresh and try again.");
+    revalidate(listing.source_character_id);
+    return {};
+  });
+}
+
 /** Takes the video off the listing and deletes the file. Her page goes back to pictures only. */
 export async function removePreviewVideo(listingId: string): Promise<Result> {
   return run(async () => {

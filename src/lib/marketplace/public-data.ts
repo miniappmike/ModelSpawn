@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { adminClient } from "@/lib/supabase/admin";
 import { createUserClient } from "@/lib/supabase/server";
 import type { MarketCounts, PublicListing } from "./view";
-import { videoUrlFor } from "./video";
+import { previewVideoFor } from "./video";
 import { avatarsFor } from "./avatar";
 import { compareFor, previewSourceOf } from "./listing-input";
 import { isSlug, isUuid } from "./slug";
@@ -152,7 +152,7 @@ export async function getPublicListing(id: string): Promise<PublicListing> {
   // Only now, once the row came back through the public rules: the video's path and her full files are hidden from
   // API users. Only the number of reference photos the buyer gets is read, never the files or their paths.
   const avatar = (await avatarsFor([id])).get(id)?.url ?? null;
-  return { ...listing, avatar, video: await videoUrlFor(id), references: { total: await referenceCount(id), shown: shownRefs.get(id) ?? 0 } };
+  return { ...listing, avatar, ...await previewVideoFor(id), references: { total: await referenceCount(id), shown: shownRefs.get(id) ?? 0 } };
 }
 
 /** How many are available and sold, straight from the database function (exact, even for signed-out visitors). */

@@ -186,6 +186,7 @@ export function PersonaDetail({
                 <ListingSlideshow
                   images={listing.images}
                   video={listing.video}
+                  videoSpeed={listing.videoSpeed}
                   name={listing.name}
                   variant="hero"
                   eager

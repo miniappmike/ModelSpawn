@@ -55,7 +55,10 @@ vi.mock("@/lib/supabase/admin", () => ({
           rows().push(row);
           return { select: () => ({ single: async () => ({ data: row, error: null }) }) };
         },
-        maybeSingle: async () => ({ data: matched()[0] ?? null, error: null }),
+        maybeSingle: async () => {
+          if (op === "update") exec();
+          return { data: matched()[0] ?? null, error: null };
+        },
         then: (res: any, rej: any) => Promise.resolve(exec()).then(res, rej),
       };
       return q;
@@ -88,6 +91,7 @@ import {
   reorderPreviews,
   requestPreviewVideoUpload,
   setPreviewVideo,
+  setPreviewVideoSpeed,
   updateListingDetails,
   updateListingPrice,
 } from "@/app/(app)/characters/[id]/listing-actions";
@@ -296,6 +300,28 @@ describe("publishing", () => {
 
 describe("preview video", () => {
   const VID = (n: number) => `${LISTING}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${n}.mp4`;
+
+  it("saves a supported speed only for the source character's admin owner", async () => {
+    seed({ preview_video_path: VID(1) });
+    expect((await setPreviewVideoSpeed(LISTING, 1.63)).ok).toBe(true);
+    expect((await setPreviewVideoSpeed(LISTING, 99)).ok).toBe(false);
+    for (const invalid of [0.99, 3.01, NaN]) {
+      expect((await setPreviewVideoSpeed(LISTING, invalid)).ok).toBe(false);
+    }
+    h.plan = "free";
+    expect((await setPreviewVideoSpeed(LISTING, 2)).ok).toBe(false);
+    h.plan = "admin";
+    h.tables.characters[0].user_id = CHAR;
+    expect((await setPreviewVideoSpeed(LISTING, 2)).ok).toBe(false);
+    expect(h.tables.marketplace_listings[0].preview_video_speed).toBe(1.63);
+  });
+
+  it("rejects speed edits without a clip or after sale", async () => {
+    seed();
+    expect((await setPreviewVideoSpeed(LISTING, 2)).ok).toBe(false);
+    seed({ status: "sold", preview_video_path: VID(1) });
+    expect((await setPreviewVideoSpeed(LISTING, 2)).ok).toBe(false);
+  });
 
   it("hands out an upload link only for a video of an allowed type and size, under the listing's folder", async () => {
     expect((await requestPreviewVideoUpload(LISTING, "image/gif", 1000)).ok).toBe(false);
