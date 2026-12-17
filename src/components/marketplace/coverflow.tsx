@@ -64,12 +64,14 @@ export function Coverflow({
     if (!el) return;
     const p = pitch();
     const centre = el.scrollLeft + el.clientWidth / 2;
+    // A centered pair has no active side card. Keep both at native size and brightness.
+    const pairFits = count === 2 && el.scrollWidth <= el.clientWidth;
     slots.current.forEach((s) => {
       if (!s) return;
       const d = p > 0 ? (s.offsetLeft + s.offsetWidth / 2 - centre) / p : 0;
       // Cards far off screen keep their last (smallest) look; no need to restyle them every frame.
       if (Math.abs(d) > 3 && s.dataset.far) return;
-      const look = coverflowLook(d);
+      const look = coverflowLook(pairFits ? 0 : d);
       s.style.transform = `scale(${look.scale.toFixed(4)})`;
       s.style.opacity = look.opacity.toFixed(3);
       s.style.setProperty("--dim", look.dim.toFixed(3));
@@ -212,7 +214,7 @@ export function Coverflow({
         onTouchCancel={() => (touching.current = false)}
         className={cn(
           "no-scrollbar relative flex snap-x snap-mandatory items-start gap-0 overflow-x-auto sm:[mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)] overflow-y-hidden px-[calc((100%-var(--card-w))/2)] py-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 sm:py-3",
-          pair && "sm:justify-center sm:px-0",
+          pair && "sm:justify-center-safe sm:gap-5 sm:px-0 sm:[mask-image:none]",
         )}
       >
         {Array.from({ length: total }, (_, s) => {

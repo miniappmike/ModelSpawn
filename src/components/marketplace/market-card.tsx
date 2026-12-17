@@ -72,11 +72,11 @@ export function MarketCard({
         </Vt>
 
         {/* Dark fades so the white text reads on any picture. They let taps through to the slideshow. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/60 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
 
         {/* Header row: avatar, name and meta on the left, heart on the right. */}
-        <div className="pointer-events-none absolute inset-x-0 top-7 z-10 flex items-center gap-2.5 px-4">
+        <div className="pointer-events-none absolute inset-x-0 top-7 z-10 flex items-center gap-2.5 px-4 [text-shadow:0_1px_4px_rgb(0_0_0/0.85)]">
           <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-neutral-800 ring-2 ring-white/70">
             {face && (
               // eslint-disable-next-line @next/next/no-img-element -- signed storage link
@@ -100,7 +100,7 @@ export function MarketCard({
         )}
 
         {/* Bottom-left: the poster name, her one-line tagline and up to three tags. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-5 pb-6">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-5 pb-6 [text-shadow:0_2px_8px_rgb(0_0_0/0.65)]">
           <Vt {...vt(`persona-name-${listing.id}`)}>
             <h2 className="font-poster text-[3.4rem] leading-[0.88] tracking-wide text-white uppercase [text-wrap:balance] sm:text-[4.2rem]">
               <Link href={href} className="pointer-events-auto break-words rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
