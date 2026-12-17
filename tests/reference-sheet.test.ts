@@ -37,22 +37,29 @@ describe("reference sheet prompts (A13b)", () => {
     }
   });
 
-  it("the turnaround takes her face from @image1 and her body from one or two body photos", () => {
+  it("the turnaround names each image's job by its tag, body first", () => {
     const one = sheetPrompts(true, false).body;
-    expect(one).toContain("of the woman in @image1 (her face reference sheet), with her body taken from @image2 (body reference). Four uncropped full-body views side by side in one row, separated by thin white vertical gutters");
-    expect(one).toContain("proportions and height exactly as in @image2, shown in a neutral");
+    expect(one.startsWith("@image1 is her face reference sheet: use it only for her face, hair, skin tone and identity. @image2 is her body: use it only for her body shape and proportions, never for the face, hair, makeup or skin tone. Create a clean character body reference sheet of this woman, with her face from @image1 and her body from @image2. BODY, copied exactly from @image2: the same shoulder width")).toBe(true);
+    // The body comes before the layout.
+    expect(one.indexOf("BODY, copied exactly")).toBeLessThan(one.indexOf("Four uncropped full-body views"));
     expect(one).toContain("Outfit in all four views: a plain white crop tube top and very short plain white shorts, both wrapped tightly and fitted close to her body, with bare feet.");
     expect(one).toContain(" Do not beautify, slim, shrink, age or change her. ");
     const two = sheetPrompts(false, true).body;
-    expect(two).toContain("of the woman in @image1 (face reference), with her body taken from @image2 and @image3 (body references");
-    expect(two).toContain("from both body references");
-    // Up to three body photos: front, back and side.
+    expect(two).toContain("@image1 is her face photo:");
+    expect(two).toContain("@image2 and @image3 are her body: use them only");
+    expect(two).toContain("BODY, copied exactly from @image2 and @image3, which show the same body from different angles");
+    // Up to three body photos: each view from the photo that shows that side, the fuller shape where they differ.
     const three = sheetPrompts(true, 3).body;
-    expect(three).toContain("with her body taken from @image2, @image3 and @image4 (body references showing her from different angles, such as front, back and side)");
-    expect(three).toContain("from all three body references");
+    expect(three).toContain("BODY, copied exactly from @image2, @image3 and @image4, which show the same body from different angles");
+    expect(three).toContain("Build each view from the photo that shows that side of her");
+    expect(three).toContain("Where the photos differ, use the fuller, more pronounced shape at its full size.");
     expect(sheetPrompts(true, 2).body).toBe(sheetPrompts(true, true).body);
     expect(sheetPrompts(true, 1).body).toBe(sheetPrompts(true, false).body);
     expect(sheetPrompts(true, 9).body).toBe(three);
+  });
+
+  it("never says \"average\" in the body sheet (positive wording only)", () => {
+    for (const n of [1, 2, 3]) for (const blend of [false, true]) expect(sheetPrompts(true, n, { blend, gluteSize: "larger", cup: "D" }).body).not.toMatch(/averag|normalis/i);
   });
 
   it("outfit choices and body tuning", () => {
@@ -72,11 +79,11 @@ describe("reference sheet prompts (A13b)", () => {
 
   it("different bodies blend into one, keeping the boldest curves instead of averaging", () => {
     const blended = sheetPrompts(true, 3, { blend: true }).body;
-    expect(blended).toContain("@image2, @image3 and @image4 (body references of three different women; only their bodies are used, never their faces, hair or skin)");
-    expect(blended).toContain("her body is one composite of all three body references");
-    expect(blended).toContain("take the more pronounced feature from whichever photo has it");
+    expect(blended).toContain("@image2, @image3 and @image4 show the bodies of three different women: use them only for body shape and proportions, never for their faces, hair, makeup or skin tone.");
+    expect(blended).toContain("BODY, one composite of @image2, @image3 and @image4");
+    expect(blended).toContain("take each feature from the photo where it is most pronounced");
     expect(blended).not.toContain("different angles");
-    expect(sheetPrompts(true, 2, { blend: true }).body).toContain("@image2 and @image3 (body references of two different women");
+    expect(sheetPrompts(true, 2, { blend: true }).body).toContain("@image2 and @image3 show the bodies of two different women");
     // One photo has nothing to blend.
     expect(sheetPrompts(true, 1, { blend: true }).body).toBe(sheetPrompts(true, 1).body);
     // The fine-tune never pulls the figure back toward natural or average.
@@ -252,13 +259,19 @@ describe("exaggerated proportions", () => {
   it("the body sheet keeps an extreme figure at full scale; neutral means pose and framing only", async () => {
     const { sheetPrompts } = await import("@/lib/ai/prompts/sheets");
     const body = sheetPrompts(true, 2).body;
-    // The sheet prompts keep the original, full wording (they were left out of the November 2026 shortening).
-    expect(body).toContain("EXAGGERATED PROPORTIONS STAY: if her figure in the references is extreme or exaggerated (for example a very large bust, a very small waist, very wide hips, very large glutes or very thick thighs), reproduce it at the same scale and ratios. Never shrink, tone down, average or normalise it toward a typical body, and never make it more modest than in the references.");
-    expect(body).toContain("never smaller or more modest proportions");
+    expect(body).toContain("EXAGGERATED PROPORTIONS STAY: an extreme or exaggerated figure in the body photos (for example a very large bust, a very small waist, very wide hips, very large glutes or very thick thighs) is reproduced at the same scale and ratios, exactly as large and as curvy as in the photos.");
+    expect(body).toContain("neutral means the pose and framing only, and her proportions stay at full size");
   });
 });
 
 describe("tattoos on the body sheet", () => {
+  it("reads the ink check's reply safely", async () => {
+    const { parseInkReply } = await import("@/lib/ai/prompts/ink-check");
+    expect(parseInkReply({ tattoos: [false, true, false, true] }, 4)).toEqual([2, 4]);
+    expect(parseInkReply({ tattoos: [true, true, true] }, 2)).toEqual([1, 2]);
+    expect(parseInkReply({ tattoos: ["yes"] }, 1)).toEqual([]);
+    expect(parseInkReply(null, 2)).toEqual([]);
+  });
   it("copies her tattoos from the face sheet and body photos when asked", () => {
     const on = sheetPrompts(true, 2, { tattoos: true }).body;
     expect(on).toContain("she keeps every tattoo she has in @image1 and in @image2 and @image3");
@@ -269,8 +282,13 @@ describe("tattoos on the body sheet", () => {
     const on = sheetPrompts(true, 3, { tattoos: true, blend: true }).body;
     expect(on).toContain("she keeps every tattoo she has in @image1, each");
   });
-  it("shows clean skin when unchecked, and says nothing for older requests", () => {
-    expect(sheetPrompts(true, 1, { tattoos: false }).body).toContain("Her skin has no tattoos in any view.");
+  it("unchecked: no tattoo word at all unless the check found ink, and nothing for older requests", () => {
+    expect(sheetPrompts(true, 1, { tattoos: false }).body).not.toMatch(/tattoo/i);
+    expect(sheetPrompts(true, 3, { tattoos: false, inked: [] }).body).not.toMatch(/tattoo/i);
+    expect(sheetPrompts(true, 3, { tattoos: false, inked: ["@image3"] }).body).toContain("The tattoos visible in @image3 are not part of her: in all four views that skin is clean and bare.");
+    expect(sheetPrompts(true, 3, { tattoos: false, inked: ["@image1", "@image2", "@image4"] }).body).toContain("The tattoos visible in @image1, @image2 and @image4 are not part of her");
+    // Ticked: the found ink doesn't matter, every tattoo is copied.
+    expect(sheetPrompts(true, 1, { tattoos: true, inked: ["@image2"] }).body).not.toContain("not part of her");
     expect(sheetPrompts(true, 1).body).not.toMatch(/tattoo/i);
   });
 });

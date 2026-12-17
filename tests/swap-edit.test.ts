@@ -111,7 +111,7 @@ describe("reference sheet jobs", () => {
     expect(face.prompt.startsWith("Give me a no text, borderless face reference sheet")).toBe(true);
     const body = await buildJob(client(), U, req({ sheet: { kind: "body", hasSheet: true, outfit: "photo" } }, [`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]), { model: "x", max: 10 });
     expect(body.paths).toEqual([`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]);
-    expect(body.prompt).toContain("@image1 (her face reference sheet), with her body taken from @image2 and @image3");
+    expect(body.prompt).toContain("@image1 is her face reference sheet: use it only for her face, hair, skin tone and identity. @image2 and @image3 are her body");
     expect(body.prompt).toContain("the exact outfit she wears in @image2");
   });
 
