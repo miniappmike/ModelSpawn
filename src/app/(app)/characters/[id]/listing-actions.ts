@@ -6,6 +6,7 @@ import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { MEDIA_BUCKET } from "@/lib/images";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
+import { pitchGrid } from "@/lib/marketplace/pitch-grid";
 import { makePreview } from "@/lib/marketplace/watermark";
 import {
   DEFAULT_PRICE_CENTS,
@@ -61,17 +62,30 @@ async function loadOwnCharacter(characterId: string, adminId: string): Promise<S
 }
 
 /**
- * "Fill from her profile": the AI reads her header (the line under her name on her page, plus her name and lore) and
+ * "Fill from her profile": the AI reviews selected previews and her profile, then
  * writes an "AI ..." niche tagline and a bio of at most 50 characters. Nothing is saved; the editor fills the fields.
  */
-export async function suggestListingCopy(characterId: string): Promise<Result<{ tagline: string; bio: string }>> {
+export async function suggestListingCopy(listingId: string): Promise<Result<{ tagline: string; bio: string }>> {
   return run(async (adminId) => {
-    const c = await loadOwnCharacter(parseId(characterId), adminId);
+    const listing = await loadListing(parseId(listingId));
+    mustNotBeSold(listing);
+    const c = await loadOwnCharacter(listing.source_character_id, adminId);
+    const db = adminClient();
+    const { data, error } = await db.from("listing_images").select("storage_path")
+      .eq("listing_id", listing.id).order("sort_order").limit(MAX_PREVIEWS);
+    if (error) throw new ActionError("Couldn't load her listing photos. Try again.");
+    const photos = await Promise.all(((data ?? []) as { storage_path: string }[]).map(async (row) => {
+      const { data: file } = await db.storage.from(PREVIEW_BUCKET).download(row.storage_path);
+      if (!file) throw new ActionError("Couldn't read a listing photo. Try again.");
+      return Buffer.from(await file.arrayBuffer());
+    }));
     const p = (c.profile ?? {}) as CharacterProfile;
     const header = p.identity_line || [p.face, p.hair, p.body].filter(Boolean).join(" ");
-    if (!header.trim()) throw new ActionError("Her profile is empty. Build it on this page first.");
-    const { client } = await getUserTextClient(adminClient(), adminId, "llm", "listing");
-    const pitch = parseListingPitch(await askJson(client, { prompt: listingPitchPrompt({ name: c.name, header, lore: c.lore }) }).catch(() => null));
+    if (!photos.length && !header.trim()) throw new ActionError("Her profile is empty. Build it on this page first.");
+    const { client, imageMaxEdge } = await getUserTextClient(db, adminId, photos.length ? "vision" : "llm", "listing");
+    const images = photos.length ? [await pitchGrid(photos, imageMaxEdge)] : undefined;
+    const prompt = listingPitchPrompt({ name: c.name, header, lore: c.lore, photoCount: photos.length });
+    const pitch = parseListingPitch(await askJson(client, { prompt, images }).catch(() => null));
     if (!pitch.tagline && !pitch.bio) throw new ActionError("Couldn't write a tagline and bio this time. Try again.");
     return pitch;
   }, "listing-pitch");

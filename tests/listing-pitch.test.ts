@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { pitchGrid } from "@/lib/marketplace/pitch-grid";
 import { describe, expect, it } from "vitest";
 import { listingPitchPrompt, parseListingPitch, PITCH_BIO_MAX } from "@/lib/ai/prompts/listing-pitch";
 import { PREVIEW_SOURCES } from "@/lib/marketplace/listing-input";
@@ -10,6 +12,26 @@ describe("listing pitch", () => {
     expect(p).toContain("sleek pink and black bob");
     expect(p).toContain('"AI Gamer"');
     expect(p).toContain(`at most ${PITCH_BIO_MAX} characters`);
+  });
+
+  it("prioritizes recurring visual evidence and grounds both fields", () => {
+    const prompt = listingPitchPrompt({ name: "Test", header: "", photoCount: 8 });
+    expect(prompt).toContain("all 8 listing photos");
+    expect(prompt).toContain("AI Fitness");
+    expect(prompt).toContain("AI Lifestyle");
+    expect(prompt).toContain("bio in the same niche");
+    expect(listingPitchPrompt({ name: "Test", header: "Travel" })).toContain("No listing photos");
+  });
+
+  it("includes the last preview and respects the vision size cap", async () => {
+    const photos = await Promise.all(Array.from({ length: 10 }, (_, i) =>
+      sharp({ create: { width: 48, height: 64, channels: 3, background: i === 9 ? "red" : "blue" } }).png().toBuffer()
+    ));
+    const uri = await pitchGrid(photos, 256);
+    const grid = sharp(Buffer.from(uri.split(",")[1], "base64"));
+    expect(await grid.metadata()).toMatchObject({ width: 256, height: 192 });
+    const pixel = await grid.extract({ left: 96, top: 160, width: 1, height: 1 }).raw().toBuffer();
+    expect(pixel[0]).toBeGreaterThan(220);
   });
 
   it("keeps the tagline as AI plus a niche and the bio within 50 characters", () => {

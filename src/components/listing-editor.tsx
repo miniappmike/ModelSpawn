@@ -245,13 +245,13 @@ function EditorBody({
     act(() => updateListingDetails(listing.id, { name, priceCents, publicProfile: { tagline, bio, tags, looks, compareCents } }), onShow ? "Draft saved. Shoppers still see her live page." : "Draft saved");
   }
 
-  // The AI reads her header and writes an "AI ..." tagline and a short bio; the fields fill, nothing is saved yet.
+  // The AI reviews listing previews and her profile and writes an "AI ..." tagline and a short bio; the fields fill, nothing is saved yet.
   const [filling, setFilling] = useState(false);
   async function fillFromProfile() {
     setFilling(true);
     setError(undefined);
     try {
-      const r = await suggestListingCopy(characterId);
+      const r = await suggestListingCopy(listing.id);
       if (!r.ok) return setError(r.error);
       setTagline(r.tagline);
       setBio(r.bio);
