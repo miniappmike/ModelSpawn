@@ -164,10 +164,11 @@ describe("gridBadge", () => {
 });
 
 describe("looping carousel maths", () => {
-  it("only loops with three or more", () => {
-    expect([1, 2, 3].map(canLoop)).toEqual([false, false, true]);
-    expect([1, 2, 3, 5, 6, 20].map(loopCopies)).toEqual([1, 1, 5, 5, 3, 3]);
-    expect(loopHome(2)).toBe(0);
+  it("loops with two or more", () => {
+    expect([1, 2, 3].map(canLoop)).toEqual([false, true, true]);
+    expect([1, 2, 3, 5, 6, 20].map(loopCopies)).toEqual([1, 5, 5, 5, 3, 3]);
+    expect(loopHome(1)).toBe(0);
+    expect(loopHome(2)).toBe(4);
     expect(loopHome(4)).toBe(8);
     expect(loopHome(7)).toBe(7);
   });
@@ -190,7 +191,9 @@ describe("looping carousel maths", () => {
     expect(loopShift(2, 4)).toBe(8);
     expect(loopShift(15, 4)).toBe(-4);
     expect(loopShift(19, 4)).toBe(-8);
-    expect(loopShift(2, 2)).toBe(0);
+    expect(loopShift(0, 1)).toBe(0);
+    expect(loopShift(2, 2)).toBe(2);
+    expect(loopShift(5, 2)).toBe(0);
     expect(loopShift(5, 7)).toBe(7);
   });
 });

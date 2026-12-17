@@ -264,8 +264,8 @@ export function gridBadge(l: PublicListing, stat: ListingStat, now = Date.now())
 
 /* The looping carousel draws the list several times side by side and always rests in the middle copy. */
 
-/** Only loop when there are enough personas for it to look right (one or two just sit centred). */
-export const canLoop = (count: number) => count >= 3;
+/** Loop whenever there is more than one persona, so the centred card always has a darker card on each side. */
+export const canLoop = (count: number) => count >= 2;
 /** How many copies to draw: three, or five for a short list so a fast swipe can't reach an edge. */
 export const loopCopies = (count: number) => (!canLoop(count) ? 1 : count >= 6 ? 3 : 5);
 /** The index of the middle copy's first card; the carousel starts here. */
