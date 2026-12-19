@@ -8,7 +8,8 @@ vi.mock("@/lib/ratelimit", () => ({ enforceRateLimit: h.enforceRateLimit }));
 vi.mock("@/lib/generation", () => ({ GENERATIONS_BUCKET: "generations" }));
 vi.mock("@/lib/sheet-pack", () => ({ setTattooed: h.setTattooed }));
 
-import { sheetPrompts, tuneLine } from "@/lib/ai/prompts/sheets";
+import { sheetPrompts } from "@/lib/ai/prompts/sheets";
+import { injectMetaSchema } from "@/lib/inject-meta";
 import { SHEET_ASPECT_RATIO } from "@/lib/sheet-options";
 import { IMAGE_ASPECT_RATIOS } from "@/lib/ai/providers/types";
 import { UserFacingError } from "@/lib/errors";
@@ -23,75 +24,41 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, 3).face).toBe(p);
   });
 
-  it("the body sheet states no earrings or necklaces, and nothing about piercings", () => {
-    for (const hasSheet of [false, true]) {
-      const { face, body } = sheetPrompts(hasSheet, 3, { outfit: "custom", outfitText: "a red dress" });
-      expect(body).toContain("No earrings or necklaces.");
-      // Borderless: the views are never put in boxes.
-      expect(body).toContain("borderless with no boxes, frames or outlines");
-      // Four full-length panels in one row with thin white gutters, uncropped, and no separate portrait grid.
-      expect(body).toContain("Four uncropped full-body views side by side in one row, separated by thin white vertical gutters");
-      expect(body).toContain("nothing cut off at the edges");
-      expect(body).not.toContain("2 by 2");
-      expect(body).not.toContain("Right third");
-    }
+  it.each([1, 2, 3])("labels %i body photos once and only adds No tattoos when requested", (n) => {
+    const tags = ["@image2", "@image3", "@image4"].slice(0, n).join(" ");
+    const intro = `This is the face @image1. This is the body ${tags}.`;
+    const plain = sheetPrompts(true, n, { tattoos: true }).body;
+    expect(plain.startsWith(intro)).toBe(true);
+    expect(plain.match(/@image/g)).toHaveLength(n + 1);
+    expect(plain).toContain("Four uncropped full-body views side by side in one row");
+    expect(plain).toContain("front view, three-quarter view turned to her left, left side profile, and back view");
+    expect(plain).toContain("same floor line, head to feet fully visible");
+    expect(plain).not.toMatch(/tattoo|bust|glutes|shrink|waist|exaggerated|wrapped tightly|fashion-catalogue/i);
+    expect(sheetPrompts(false, n).body).toBe(plain);
+    expect(sheetPrompts(true, n, { tattoos: false }).body).toBe(plain.replace(intro, intro + " No tattoos."));
   });
 
-  it("the turnaround names each image's job by its tag, body first", () => {
-    const one = sheetPrompts(true, false).body;
-    expect(one.startsWith("@image1 is her face reference sheet: use it only for her face, hair, skin tone and identity. @image2 is her body: use it only for her body shape and proportions, never for the face, hair, makeup or skin tone. Create a clean character body reference sheet of this woman, with her face from @image1 and her body from @image2. BODY, copied exactly from @image2: the same shoulder width")).toBe(true);
-    // The body comes before the layout.
-    expect(one.indexOf("BODY, copied exactly")).toBeLessThan(one.indexOf("Four uncropped full-body views"));
-    expect(one).toContain("Outfit in all four views: a plain white crop tube top and very short plain white shorts, both wrapped tightly and fitted close to her body, with bare feet.");
-    expect(one).toContain(" Do not beautify, slim, shrink, age or change her. ");
-    const two = sheetPrompts(false, true).body;
-    expect(two).toContain("@image1 is her face photo:");
-    expect(two).toContain("@image2 and @image3 are her body: use them only");
-    expect(two).toContain("BODY, copied exactly from @image2 and @image3, which show the same body from different angles");
-    // Up to three body photos: each view from the photo that shows that side, the fuller shape where they differ.
-    const three = sheetPrompts(true, 3).body;
-    expect(three).toContain("BODY, copied exactly from @image2, @image3 and @image4, which show the same body from different angles");
-    expect(three).toContain("Build each view from the photo that shows that side of her");
-    expect(three).toContain("Where the photos differ, use the fuller, more pronounced shape at its full size.");
-    expect(sheetPrompts(true, 2).body).toBe(sheetPrompts(true, true).body);
-    expect(sheetPrompts(true, 1).body).toBe(sheetPrompts(true, false).body);
-    expect(sheetPrompts(true, 9).body).toBe(three);
+  it("ignores retired proportion settings on older sheet requests", () => {
+    const sheet = { kind: "body", tattoos: false, gluteSize: "larger", gluteShape: "heart", cup: "D" };
+    expect(injectMetaSchema.parse({ sheet }).sheet).toEqual({ kind: "body", tattoos: false });
+    expect(sheetPrompts(true, 2, sheet)).toEqual(sheetPrompts(true, 2, { tattoos: false }));
   });
 
-  it("never says \"average\" in the body sheet (positive wording only)", () => {
-    for (const n of [1, 2, 3]) for (const blend of [false, true]) expect(sheetPrompts(true, n, { blend, gluteSize: "larger", cup: "D" }).body).not.toMatch(/averag|normalis/i);
-  });
-
-  it("outfit choices and body tuning", () => {
+  it("outfit choices", () => {
     expect(sheetPrompts(true, false, { outfit: "photo" }).body).toContain("Outfit in all four views: the exact outfit she wears in @image2.");
     expect(sheetPrompts(true, false, { outfit: "custom", outfitText: "a red <<<dress" }).body).toContain("Outfit in all four views: a red dress.");
     expect(sheetPrompts(true, false, { outfit: "custom", outfitText: " " }).body).toContain("plain white crop tube top");
-    const covered = "Outfit in all four views: a plain white crop tube top and very short plain white shorts, both wrapped tightly and fitted close to her body, with bare feet.";
+    const covered = "Outfit in all four views: a plain white crop tube top and very short plain white shorts, with bare feet.";
     expect(sheetPrompts(true, false).body).toContain(covered);
     expect(sheetPrompts(true, false, { outfit: "covered" }).body).toContain(covered);
     expect(sheetPrompts(true, false, { outfit: "default" }).body).toContain(covered); // older saved runs
     expect(sheetPrompts(true, false, { outfit: "bikini" }).body).toContain("Outfit in all four views: a plain black bikini, a fitted triangle top and a matching bikini bottom, with bare feet.");
-    const tuned = sheetPrompts(true, false, { gluteSize: "larger", gluteShape: "heart", cup: "D" }).body;
-    expect(tuned).toContain(" Body adjustments, applied the same way in every view: noticeably fuller, larger glutes than in the body photos; a heart-shaped glute shape, fuller at the lower curve; a bust the full size of a D cup, never reduced. Everything else about her body");
-    expect(tuned).toContain("Apart from the listed body adjustments, do not beautify, slim, shrink, age or change her.");
-    expect(tuneLine({ gluteSize: "match", cup: "Z" })).toBe("");
   });
 
-  it("different bodies blend into one, keeping the boldest curves instead of averaging", () => {
-    const blended = sheetPrompts(true, 3, { blend: true }).body;
-    expect(blended).toContain("@image2, @image3 and @image4 show the bodies of three different women: use them only for body shape and proportions, never for their faces, hair, makeup or skin tone.");
-    expect(blended).toContain("BODY, one composite of @image2, @image3 and @image4");
-    expect(blended).toContain("take each feature from the photo where it is most pronounced");
-    expect(blended).not.toContain("different angles");
-    expect(sheetPrompts(true, 2, { blend: true }).body).toContain("@image2 and @image3 show the bodies of two different women");
+  it("blends multiple photos only when requested", () => {
+    expect(sheetPrompts(true, 3, { blend: true }).body).toContain("Blend these bodies into one @image2 @image3 @image4.");
     // One photo has nothing to blend.
     expect(sheetPrompts(true, 1, { blend: true }).body).toBe(sheetPrompts(true, 1).body);
-    // The fine-tune never pulls the figure back toward natural or average.
-    const big = tuneLine({ gluteSize: "xxlarger", cup: "H", blend: true });
-    expect(big).toContain("extremely large, exaggerated glutes");
-    expect(big).toContain("an H cup, never reduced");
-    expect(big).toContain("stays as in the composite body above");
-    expect(big).not.toMatch(/natural|in proportion/);
   });
 
   it("makes each sheet in a shape the image model accepts", () => {
@@ -176,7 +143,7 @@ describe("attachGeneratedSheet", () => {
     expect(h.enforceRateLimit).toHaveBeenCalledWith(U, "sheet-save", 20, 60);
   });
 
-  it("saves her tattoo setting from the sheet's \"Keep her tattoos\" box", async () => {
+  it("saves the tattoo setting from the body sheet", async () => {
     const withBox = (tattoos?: boolean) => ({ id: G, kind: "reference_sheet", status: "complete", output_path: `${U}/${G}.png`, expires_at: future(), character_id: C, params: { request: { meta: { sheet: { kind: "body", tattoos } } } } });
     await save((await setup({ gen: withBox(true) } as never)).supabase, { slot: "body_sheet" });
     expect(h.setTattooed).toHaveBeenLastCalledWith(expect.anything(), C, true);
@@ -252,43 +219,5 @@ describe("attachGeneratedSheet", () => {
     const [up] = log.uploads;
     // Only the file that was just stored is removed; the character's current sheet is still in place.
     expect(log.removed).toEqual([{ bucket: "character-media", paths: [up.path] }]);
-  });
-});
-
-describe("exaggerated proportions", () => {
-  it("the body sheet keeps an extreme figure at full scale; neutral means pose and framing only", async () => {
-    const { sheetPrompts } = await import("@/lib/ai/prompts/sheets");
-    const body = sheetPrompts(true, 2).body;
-    expect(body).toContain("EXAGGERATED PROPORTIONS STAY: an extreme or exaggerated figure in the body photos (for example a very large bust, a very small waist, very wide hips, very large glutes or very thick thighs) is reproduced at the same scale and ratios, exactly as large and as curvy as in the photos.");
-    expect(body).toContain("neutral means the pose and framing only, and her proportions stay at full size");
-  });
-});
-
-describe("tattoos on the body sheet", () => {
-  it("reads the ink check's reply safely", async () => {
-    const { parseInkReply } = await import("@/lib/ai/prompts/ink-check");
-    expect(parseInkReply({ tattoos: [false, true, false, true] }, 4)).toEqual([2, 4]);
-    expect(parseInkReply({ tattoos: [true, true, true] }, 2)).toEqual([1, 2]);
-    expect(parseInkReply({ tattoos: ["yes"] }, 1)).toEqual([]);
-    expect(parseInkReply(null, 2)).toEqual([]);
-  });
-  it("copies her tattoos from the face sheet and body photos when asked", () => {
-    const on = sheetPrompts(true, 2, { tattoos: true }).body;
-    expect(on).toContain("she keeps every tattoo she has in @image1 and in @image2 and @image3");
-    expect(on).toContain("a tattoo on her neck in @image1 stays on her neck in all four views");
-    expect(on).toContain("Add no tattoos she does not have.");
-  });
-  it("blended bodies give only their bodies, so tattoos come from her face sheet", () => {
-    const on = sheetPrompts(true, 3, { tattoos: true, blend: true }).body;
-    expect(on).toContain("she keeps every tattoo she has in @image1, each");
-  });
-  it("unchecked: no tattoo word at all unless the check found ink, and nothing for older requests", () => {
-    expect(sheetPrompts(true, 1, { tattoos: false }).body).not.toMatch(/tattoo/i);
-    expect(sheetPrompts(true, 3, { tattoos: false, inked: [] }).body).not.toMatch(/tattoo/i);
-    expect(sheetPrompts(true, 3, { tattoos: false, inked: ["@image3"] }).body).toContain("The tattoos visible in @image3 are not part of her: in all four views that skin is clean and bare.");
-    expect(sheetPrompts(true, 3, { tattoos: false, inked: ["@image1", "@image2", "@image4"] }).body).toContain("The tattoos visible in @image1, @image2 and @image4 are not part of her");
-    // Ticked: the found ink doesn't matter, every tattoo is copied.
-    expect(sheetPrompts(true, 1, { tattoos: true, inked: ["@image2"] }).body).not.toContain("not part of her");
-    expect(sheetPrompts(true, 1).body).not.toMatch(/tattoo/i);
   });
 });

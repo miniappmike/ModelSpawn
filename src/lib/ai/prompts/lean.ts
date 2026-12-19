@@ -22,7 +22,7 @@ export const isSheetKind = (k: string | undefined) => !!k && (FACE_KINDS.has(k) 
 
 /**
  * Whether she has tattoos or piercings. null without a reading (nothing is known). Tattoos come only from the owner's
- * setting (`tattooed`: "Keep her tattoos" when she was built, or the box on her page), never from the reading's words.
+ * setting (`tattooed`: "No tattoos" unchecked when she was built, or the box on her page), never from the reading's words.
  * Piercings come from the reading: with none there she has none.
  */
 const PIERCED = /piercing|pierced|septum|nose (?:ring|stud|hoop)|nostril (?:ring|stud|hoop)|(?:ring|stud|hoop) in (?:the |her )?(?:left |right )?(?:nostril|nose|lip|eyebrow|brow|navel|belly button)|navel (?:ring|bar)|belly (?:button )?ring|lip ring|eyebrow ring|labret|earrings?|ear studs?|helix/i;

@@ -7,24 +7,6 @@ export const MAX_BODY_PHOTOS = 3;
 
 /** The two standard looks, chosen with a toggle before the body sheet is made. */
 export const SHEET_LOOKS = [
-  { id: "covered", label: "Covered", hint: "White crop tube top and very short shorts, fitted tight" },
+  { id: "covered", label: "Covered", hint: "White crop tube top and very short shorts" },
   { id: "bikini", label: "Bikini", hint: "Black bikini" },
 ] as const;
-export const GLUTE_SIZES = [
-  { id: "match", label: "As in the photos" },
-  { id: "smaller", label: "Smaller" },
-  { id: "ssmaller", label: "Slightly smaller" },
-  { id: "slarger", label: "Slightly larger" },
-  { id: "larger", label: "Larger" },
-  { id: "xlarger", label: "Much larger" },
-  { id: "xxlarger", label: "Extreme" },
-] as const;
-export const GLUTE_SHAPES = [
-  { id: "match", label: "As in the photos" },
-  { id: "round", label: "Round" },
-  { id: "heart", label: "Heart" },
-  { id: "lifted", label: "Lifted" },
-  { id: "athletic", label: "Athletic" },
-  { id: "soft", label: "Soft" },
-] as const;
-export const CUPS = ["match", "A", "B", "C", "D", "DD", "E", "F", "G", "H", "I", "J"] as const;

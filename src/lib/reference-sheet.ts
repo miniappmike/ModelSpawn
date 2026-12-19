@@ -11,7 +11,7 @@ import { setTattooed } from "@/lib/sheet-pack";
 export const SHEET_SLOTS = ["face_sheet", "body_sheet"] as const;
 export type SheetSlot = (typeof SHEET_SLOTS)[number];
 
-/** The "Keep her tattoos" box a sheet was made with; undefined for older sheets made before the box. */
+/** The tattoo setting a sheet was made with; undefined for older sheets made before the box. */
 export function sheetTattoos(params: unknown): boolean | undefined {
   const t = (params as { request?: { meta?: { sheet?: { tattoos?: unknown } } } } | null)?.request?.meta?.sheet?.tattoos;
   return typeof t === "boolean" ? t : undefined;
@@ -65,7 +65,7 @@ export async function attachGeneratedSheet(
   }
 
   if (previous && previous !== path && isOwnPath(user.id, previous)) await media.remove([previous]);
-  // "Keep her tattoos": a body sheet sets her tattoo setting either way; a face sheet only turns it on.
+  // Tattoo setting: a body sheet sets her tattoo setting either way; a face sheet only turns it on.
   const tattoos = sheetTattoos(gen.params);
   if (tattoos === true || (tattoos === false && input.slot === "body_sheet")) await setTattooed(supabase, input.characterId, tattoos);
   const { data: signed } = await media.createSignedUrl(path, 3600);

@@ -16,7 +16,6 @@ import { type FixRefs } from "@/lib/ai/prompts/likeness";
 import { carouselSlidePrompt } from "@/lib/ai/prompts/variants";
 import { leanSwap, swapPrompt, type LeanSwapOptions } from "@/lib/ai/prompts/swap";
 import { sheetPrompts } from "@/lib/ai/prompts/sheets";
-import { inkedImageTags } from "@/lib/sheet-ink-check";
 import { buildDirectorPrompt, MAX_DIRECTION } from "@/lib/ai/prompts/director";
 import { parseVersions } from "@/lib/ai/prompts/inject";
 import { harness } from "@/lib/ai/prompts/harness";
@@ -312,7 +311,7 @@ export async function buildJob(
 /**
  * The owner's rule: unless her tattoo setting is on, her prompt never says "tattoo" (naming them, even "no tattoos",
  * made the image model add some). A group photo keeps the word only if one of them is set as tattooed. A reference
- * sheet follows its own "Keep her tattoos" box instead.
+ * sheet follows its own "No tattoos" box instead.
  */
 async function withoutTattooWords(supabase: SupabaseClient, request: JobRequest, job: BuiltJob): Promise<BuiltJob> {
   if (request.kind === "reference_sheet" || !/tattoo/i.test(job.prompt)) return job;
@@ -398,10 +397,7 @@ async function buildJobBase(
     if (!bodies.length) throw new UserFacingError("Step 2 needs at least one body photo.");
     if (bodies.length > MAX_BODY_PHOTOS) throw new UserFacingError(`Use at most ${MAX_BODY_PHOTOS} body photos.`);
     const paths = [face, ...bodies];
-    // "Keep her tattoos" unticked: a quick look for ink in the images, so the prompt names tattoos only when one shows
-    // (a price check or an exact rerun skips it).
-    const inked = sh.tattoos === false && !opts.forQuote ? await inkedImageTags(supabase, userId, paths) : [];
-    return { prompt: sheetPrompts(!!sh.hasSheet, bodies.length, { ...sh, inked }).body, paths, photoEdit: false };
+    return { prompt: sheetPrompts(!!sh.hasSheet, bodies.length, sh).body, paths, photoEdit: false };
   }
 
   if (request.kind === "direct_swap" && request.meta?.target) {

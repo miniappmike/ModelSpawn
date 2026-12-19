@@ -32,7 +32,7 @@ const RETRY_AFTER_MS = 10 * 60_000;
 export const packSig = (c: Pick<PackCharacter, "face_sheet_path" | "body_sheet_path">) => `${c.body_sheet_path ?? ""}|${c.face_sheet_path ?? ""}`;
 
 /**
- * `tattooed` is the owner's tattoo setting ("Keep her tattoos" when her sheet was made, or the box on her page). It
+ * `tattooed` is the owner's tattoo setting ("No tattoos" unchecked when her sheet was made, or the box on her page). It
  * lives on the stored pack so it needs no new column, and is carried over every rebuild.
  */
 type Stored = (SheetPack | { v: number; sig: string; failed: true; at: string } | { v?: undefined }) & { tattooed?: boolean };

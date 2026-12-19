@@ -15,7 +15,7 @@ export type CropKind = "front" | "faces" | "side" | "body";
 
 export interface Anchors {
   /**
-   * The owner's setting: true only when she was built with "Keep her tattoos" ticked, or it was turned on on her page.
+   * The owner's setting: true only when she was built with "No tattoos" unchecked, or it was turned on on her page.
    * Without it she gets no tattoo wording, whatever the sheet reading says (a reading can misread "no tattoos").
    */
   tattooed?: boolean;
