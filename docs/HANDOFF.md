@@ -14,7 +14,7 @@ This is the one file every session reads first and updates last. It is the proje
 
 **Character wizard.** Face and body sheets have separate optional Extra direction notes (500 characters each) in both generation and copy mode. Three prompt tests passed. Checked navigation and prompt text in an isolated Chromium render. Live generation remains untested.
 
-**Reference sheets.** Short face and body prompts identify the face first (@image1) and body photos (@image2 through @image4). The No tattoos box starts checked to preserve the saved character default. It adds only “No tattoos.” to the body prompt. Copy and generation use the same wording without a vision check. Next, compare generated proportions against the same source photos in both modes.
+**Reference sheets.** Keep the original six face portraits and four full-length body angles, framing and pose. Remove automatic anatomy instructions, catalogue styling and tight wrapping. Only explicit adjustments name individual features. Short labels in the body prompt identify the face first (@image1) and body photos (@image2 through @image4). The No tattoos box starts checked to preserve the saved character default. It adds only “No tattoos.” to the body prompt. Copy and generation use the same wording without a vision check. Next, compare generated proportions against the same source photos in both modes.
 
 Live at modelspawn.com (also injektai.vercel.app). Everything below this section is the older build history; where the two disagree, this
 section is right.

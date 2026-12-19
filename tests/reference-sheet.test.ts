@@ -15,11 +15,12 @@ import { UserFacingError } from "@/lib/errors";
 import { attachGeneratedSheet } from "@/lib/reference-sheet";
 
 describe("reference sheet prompts (A13b)", () => {
-  it("uses only the face photo for both rows", () => {
-    const face = sheetPrompts(false, 1).face;
-    expect(face).toContain("This is the face @image1.");
-    expect(face).toContain("front, 45 degrees and profile in each row, neutral on top and smiling below");
-    expect(sheetPrompts(true, 3, { tattoos: false }).face).toBe(face);
+  it("the face sheet is a short, plain prompt: two rows of three, no text, no accessories", () => {
+    const p = sheetPrompts(false, false).face;
+    expect(p).toBe(
+      "Give me a no text, borderless face reference sheet of the woman in @image1 on a plain, clean white background, with no boxes, frames or borders around the portraits. One row she makes a straight, neutral face looking forward, then at 45 degrees, then in side profile. Next row she is smiling with realistic, non-perfect human teeth, forward, then at 45 degrees, then in side profile. She is bare shoulders and up, with her whole hair fully in frame and uncropped in every portrait, including the top of her head and the full length of her hair, and no accessories and no earrings.",
+    );
+    expect(sheetPrompts(true, 3).face).toBe(p);
   });
 
   it.each([1, 2, 3])("labels %i body photos once and only adds No tattoos when requested", (n) => {
@@ -28,8 +29,10 @@ describe("reference sheet prompts (A13b)", () => {
     const plain = sheetPrompts(true, n, { tattoos: true }).body;
     expect(plain.startsWith(intro)).toBe(true);
     expect(plain.match(/@image/g)).toHaveLength(n + 1);
-    expect(plain).toContain("Four uncropped full-body views in one row");
-    expect(plain).not.toMatch(/tattoo|bust|glutes|shrink|waist|exaggerated/i);
+    expect(plain).toContain("Four uncropped full-body views side by side in one row");
+    expect(plain).toContain("front view, three-quarter view turned to her left, left side profile, and back view");
+    expect(plain).toContain("same floor line, head to feet fully visible");
+    expect(plain).not.toMatch(/tattoo|bust|glutes|shrink|waist|exaggerated|wrapped tightly|fashion-catalogue/i);
     expect(sheetPrompts(false, n).body).toBe(plain);
     expect(sheetPrompts(true, n, { tattoos: false }).body).toBe(plain.replace(intro, intro + " No tattoos."));
   });
@@ -38,13 +41,13 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, false, { outfit: "photo" }).body).toContain("Outfit in all four views: the exact outfit she wears in @image2.");
     expect(sheetPrompts(true, false, { outfit: "custom", outfitText: "a red <<<dress" }).body).toContain("Outfit in all four views: a red dress.");
     expect(sheetPrompts(true, false, { outfit: "custom", outfitText: " " }).body).toContain("plain white crop tube top");
-    const covered = "Outfit in all four views: a plain white crop tube top and very short plain white shorts, both wrapped tightly and fitted close to her body, with bare feet.";
+    const covered = "Outfit in all four views: a plain white crop tube top and very short plain white shorts, with bare feet.";
     expect(sheetPrompts(true, false).body).toContain(covered);
     expect(sheetPrompts(true, false, { outfit: "covered" }).body).toContain(covered);
     expect(sheetPrompts(true, false, { outfit: "default" }).body).toContain(covered); // older saved runs
     expect(sheetPrompts(true, false, { outfit: "bikini" }).body).toContain("Outfit in all four views: a plain black bikini, a fitted triangle top and a matching bikini bottom, with bare feet.");
     const tuned = sheetPrompts(true, false, { gluteSize: "larger", gluteShape: "heart", cup: "D" }).body;
-    expect(tuned).toContain(" Body adjustments, applied the same way in every view: noticeably fuller, larger glutes than in the body photos; a heart-shaped glute shape, fuller at the lower curve; a bust the full size of a D cup, never reduced. Everything else about her body");
+    expect(tuned).toContain(" Body adjustments, applied the same way in every view: noticeably fuller, larger glutes than in the body photos; a heart-shaped glute shape, fuller at the lower curve; a D cup.");
     expect(tuneLine({ gluteSize: "match", cup: "Z" })).toBe("");
   });
 
@@ -55,8 +58,8 @@ describe("reference sheet prompts (A13b)", () => {
     // The fine-tune never pulls the figure back toward natural or average.
     const big = tuneLine({ gluteSize: "xxlarger", cup: "H", blend: true });
     expect(big).toContain("extremely large, exaggerated glutes");
-    expect(big).toContain("an H cup, never reduced");
-    expect(big).toContain("stays as in the composite body above");
+    expect(big).toContain("an H cup.");
+    expect(big).not.toMatch(/waist|hips|shoulders/);
     expect(big).not.toMatch(/natural|in proportion/);
   });
 
