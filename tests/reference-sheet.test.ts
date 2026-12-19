@@ -62,7 +62,7 @@ describe("reference sheet prompts (A13b)", () => {
   });
 
   it("makes each sheet in a shape the image model accepts", () => {
-    expect(SHEET_ASPECT_RATIO).toEqual({ face: "3:2", body: "1:1" });
+    expect(SHEET_ASPECT_RATIO).toEqual({ face: "3:2", body: "16:9" });
     for (const shape of Object.values(SHEET_ASPECT_RATIO)) expect(IMAGE_ASPECT_RATIOS).toContain(shape);
   });
 });
