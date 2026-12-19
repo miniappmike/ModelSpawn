@@ -127,7 +127,7 @@ export async function deleteCharacter(id: string) {
 
 /**
  * The "She has tattoos" box on her page. Only with it on do her image prompts mention tattoos (copied from her sheets);
- * off, the word never appears. Also set when her body sheet is made with "Keep her tattoos".
+ * off, the word never appears. Also set when her body sheet is made with "No tattoos" unchecked.
  */
 export async function setCharacterTattoos(id: string, on: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (typeof id !== "string" || typeof on !== "boolean") return { ok: false, error: "That request wasn't valid." };
