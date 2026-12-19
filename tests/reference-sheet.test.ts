@@ -8,7 +8,8 @@ vi.mock("@/lib/ratelimit", () => ({ enforceRateLimit: h.enforceRateLimit }));
 vi.mock("@/lib/generation", () => ({ GENERATIONS_BUCKET: "generations" }));
 vi.mock("@/lib/sheet-pack", () => ({ setTattooed: h.setTattooed }));
 
-import { sheetPrompts, tuneLine } from "@/lib/ai/prompts/sheets";
+import { sheetPrompts } from "@/lib/ai/prompts/sheets";
+import { injectMetaSchema } from "@/lib/inject-meta";
 import { SHEET_ASPECT_RATIO } from "@/lib/sheet-options";
 import { IMAGE_ASPECT_RATIOS } from "@/lib/ai/providers/types";
 import { UserFacingError } from "@/lib/errors";
@@ -37,7 +38,13 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, n, { tattoos: false }).body).toBe(plain.replace(intro, intro + " No tattoos."));
   });
 
-  it("outfit choices and body tuning", () => {
+  it("ignores retired proportion settings on older sheet requests", () => {
+    const sheet = { kind: "body", tattoos: false, gluteSize: "larger", gluteShape: "heart", cup: "D" };
+    expect(injectMetaSchema.parse({ sheet }).sheet).toEqual({ kind: "body", tattoos: false });
+    expect(sheetPrompts(true, 2, sheet)).toEqual(sheetPrompts(true, 2, { tattoos: false }));
+  });
+
+  it("outfit choices", () => {
     expect(sheetPrompts(true, false, { outfit: "photo" }).body).toContain("Outfit in all four views: the exact outfit she wears in @image2.");
     expect(sheetPrompts(true, false, { outfit: "custom", outfitText: "a red <<<dress" }).body).toContain("Outfit in all four views: a red dress.");
     expect(sheetPrompts(true, false, { outfit: "custom", outfitText: " " }).body).toContain("plain white crop tube top");
@@ -46,21 +53,12 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, false, { outfit: "covered" }).body).toContain(covered);
     expect(sheetPrompts(true, false, { outfit: "default" }).body).toContain(covered); // older saved runs
     expect(sheetPrompts(true, false, { outfit: "bikini" }).body).toContain("Outfit in all four views: a plain black bikini, a fitted triangle top and a matching bikini bottom, with bare feet.");
-    const tuned = sheetPrompts(true, false, { gluteSize: "larger", gluteShape: "heart", cup: "D" }).body;
-    expect(tuned).toContain(" Body adjustments, applied the same way in every view: noticeably fuller, larger glutes than in the body photos; a heart-shaped glute shape, fuller at the lower curve; a D cup.");
-    expect(tuneLine({ gluteSize: "match", cup: "Z" })).toBe("");
   });
 
   it("blends multiple photos only when requested", () => {
     expect(sheetPrompts(true, 3, { blend: true }).body).toContain("Blend these bodies into one @image2 @image3 @image4.");
     // One photo has nothing to blend.
     expect(sheetPrompts(true, 1, { blend: true }).body).toBe(sheetPrompts(true, 1).body);
-    // The fine-tune never pulls the figure back toward natural or average.
-    const big = tuneLine({ gluteSize: "xxlarger", cup: "H", blend: true });
-    expect(big).toContain("extremely large, exaggerated glutes");
-    expect(big).toContain("an H cup.");
-    expect(big).not.toMatch(/waist|hips|shoulders/);
-    expect(big).not.toMatch(/natural|in proportion/);
   });
 
   it("makes each sheet in a shape the image model accepts", () => {

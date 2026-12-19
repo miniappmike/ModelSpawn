@@ -10,7 +10,6 @@ import { ImageDrop } from "@/components/image-drop";
 import { uploadImage } from "@/components/image-slot";
 import { removeCharacterImage } from "@/app/(app)/characters/media-actions";
 import { Button } from "@/components/ui/button";
-import { MenuSelect } from "@/components/menu-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { segItem, segTrack } from "@/components/ui/segmented";
@@ -18,7 +17,7 @@ import { createPersona, saveReferenceSheet } from "@/app/(app)/reference-sheet/a
 import { sheetPrompts } from "@/lib/ai/prompts/sheets";
 import type { SheetSlot } from "@/lib/reference-sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { SHEET_DIRECTION_MAX, CUPS, GLUTE_SHAPES, GLUTE_SIZES, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO, SHEET_LOOKS } from "@/lib/sheet-options";
+import { SHEET_DIRECTION_MAX, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO, SHEET_LOOKS } from "@/lib/sheet-options";
 import type { UploadSlot } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { tokenGate } from "@/components/out-of-tokens";
@@ -302,7 +301,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const [madeFace, setMadeFace] = useState<{ id: string; url: string } | null>(null);
   const [faceDirection, setFaceDirection] = useState("");
   const [bodyDirection, setBodyDirection] = useState("");
-  const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", gluteSize: "match", gluteShape: "match", cup: "match", blend: false, noTattoos: true });
+  const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", blend: false, noTattoos: true });
 
   const character = list.find((c) => c.id === characterId) ?? null;
   const isNew = !character;
@@ -341,9 +340,6 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const sheetOpts = {
     ...(bodyDirection.trim() ? { direction: bodyDirection.trim() } : {}),
     outfit: opts.outfit,
-    ...(opts.gluteSize !== "match" ? { gluteSize: opts.gluteSize } : {}),
-    ...(opts.gluteShape !== "match" ? { gluteShape: opts.gluteShape } : {}),
-    ...(opts.cup !== "match" ? { cup: opts.cup } : {}),
     ...(opts.blend && bodies.length > 1 ? { blend: true } : {}),
     tattoos: !opts.noTattoos,
   };
@@ -527,24 +523,6 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               {opts.blend && <p className="text-xs text-neutral-500">Combine the body photos into one body.</p>}
             </div>
           )}
-
-          <details className="group rounded-2xl border border-neutral-800 bg-neutral-950/40 p-3">
-            <summary className="cursor-pointer select-none text-sm text-neutral-400 hover:text-neutral-200">Fine-tune the sheet</summary>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-              <div className="flex flex-col gap-1.5 text-sm">
-                <Label htmlFor="ft-cup">Bust</Label>
-                <MenuSelect id="ft-cup" value={opts.cup} onChange={(v) => setOpts((o) => ({ ...o, cup: v }))} groups={[{ options: CUPS.map((c) => ({ value: c, label: c === "match" ? "As in the photos" : `${c} cup` })) }]} />
-              </div>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <Label htmlFor="ft-glute-size">Glute size</Label>
-                <MenuSelect id="ft-glute-size" value={opts.gluteSize} onChange={(v) => setOpts((o) => ({ ...o, gluteSize: v }))} groups={[{ options: GLUTE_SIZES.map((g) => ({ value: g.id, label: g.label })) }]} />
-              </div>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <Label htmlFor="ft-glute-shape">Glute shape</Label>
-                <MenuSelect id="ft-glute-shape" value={opts.gluteShape} onChange={(v) => setOpts((o) => ({ ...o, gluteShape: v }))} groups={[{ options: GLUTE_SHAPES.map((g) => ({ value: g.id, label: g.label })) }]} />
-              </div>
-            </div>
-          </details>
 
           <Nav
             onBack={() => go(2)}
