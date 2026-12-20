@@ -60,6 +60,12 @@ export default async function DashboardPage() {
 
         {/* The persona with the best rank among those still for sale. It changes when the ranking does, or when she sells. */}
         <section aria-label="Marketplace" className={cn("panel relative col-span-6 flex overflow-hidden md:col-span-3 lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1 lg:flex-col max-lg:h-40", CARD_HOVER)}>
+          {d.trending && (
+            <span className="pointer-events-none absolute right-3 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-[linear-gradient(90deg,#ff5f2e,#f92776)] px-2 py-1 text-[9px] font-extrabold whitespace-nowrap uppercase tracking-[0.06em] text-white lg:px-2.5 shadow-[0_6px_18px_rgb(249_39_118/0.6)] lg:right-auto lg:left-3 lg:top-3 lg:text-[11px]">
+              <Flame aria-hidden="true" className="h-3 w-3" />
+              {d.trending.rank === 1 ? "#1 Trending" : "Trending"}
+            </span>
+          )}
           {d.trending ? (
             // No zoom on hover (it showed the picture's edges): the card lifts and glows, and the glowing Buy button rises under her name.
             <div className="group relative w-28 shrink-0 sm:w-32 lg:aspect-[2/3] lg:w-full lg:flex-1">
@@ -67,10 +73,6 @@ export default async function DashboardPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {d.trending.image && <img src={d.trending.image} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />}
               <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-neutral-950/95 to-transparent" />
-              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[linear-gradient(90deg,#ff5f2e,#f92776)] px-2 py-1 text-[9px] font-extrabold whitespace-nowrap uppercase tracking-[0.06em] text-white lg:px-2.5 shadow-[0_6px_18px_rgb(249_39_118/0.6)] lg:left-3 lg:top-3 lg:text-[11px]">
-                <Flame aria-hidden="true" className="h-3 w-3" />
-                {d.trending.rank === 1 ? "#1 Trending" : "Trending"}
-              </span>
               <span className="absolute inset-x-0 bottom-0 p-2.5 lg:p-4">
                 <span className="block font-poster text-2xl leading-none tracking-wide text-white uppercase lg:text-[2.6rem]">{d.trending.name}</span>
                 <span className="mt-1 hidden items-center gap-1 text-xs font-medium text-white lg:inline-flex">
@@ -92,7 +94,10 @@ export default async function DashboardPage() {
           ) : (
             <div className="flex w-28 shrink-0 items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-950 p-3 text-center text-xs text-neutral-400 sm:w-32 lg:w-full lg:flex-1">New personas soon</div>
           )}
-          <Link href="/marketplace" className="flex min-w-0 flex-1 flex-col justify-center gap-2 p-4 transition-colors hover:bg-neutral-800/40 lg:flex-none">
+          <Link href="/marketplace" className={cn(
+            "flex min-w-0 flex-1 flex-col justify-center gap-2 p-4 transition-colors hover:bg-neutral-800/40 lg:flex-none",
+            d.trending && "max-lg:gap-1.5 max-lg:pt-9 max-lg:pb-3",
+          )}>
             {d.trending?.tagline && <span className="line-clamp-2 text-sm text-neutral-300 lg:hidden">{d.trending.tagline}</span>}
             <span className="text-xs text-neutral-300">
               <span className="font-semibold text-neutral-50">{d.market.available}</span> available · <span className="font-semibold text-neutral-50">{d.market.sold}</span> sold

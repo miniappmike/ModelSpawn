@@ -10,6 +10,8 @@ This is the one file every session reads first and updates last. It is the proje
 
 ## Current state (December 2026)
 
+**Dashboard marketplace card.** Below lg, Trending sits above the details at the upper right to keep the portrait clear. Desktop keeps it at the upper left. Isolated Chromium checks passed from 320 to 1280 px. Next check the signed-in dashboard on a phone.
+
 **Characters grid.** Option B uses 2:3 portrait covers with a short bottom fade and no hover zoom. /characters still omits descriptions. Individual profiles are unchanged. Isolated Chromium checks passed at 1360 and 390 px. Next check live photo framing.
 
 **Character wizard.** Face and body sheets have separate optional Extra direction notes (500 characters each) in both generation and copy mode. Three prompt tests passed. Checked navigation and prompt text in an isolated Chromium render. Live generation remains untested.
