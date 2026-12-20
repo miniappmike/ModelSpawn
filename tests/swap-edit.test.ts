@@ -109,10 +109,10 @@ describe("reference sheet jobs", () => {
     const face = await buildJob(client(), U, req({ sheet: { kind: "face" } }, [`${U}/f.jpg`]), { model: "x", max: 10 });
     expect(face.paths).toEqual([`${U}/f.jpg`]);
     expect(face.prompt.startsWith("Give me a no text, borderless face reference sheet")).toBe(true);
-    const body = await buildJob(client(), U, req({ sheet: { kind: "body", hasSheet: true, outfit: "photo", tattoos: false } }, [`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]), { model: "x", max: 10 });
+    const body = await buildJob(client(), U, req({ sheet: { kind: "body", hasSheet: true, tattoos: false } }, [`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]), { model: "x", max: 10 });
     expect(body.paths).toEqual([`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]);
     expect(body.prompt).toContain("This is the face @image1. This is the body @image2 @image3. No tattoos.");
-    expect(body.prompt).toContain("the exact outfit she wears in @image2");
+    expect(body.prompt).toContain("a plain black bikini");
   });
 
   it("step 2 can use a sheet just made in step 1, straight from Generated images", async () => {
