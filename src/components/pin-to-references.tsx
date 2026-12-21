@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { getPinnedPath, pinToReferences, unpinFromReferences } from "@/app/(app)/characters/pin-actions";
+import { pinImage, pinnedPath, unpinImage } from "@/lib/pin-client";
 import { MAX_REFERENCE_PHOTOS } from "@/lib/reference-limits";
 
 // What each image's Pin It is doing lives outside the component, so stepping to another image with the arrow keys while
@@ -50,7 +50,7 @@ export function PinToReferences({
   useEffect(() => {
     if (pinStates.has(generationId) || looked.has(generationId)) return;
     looked.add(generationId);
-    void getPinnedPath(generationId, characterId).then((r) => {
+    void pinnedPath(generationId, characterId).then((r) => {
       if (r && !pinStates.has(generationId)) setPinState(generationId, { path: r.path, done: `Pinned to her reference photos (${r.count} of ${MAX_REFERENCE_PHOTOS}).` });
     });
   }, [generationId, characterId]);
@@ -59,7 +59,7 @@ export function PinToReferences({
 
   async function pin(replaceLast = false) {
     setState({ busy: true });
-    const r = await pinToReferences({ generationId, characterId, replaceLast });
+    const r = await pinImage({ generationId, characterId, replaceLast });
     if (r.ok) {
       setConfirm(false);
       setState({ path: r.path, done: r.replaced ? `Pinned. It replaced her reference photo ${r.slot}.` : `Pinned to her reference photos (${r.count} of ${MAX_REFERENCE_PHOTOS}).` });
@@ -79,7 +79,7 @@ export function PinToReferences({
     if (!state.path) return;
     const path = state.path;
     setState({ ...state, busy: true, error: undefined });
-    const r = await unpinFromReferences({ characterId, path });
+    const r = await unpinImage({ characterId, path });
     if (r.ok) {
       looked.add(generationId);
       setState({});

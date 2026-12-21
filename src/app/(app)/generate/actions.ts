@@ -64,24 +64,3 @@ export async function regenerateImage(generationId: string, clientRef?: string):
   }
 }
 
-/**
- * What the viewer can offer for a generated image: the character it can be pinned to (not reference sheets), and
- * whether it can be regenerated (its row kept the request) with the tokens the last run cost (null on own keys).
- * Null when it couldn't be looked up or isn't finished yet, so the viewer asks again later instead of remembering it.
- */
-export async function getImageInfo(generationId: string): Promise<{ pin: string | null; regen: boolean; tokens: number | null } | null> {
-  try {
-    const { supabase } = await requireUser();
-    const { data } = await supabase.from("generations").select("character_id, kind, status, params").eq("id", generationId).maybeSingle();
-    if (!data) return { pin: null, regen: false, tokens: null };
-    if (data.status !== "complete") return null;
-    const params = (data.params ?? {}) as { request?: unknown; credits?: number; key_source?: string };
-    return {
-      pin: data.character_id && data.kind !== "reference_sheet" ? (data.character_id as string) : null,
-      regen: !!params.request,
-      tokens: params.key_source === "server" && typeof params.credits === "number" ? params.credits : null,
-    };
-  } catch {
-    return null;
-  }
-}
