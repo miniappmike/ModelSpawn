@@ -109,7 +109,7 @@ export function buildInjectPrompt(c: InjectCharacter, sheet: string, o: InjectOp
       ? "One flowing paragraph, no labels."
       : o.len === "short"
         ? 'One tight paragraph starting "Photo of ...", then aspect ratio.'
-        : "Short labelled sections: SCENE, WARDROBE, BACKGROUND, LIGHT, CAMERA AND LOOK, then one exclusions line.";
+        : "Short labelled sections: SCENE, WARDROBE, BACKGROUND, LIGHT, CAMERA AND LOOK.";
   const task = g
     ? `TASK: The first image is the TARGET photo. Write ${n > 1 ? n + " image prompts" : "one image prompt"} to recreate the target as a GROUP PHOTO of ${names.length} adult women, in place of the people in it from frame-left to frame-right: ${names.join(", ")}.${o.who ? ` (<<<${fence(o.who)}>>>)` : ""} If the target shows fewer people, add the rest naturally beside them; if more, leave the extras out. No one else appears.
 ${plan}`
@@ -138,6 +138,7 @@ RULES
 - Describe exactly what you see; never soften or cover up an outfit or pose. ${g ? "They are all adults, never girls or teens." : "She is an adult, never a girl or teen."}
 - Never mention tattoos or piercings, hers or the target's: they are added from her references.
 - Lettering: exact words in quotes, real brands kept; gibberish becomes short plain words.
+- Write facts about the photo, never rules or negatives.
 - A drawing or render becomes a real photo; an empty background becomes a fitting real place.${o.clean ? "\n- Ignore app buttons, stickers, watermarks and captions on the photo; exclude them." : ""}${o.extra ? `\n- User direction: <<<${fence(o.extra)}>>>` : ""}
 - ${format} ${o.len === "short" ? "" : "No aspect ratio."}
 

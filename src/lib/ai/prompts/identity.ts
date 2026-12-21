@@ -3,7 +3,7 @@
  * face and body into every image prompt. Ported word for word; only the plumbing differs (crops are stored files, not
  * data URLs). Pure functions, so the server and the tests share them.
  */
-import { ANATOMY_SHORT, hasQualityLine, fence, joinTags, OVERLAY_RULE, REALISM_FIX, skinNote, tagList, TEXT_SHORT } from "./rules";
+import { ANATOMY_SHORT, hasQualityLine, fence, joinTags, OVERLAY_RULE, REALISM_FIX, skinNote, tagList, TEXT_SHORT, hasTextLine } from "./rules";
 import { bareLine, identityBlock, isSheetKind, marksScrub, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
 
 /** Bump to make every saved sheet pack rebuild. */
@@ -311,28 +311,27 @@ export function sceneText(text: string, n: number): string {
 }
 
 /** OUTFIT LOCK: the references are for identity only, never for clothing. */
-export function outfitLock(refs: string, outfit: string | undefined, sheetOutfit: string | undefined, mode: "target" | "change" | "prompt"): string {
+export function outfitLock(_refs: string, outfit: string | undefined, _sheetOutfit: string | undefined, mode: "target" | "change" | "prompt"): string {
   const o = String(outfit || "").replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 300);
-  const so = String(sheetOutfit || "").replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 140);
   const wear =
     mode === "target"
       ? `She wears exactly the outfit worn in @image1${o ? ` (${o})` : ""}, garment for garment.`
       : mode === "change"
-        ? `She wears ${o ? o + ", " : "the outfit given in the change below, "}not the clothing from the reference images.`
+        ? `She wears ${o || "the outfit given in the change below"}.`
         : o
           ? `She wears ${o}, exactly as described in this prompt.`
-          : "She wears only the outfit described in this prompt.";
-  return ` OUTFIT LOCK: ${wear} The clothing in ${refs} is a placeholder${so ? ` (${so})` : ""}, never worn.`;
+          : "She wears the outfit described in this prompt.";
+  return ` ${wear}`;
 }
 
-export function refOutfitGuard(refs: string, photo: string, so?: string): string {
-  return `Ignore the clothing in ${refs}, a placeholder${so ? ` (${so})` : ""}: she wears only the outfit of ${photo}, or the new outfit this edit describes.`;
+export function refOutfitGuard(_refs: string, photo: string, _so?: string): string {
+  return `She wears the outfit of ${photo}, or the new outfit described here.`;
 }
 
 /** The outfit sentence of a prompt made from her references alone. */
 const wearLine = (outfit: string | undefined) => {
   const o = String(outfit || "").replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 300);
-  return o ? `She wears only ${o}.` : "She wears only the outfit described in this prompt.";
+  return o ? `She wears ${o}.` : "She wears the outfit described in this prompt.";
 };
 
 /**
@@ -345,7 +344,7 @@ export function lockRefs(text: string, n: number, isSheet: boolean, ol: string):
   const tags = tagList(n);
   const R = { roles: tags.map(() => (isSheet ? "her character reference sheet" : "a reference photo of her")), kinds: tags.map(() => (isSheet ? "body" : "photo")) };
   const head = sentences(refRoles(R, tags), n > 1 && "They all show the same woman.", priority());
-  const tail = sentences((ol || "").trim(), personOnly(tags, isSheet), !hasQualityLine(t) && REALISM_FIX.quality, !/gibberish|garbled/i.test(t) && TEXT_SHORT);
+  const tail = sentences((ol || "").trim(), personOnly(tags, isSheet), !hasQualityLine(t) && REALISM_FIX.quality, !hasTextLine(t) && TEXT_SHORT);
   return paragraphs(head, t, tail);
 }
 
@@ -373,11 +372,11 @@ export interface RefSet {
  * Recreate: the new image keeps the image quality and shading the written prompt describes (from the target), and she is
  * lit by the scene, never by the reference sheets' flat studio light.
  */
-export const QUALITY_SHADING_MATCH = "Light her with the scene's own light, as described above, never the references' flat studio light.";
+export const QUALITY_SHADING_MATCH = "She is lit by the scene's own light, as described above.";
 
 /** Edit: the edited photo keeps @image1's own image quality and shading, and she is lit by its light. */
 export const QUALITY_SHADING_KEEP =
-  "She is lit and shaded by @image1's own light: the same direction, contrast, shadow depth and softness, and colour of light on her skin, hair and clothes as on everything around her. Keep @image1's image quality exactly: the same sharpness, noise or grain, compression and colour grade; never make it cleaner, sharper or more evenly lit.";
+  "She is lit and shaded by @image1's own light: the same direction, contrast, shadow depth and softness, and colour of light on her skin, hair and clothes as on everything around her. The image quality is exactly @image1's: the same sharpness, noise or grain, compression and colour grade.";
 
 export function framePrompt(
   _mk: ModelFamily,
@@ -400,8 +399,8 @@ export function framePrompt(
     ANATOMY_SHORT,
     ox.clean && OVERLAY_RULE,
     // Realism off (Director): the scene's own look stands, with no photo-quality lines added.
-    ox.realism === false ? "Keep the look, light and style described above." : sentences(QUALITY_SHADING_MATCH, !hasQualityLine(t) && REALISM_FIX.quality),
-    !/gibberish|garbled/i.test(t) && TEXT_SHORT,
+    ox.realism === false ? "The look, light and style are as described above." : sentences(QUALITY_SHADING_MATCH, !hasQualityLine(t) && REALISM_FIX.quality),
+    !hasTextLine(t) && TEXT_SHORT,
   );
   return paragraphs(head, block, sentences(priority(), tattooLine(R.anchors), bareLine(R.anchors)), t, tail);
 }
@@ -428,18 +427,18 @@ export function swapCore(R: RefSet, o: { who?: string; frame?: string; keep: str
   const ch = String(o.change || "").replace(/\s+/g, " ").trim().replace(/^none\.?$/i, "");
   const outfit = String(o.outfitText || "").replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 300);
   const wear = o.outfitChanges
-    ? `She wears ${outfit || "the outfit the change describes"}, not the outfit in @image1.`
+    ? `She wears ${outfit || "the outfit the change describes"}.`
     : `She wears exactly the outfit in @image1${outfit ? ` (${outfit})` : ""}, garment for garment.`;
   return paragraphs(
     sentences(
-      `Replace the person${who} in @image1 with the woman from ${joinTags(tags)}.`,
-      `@image1 is the photo to keep: its ${o.keep.join(", ")} stay exactly as they are${ch ? ", apart from the change below" : ""}.`,
+      `@image1 with the woman from ${joinTags(tags)} in place of the person${who}.`,
+      `@image1 gives the photo: its ${o.keep.join(", ")}, as they are${ch ? ", with the change below" : ""}.`,
       refRoles(R, tags),
     ),
     block,
-    sentences(priority("the photo"), "Her body replaces the original person's completely, with none of that person's tattoos, piercings or marks.", tattooLine(R.anchors)),
-    sentences(ch && `Change: ${ch.replace(/\.?$/, ".")}`, o.poseChanges && "Adjust the framing only as much as the new pose needs.", wear, personOnly(tags, sheet, R.anchors?.sheetOutfit)),
-    sentences(realKeep("@image1"), "A drawing or render becomes a real photograph, and garbled text becomes short, clean wording.", o.clean && OVERLAY_RULE),
+    sentences(priority("the photo"), "Her whole body is hers, with her own skin and marks.", tattooLine(R.anchors)),
+    sentences(ch && ch.replace(/\.?$/, "."), o.poseChanges && "The framing fits the new pose.", wear, personOnly(tags, sheet, R.anchors?.sheetOutfit)),
+    sentences(realKeep("@image1"), "It is a real photograph, with short, clean lettering.", o.clean && OVERLAY_RULE),
   );
 }
 

@@ -141,8 +141,8 @@ export function fixJob(kind: "likeness_fix" | "face_fix", c: JobCharacter, pack:
   if (kind === "face_fix") {
     const face = faceRefs(c, pack).paths[0];
     if (!face) throw new UserFacingError("This character has no sheet or reference photos to fix against.");
-    const hair = meta.matchHair ? " Match her hair colour too." : "";
-    return { prompt: `Make her face in @image1 exactly like the face in @image2. Change nothing else.${hair}${note}`, paths: [source, face], photoEdit: true };
+    const hair = meta.matchHair ? " Her hair colour is that of @image2 too." : "";
+    return { prompt: `@image1 with her face exactly like the face in @image2; everything else as it is.${hair}${note}`, paths: [source, face], photoEdit: true };
   }
   const fixes = (meta.fixes ?? []).map((f) => f.replace(/\s+/g, " ").trim().replace(/[.;]+$/, "")).filter(Boolean);
   if (!fixes.length) throw new UserFacingError("There's nothing to fix in that report.");
@@ -154,8 +154,8 @@ export function fixJob(kind: "likeness_fix" | "face_fix", c: JobCharacter, pack:
   const body = ordered.some(isBody);
   const lines = ordered.map((f) => `${f.charAt(0).toUpperCase()}${f.slice(1)}.`).join(" ");
   const parts = body
-    ? [lines, "Her clothes stay the same garments, refitted to her new body.", marksLine(pack?.anchors), "Keep her pose, expression, the background, the light and the framing the same."]
-    : [lines, marksLine(pack?.anchors), "Keep everything else in @image1 exactly the same."];
+    ? [lines, "Her clothes are the same garments, refitted to her new body.", marksLine(pack?.anchors), "Her pose, expression, the background, the light and the framing are as in @image1."]
+    : [lines, marksLine(pack?.anchors), "Everything else is exactly as in @image1."];
   return { prompt: parts.filter(Boolean).join(" "), paths: [source], photoEdit: true };
 }
 

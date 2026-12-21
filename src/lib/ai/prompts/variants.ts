@@ -154,7 +154,7 @@ export const variantLook = (photo: string) =>
   `Photo look: ${photo ? `the grain, colour grade and image quality of ${photo}` : "the grain, colour grade and image quality of the shoot"}, with real, natural skin texture showing pores and small imperfections.`;
 
 /** The makeup line of a variant or slide, positively worded. */
-export const makeupKeep = (img: string) => `MAKEUP STAYS: she wears exactly the makeup and nail polish of ${img} (eyes, brows, blush, contour, lips).`;
+export const makeupKeep = (img: string) => `Her makeup and nail polish are exactly those of ${img} (eyes, brows, blush, contour, lips).`;
 
 /**
  * Moments' image-quality line, positively worded (REALISM_FIX.quality ends on "No smoothing, no glossy..."). Slides
@@ -168,7 +168,7 @@ export const EMPTY_SCENE = "Only the place and its objects are in the frame.";
 const EMPTY_OPENER = /^\s*(?:No people in the frame|Only the place and its objects are in the frame)\.\s*/i;
 
 /** The lettering line of a variant, positively worded. */
-export const TEXT_KEEP = "Any lettering and brand logos are clean, accurate, legible and correctly spelled (clear print or neat cursive).";
+export const TEXT_KEEP = "Lettering and brand logos are clean, accurate, legible and correctly spelled (clear print or neat cursive).";
 
 /** The writer's scene read, boiled down to one short line that every edit of the set carries (empty when it read nothing). */
 export function sceneLine(raw: unknown): string {
@@ -338,7 +338,7 @@ export function slideCopyText(s: Pick<Slide, "prompt" | "person">, refCount: num
 export function unusedRefsNote(refCount: number): string {
   if (!refCount) return "";
   const refs = joinTags(Array.from({ length: refCount }, (_, i) => "@image" + (i + 1)));
-  return `${refs} ${refCount > 1 ? "are her reference sheets" : "is her reference"}, attached only to keep the image order; this shot shows only the place and its objects. `;
+  return `${refs} ${refCount > 1 ? "are her reference sheets" : "is her reference"}, here for the image order; this shot shows only the place and its objects. `;
 }
 
 /** Artifact carJob: the head for who is in the slide, the slide, then quality and the rules. */
@@ -360,27 +360,27 @@ export function carouselSlidePrompt(
     const kinds = refs.roles.map((r) => (/face/i.test(r) ? "faces" : /body|sheet/i.test(r) ? "body" : "photo"));
     const block = identityBlock(refs.anchors, slide.person === "partial" ? "shoulders, arms, waist, hips, glutes, thighs, legs" : "");
     // Positive wording (personOnly says what to leave out of the sheet): her person from the references, the rest from the cover.
-    const only = `From ${joinTags(rt)} she takes only her face, hair, skin and body; her outfit, setting and light come from ${pt}.`;
+    const only = `${joinTags(rt)} give her face, hair, skin and body; her outfit, setting and light come from ${pt}.`;
     head =
       slide.person === "full"
         ? paragraphs(
-            sentences(refRoles({ roles: refs.roles, kinds }, rt), `${pt} is the cover photo from the same shoot: match its outfit, accessories, colour grade, light and camera look, but this is a different photo, with the new pose, camera angle and framing described below.`),
+            sentences(refRoles({ roles: refs.roles, kinds }, rt), `${pt} is the cover photo from the same shoot: her outfit, accessories, colour grade, light and camera look come from it, in a new frame with the pose, camera angle and framing described below.`),
             block,
             sentences(
-              "Her identity from the references is the highest priority: the same face and the same body at its real scale and proportions. The cover photo sets everything around her.",
+              "She is exactly the woman in the references: the same face and the same body at its real scale and proportions, with the cover photo setting everything around her.",
               /tattoo/i.test(block) ? "Her tattoos show on her bare skin, exactly where her references place them." : "",
-              `Her outfit and accessories come only from ${pt}.`,
+              `Her outfit and accessories are those of ${pt}.`,
               only,
             ),
           )
         : paragraphs(
-            sentences(`${pt} is the source photo from the same shoot. The partly visible woman is the same woman as in ${R}: match her skin tone, marks, nails and body proportions, and her outfit and accessories from ${pt}.`),
+            sentences(`${pt} is the source photo from the same shoot. The partly visible woman is the same woman as in ${R}, with her skin tone, marks, nails and body proportions, and her outfit and accessories from ${pt}.`),
             block,
             only,
           );
   } else if (withHer)
-    head = `${pt} is the cover photo from the same shoot. She is the same woman as in ${pt}, with the same face, hair, skin and body, but this is a different photo, with the fresh pose, camera angle, framing and composition described below.`;
-  else head = `${pt} is the source photo from the same shoot. Use it as the reference for the place, objects, colour grade, light and camera look. ${EMPTY_SCENE}`;
+    head = `${pt} is the cover photo from the same shoot. She is the same woman as in ${pt}, with the same face, hair, skin and body, in a new frame with the fresh pose, camera angle, framing and composition described below.`;
+  else head = `${pt} is the source photo from the same shoot. It gives the place, objects, colour grade, light and camera look. ${EMPTY_SCENE}`;
   const t2 = withHer ? t : t.replace(EMPTY_OPENER, "");
   // Every line the app adds is worded positively (owner: her sheets and the cover are already attached).
   const quality = withHer ? `${SLIDE_QUALITY} ${SLIDE_SKIN}` : SLIDE_QUALITY;

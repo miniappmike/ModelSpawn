@@ -158,12 +158,12 @@ export function identityBlock(a: Anchors | null | undefined, frame?: string): st
   // Without the tattoo setting, any tattoo the reading names is left out of her skin, so the block can't ask for one.
   const skin = a.tattooed ? a.skin : marksScrub(a.skin || "", a).replace(/^[\s,.;]+/, "");
   const parts = [v.face && a.face && `Face: ${clip(a.face, 200)}.`, v.hair && a.hair && `Hair: ${clip(a.hair, 140)}.`, skin && `Skin: ${clip(skin, 170)}.`, build && `Build: ${build}.`].filter(Boolean);
-  return parts.length ? `HER LOOK (fixed, the same in every image): ${parts.join(" ")}` : "";
+  return parts.length ? `Her look: ${parts.join(" ")}` : "";
 }
 
 /** Her identity outranks everything else in the prompt. `rest` names what comes second ("the scene", "the artwork"). */
 export const priority = (rest = "the scene") =>
-  `Her identity from the references is the highest priority: the same face and the same body at its real scale, never slimmed, enlarged, idealised or averaged. ${rest[0].toUpperCase() + rest.slice(1)} is secondary and never changes her.`;
+  `She is exactly the woman in the references: the same face and the same body at its real scale, in ${rest}.`;
 
 /**
  * Tattoos and piercings that aren't hers come off (a swap or fix otherwise keeps the original person's). Read from her
@@ -175,32 +175,28 @@ export function marksLine(a: Anchors | null | undefined): string {
   if (!m) return "";
   const { tattoo, pierced } = m;
   // Without her tattoo setting the word is never written (see noTattoos); her skin is described as clear instead.
-  if (!tattoo && !pierced) return "She has no piercings: remove them all.";
-  if (!tattoo) return "Remove any piercing that isn't hers.";
-  if (!pierced) return "She has no piercings: remove every one, and any tattoo that isn't hers.";
-  return "Remove any tattoo or piercing that isn't hers.";
+  if (!tattoo && !pierced) return "Her ears, nose, lips, brows and navel are unpierced.";
+  if (!tattoo) return "Her piercings are only those in her references.";
+  if (!pierced) return "Her ears, nose, lips, brows and navel are unpierced, and her tattoos are only those in her references.";
+  return "Her tattoos and piercings are only those in her references.";
 }
 
 /** Her tattoos, only when the owner set her as tattooed: copied exactly from her sheets, and only on bare skin. */
 export const tattooLine = (a: Anchors | null | undefined) =>
-  marksOf(a)?.tattoo ? "Copy her tattoos exactly as they appear on her reference sheets, with the same design, size and placement; they show only on bare skin, never on clothing." : "";
+  marksOf(a)?.tattoo ? "Her tattoos match her reference sheets exactly in design, size and placement, on her bare skin." : "";
 
 /** Only the person comes from her references, never the sheet itself or what she wears in it. */
-export function personOnly(refs: string[], sheet: boolean, sheetOutfit?: string): string {
-  const many = refs.length > 1;
-  const so = clip(sheetOutfit, 120);
-  return sheet
-    ? `Take only the person from ${joinTags(refs)}, never ${many ? "their" : "its"} grid, plain background, studio light or plain outfit${so ? ` (${so})` : ""}.`
-    : `Take only the person from ${joinTags(refs)}, never ${many ? "their" : "its"} background, outfit, pose or lighting.`;
+export function personOnly(refs: string[], _sheet?: boolean, _sheetOutfit?: string): string {
+  return `${joinTags(refs)} ${refs.length > 1 ? "give" : "gives"} only the person; her clothes, setting, pose and light all belong to this scene.`;
 }
 
 /** An edit keeps the photo's own look. */
 export const realKeep = (photo: string) =>
-  `Match ${photo}'s own light, shadows, grain and image quality, never cleaner or sharper. Realistic skin texture with pores and small imperfections; no glossy, waxy or airbrushed skin.`;
+  `The same light, shadows, grain and image quality as ${photo}, with realistic, matte skin texture showing pores and small imperfections.`;
 
 /** A new image: the look of a photo from a 2000s digital camera, which reads as real where a clean render does not. */
 export const REAL_NEW =
-  "Shot on an early-to-mid 2000s digital camera: CCD colour, slight softness, real image grain, natural depth, lighting and shadows. Realistic skin texture with pores and small imperfections; no glossy, waxy or airbrushed skin. No overlays, captions or watermarks.";
+  "Shot on an early-to-mid 2000s digital camera: CCD colour, slight softness, real image grain, natural depth, lighting and shadows. Realistic, matte skin texture with pores and small imperfections. A clean photo with only the scene in the frame.";
 
 /** Joins paragraphs, dropping empty ones. */
 export const paragraphs = (...p: (string | false | null | undefined)[]) => p.filter((x): x is string => !!x && !!x.trim()).join("\n\n");

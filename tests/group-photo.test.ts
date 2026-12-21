@@ -51,8 +51,8 @@ describe("group photo", () => {
     expect(job.prompt).toContain("PERSON 4, Dee: @image7 and @image8");
     expect(job.prompt).toContain("Ava on the left in a red dress, rooftop at night.");
     expect(job.prompt).toContain("a hair");
-    expect(job.prompt).toContain("Take Ava's exact face, hair, skin and body proportions from these only.");
-    expect(job.prompt).toContain("never their grids, plain backgrounds, studio light or plain outfits");
+    expect(job.prompt).toContain("Ava's exact face, hair, skin and body proportions come from these.");
+    expect(job.prompt).toContain("The references give only the people");
     // Eight sheets and four people still fit comfortably.
     expect(job.prompt.length).toBeLessThan(3600);
     expect(job.photoEdit).toBe(false);
@@ -83,7 +83,7 @@ describe("group photo", () => {
     expect(on).toContain("IMAGE QUALITY:");
     expect(on).not.toMatch(/Shot on a/);
     const off = groupPhotoPrompt(m, "dragons", { real: false });
-    expect(off).toContain("Keep the look, light and style the creative direction describes.");
+    expect(off).toContain("The look, light and style are as the scene describes.");
     expect(off).not.toContain("IMAGE QUALITY");
   });
 });

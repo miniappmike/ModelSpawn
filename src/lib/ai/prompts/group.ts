@@ -32,24 +32,24 @@ export function groupPhotoPrompt(members: GroupMember[], direction: string, o: {
     const look = a
       ? [a.hair && `hair: ${short(a.hair, 100)}`, a.face && `face: ${short(a.face, 140)}`, (a.mid || a.upper) && `build: ${short([a.upper, a.mid].filter(Boolean).join("; "), 140)}`].filter(Boolean).join("; ")
       : "";
-    return `PERSON ${i + 1}, ${name}: ${joinTags(tags)} (${roles}). Take ${name}'s exact face, hair, skin and body proportions from ${tags.length > 1 ? "these" : "this"} only.${look ? ` ${name}'s look: ${look}.` : ""}`;
+    return `PERSON ${i + 1}, ${name}: ${joinTags(tags)} (${roles}). ${name}'s exact face, hair, skin and body proportions come from ${tags.length > 1 ? "these" : "this"}.${look ? ` ${name}'s look: ${look}.` : ""}`;
   });
 
   const d = fence(direction).replace(/\s+/g, " ").trim().slice(0, MAX_DIRECTION);
   const scene = d
-    ? `CREATIVE DIRECTION (follow it closely and literally; it decides the setting, poses, interaction, who stands where, outfits, mood, lighting, camera angle and framing, and anything it names by a person's name applies to that person): ${d.replace(/\.?$/, ".")}`
-    : "CREATIVE DIRECTION: a natural, candid photo of them together, like friends posing for a phone photo on a night out, each in a stylish outfit that suits the setting.";
+    ? `The scene: ${d.replace(/\.?$/, ".")}`
+    : "The scene: a natural, candid photo of them together, like friends posing for a phone photo on a night out, each in a stylish outfit that suits the setting.";
 
-  const head = `A single new photograph of exactly ${n} women together in one scene: ${joinTags(members.map((m, i) => fence(m.name).trim().slice(0, 40) || `Person ${i + 1}`))}. Each woman's reference images show only her, so build each person only from her own references and never mix features between them. Every person is clearly visible with her face shown, and no extra people appear.`;
+  const head = `A single new photograph of exactly ${n} women together in one scene: ${joinTags(members.map((m, i) => fence(m.name).trim().slice(0, 40) || `Person ${i + 1}`))}. Each woman's reference images show only her, and each woman looks exactly like her own references. Every person is clearly visible with her face shown, and they are the only people in the photo.`;
 
   const rules = [
     "They are all adult women.",
-    "Each woman's identity from her own references is the highest priority: an identical face, hair, skin and body at its real scale. Never blend, swap or average faces or bodies between them, and never slim or idealise a figure.",
-    "Take only the people from the references, never their grids, plain backgrounds, studio light or plain outfits: each woman wears what the creative direction describes, or an outfit that suits the scene.",
+    "Each woman has her own identical face, hair, skin and body at its real scale, distinct from the others.",
+    "The references give only the people: each woman wears what the scene describes, or an outfit that suits it.",
     "Light, colour and perspective are consistent across everyone, at true relative scale.",
-    o.real === false ? "Keep the look, light and style the creative direction describes." : REALISM_FIX.quality,
+    o.real === false ? "The look, light and style are as the scene describes." : REALISM_FIX.quality,
     TEXT_SHORT,
-    "No tattoos or piercings a woman does not have in her references.",
+    "Each woman's tattoos and piercings are only those in her own references.",
   ];
   return [head, blocks.join("\n"), scene, rules.join(" ")].join("\n\n");
 }

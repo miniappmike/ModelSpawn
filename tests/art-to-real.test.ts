@@ -22,8 +22,8 @@ describe("Art to Real", () => {
     expect(job.prompt).toContain("her skin complexion exactly as in @image1");
     expect(job.prompt).toContain("natural head size");
     expect(job.prompt).toContain("anatomically correct arms, hands, fingers");
-    expect(job.prompt).toContain("no symbols, glyphs");
-    expect(job.prompt).toContain("EXAGGERATED PROPORTIONS STAY: if her figure in @image1");
+    expect(job.prompt).toContain("with plain, clean surfaces");
+    expect(job.prompt).toContain("Her figure is at the exact scale and ratios of @image1, extreme or exaggerated proportions included.");
     expect(job.prompt).not.toContain("@image2");
   });
 
@@ -31,7 +31,7 @@ describe("Art to Real", () => {
     const job = artToRealJob(c, null, ART, "warm lamp light", 10);
     expect(job.paths).toEqual([ART, `${U}/face.jpg`, `${U}/body.jpg`]);
     expect(job.prompt).toContain("real photo of the woman from @image2 and @image3");
-    expect(job.prompt).toContain("Take from @image1: the pose");
+    expect(job.prompt).toContain("From @image1: the pose");
     expect(job.prompt).toContain(PROPORTIONS_RULE);
     expect(job.prompt).toContain("Also: warm lamp light.");
   });

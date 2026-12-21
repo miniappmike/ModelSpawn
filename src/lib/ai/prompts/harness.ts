@@ -111,7 +111,7 @@ export function harness(raw: string, opt: HarnessOptions = {}): HarnessResult {
       fixed.push("added image quality line");
     }
   }
-  if (opt.text !== false && !/gibberish|garbled/i.test(t)) {
+  if (opt.text !== false && !/gibberish|garbled|legible/i.test(t)) {
     t = t.replace(/\s+$/, "") + (opt.realism === false ? " " : "\n\n") + (opt.realism === false ? TEXT_SHORT : TEXT_RULE);
     fixed.push("added text rule");
   }

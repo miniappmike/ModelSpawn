@@ -123,17 +123,16 @@ describe("likeness fix (A18)", () => {
 
   it("names each image's role, then her fixed block, then what to rebuild, keeping everything else", () => {
     const p = likenessFixPrompt(pack, ["dark brown eyes", "no navel piercing"], "face, hair, waist, hips", "pro");
-    expect(p.startsWith("@image1 is the PHOTO TO EDIT: its pose, expression, outfit, props, background, light and framing stay exactly as they are. @image2 is her face: take her exact face and hair. @image3 is her body from the side: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
-    expect(p).toContain("These are REFERENCE PHOTOS of the same woman, used only for who she is.");
-    expect(p).toContain("\n\nHER LOOK (fixed, the same in every image): Face: oval face, dark brown almond eyes. Hair: jet black, waist length. Skin: light olive. Build: narrow waist, wide hips.\n\n");
-    expect(p).toContain("Rebuild only who she is: the woman in @image1 becomes the woman from @image2, @image3 and @image4");
+    expect(p.startsWith("@image1 is the photo: its pose, expression, outfit, props, background, light and framing, as they are. @image2 is her face: take her exact face and hair. @image3 is her body from the side: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
+    expect(p).toContain("These are reference photos of the same woman, showing who she is.");
+    expect(p).toContain("\n\nHer look: Face: oval face, dark brown almond eyes. Hair: jet black, waist length. Skin: light olive. Build: narrow waist, wide hips.\n\n");
+    expect(p).toContain("The woman in @image1 is the woman from @image2, @image3 and @image4");
     // The outfit to keep is listed when the check read it.
     const kept = likenessFixPrompt(pack, [], "", "nb", "black long-sleeve top, grey tie-dye shorts.");
-    expect(kept).toContain("OUTFIT TO KEEP, exactly as @image1 shows it: black long-sleeve top, grey tie-dye shorts.");
-    expect(p).not.toContain("OUTFIT TO KEEP");
-    expect(p).toContain("Fix in particular: dark brown eyes; no navel piercing.");
-    expect(p).toContain("plain outfit (white crop top and shorts).");
-    for (const rule of ["highest priority", "Keep the makeup from @image1", "Match @image1's own light, shadows, grain and image quality"]) expect(p).toContain(rule);
+    expect(kept).toContain("Her outfit, exactly as @image1 shows it: black long-sleeve top, grey tie-dye shorts.");
+    expect(p).not.toContain("Her outfit, exactly");
+    expect(p).toContain("In particular: dark brown eyes; no navel piercing.");
+    for (const rule of ["exactly the woman in the references", "Her makeup is that of @image1", "The same light, shadows, grain and image quality as @image1"]) expect(p).toContain(rule);
     // It used to run to about 6,600 characters, past the image model's 5,000, and was rewritten or cut on every fix.
     expect(p.length).toBeLessThan(2600);
   });
@@ -142,19 +141,19 @@ describe("likeness fix (A18)", () => {
     expect(likenessFixPrompt(pack, [], "", "nb")).toBe(likenessFixPrompt(pack, [], "", "pro"));
     const sheet = likenessFixPrompt({ roles: ["her character reference sheet"], kinds: [], anchors: null, usePack: false }, [], "", "pro");
     expect(sheet).toContain("@image2 is her character reference sheet: take her exact face, hair and body proportions");
-    expect(sheet).toContain("This is a REFERENCE PHOTO of her, used only for who she is.");
-    expect(sheet).not.toContain("Fix in particular");
-    expect(sheet).not.toContain("HER LOOK");
+    expect(sheet).toContain("This is a reference photo of her, showing who she is.");
+    expect(sheet).not.toContain("In particular");
+    expect(sheet).not.toContain("Her look:");
   });
 
   it("never changes the outfit: an outfit lock, and clothing fixes are dropped", () => {
     const p = likenessFixPrompt(pack, ["fuller rounded glutes", "black shorts instead of jeans", "voluminous curly hair"], "", "nb");
     expect(p).toContain(OUTFIT_LOCK);
     expect(p).toContain(SHEET_CLOTHES_RULE);
-    expect(p).toContain("Fix in particular: fuller rounded glutes; voluminous curly hair.");
+    expect(p).toContain("In particular: fuller rounded glutes; voluminous curly hair.");
     expect(p).not.toContain("jeans");
     expect(p).not.toContain("Repaint the person completely");
-    expect(likenessFixPrompt(pack, ["a red sweater"], "", "nb")).not.toContain("Fix in particular");
+    expect(likenessFixPrompt(pack, ["a red sweater"], "", "nb")).not.toContain("In particular");
     const q = parseQuickLikeness({ face_shape: 7, fixes: ["wider hips", "denim jeans, not shorts"] }, false);
     expect(q.fixes).toEqual(["wider hips"]);
   });
@@ -163,16 +162,16 @@ describe("likeness fix (A18)", () => {
 describe("face fix (A19)", () => {
   it("replaces only the face, keeps the hair unless asked, and drops body and hair drift guards", () => {
     const p = faceFixPrompt({ roles: ["a close-up of her face", "her face from many angles"], anchors });
-    expect(p.startsWith("FACE-ONLY EDIT of @image1. @image2 is a close-up of her face, @image3 is her face from many angles; they all show the same woman.")).toBe(true);
+    expect(p.startsWith("@image1 with a new face only. @image2 is a close-up of her face, @image3 is her face from many angles; they all show the same woman.")).toBe(true);
     // Only her face words: no hair (it is kept from the photo) and no build.
-    expect(p).toContain("\n\nHER LOOK (fixed, the same in every image): Face: oval face, dark brown almond eyes. Skin: light olive.\n\n");
+    expect(p).toContain("\n\nHer look: Face: oval face, dark brown almond eyes. Skin: light olive.\n\n");
     expect(p.length).toBeLessThan(1700);
-    expect(p).toContain("Keep the hair exactly as in @image1");
+    expect(p).toContain("Her hair is exactly as in @image1");
     expect(p).not.toContain("Note:");
     const hair = faceFixPrompt({ roles: ["her face"], anchors }, { hair: true, note: "go <<<bare-faced" });
     expect(hair).toContain("Hair: jet black, waist length.");
-    expect(hair).toContain("Also match her hair colour and hairline, but keep the hairstyle");
-    expect(hair).toContain("Keep the makeup from @image1, rebuilt on her features, except as the note below asks, and add no tattoos or piercings she lacks.");
+    expect(hair).toContain("Her hair colour and hairline are hers, with the hairstyle");
+    expect(hair).toContain("Her makeup is that of @image1, rebuilt on her features, except as the note below asks, with only her own piercings.");
     expect(hair.endsWith("Note: go bare-faced")).toBe(true);
   });
 });
@@ -204,25 +203,25 @@ describe("fix jobs", () => {
     const job = fixJob("likeness_fix", c, pack, "gen:u1/g.png", { fixes: ["make her body slimmer"] }, "bytedance/seedream-5.0-pro/edit", 4);
     expect(job.paths).toEqual(["gen:u1/g.png"]);
     expect(job.prompt).toBe(
-      "Make her body slimmer. Her clothes stay the same garments, refitted to her new body. She has no piercings: remove them all. Keep her pose, expression, the background, the light and the framing the same.",
+      "Make her body slimmer. Her clothes are the same garments, refitted to her new body. Her ears, nose, lips, brows and navel are unpierced. Her pose, expression, the background, the light and the framing are as in @image1.",
     );
   });
 
   it("likeness fix: body fixes go first; a face-only fix keeps everything else exactly; no marks line without a sheet reading", () => {
     const job = fixJob("likeness_fix", c, pack, "g", { fixes: ["Change her eyes to blue eyes", "Change her build from very curvy to slim athletic"] }, "m", 4);
-    expect(job.prompt.startsWith("Change her build from very curvy to slim athletic. Change her eyes to blue eyes. Her clothes stay")).toBe(true);
+    expect(job.prompt.startsWith("Change her build from very curvy to slim athletic. Change her eyes to blue eyes. Her clothes are")).toBe(true);
     const face = fixJob("likeness_fix", c, null, "g", { fixes: ["Change her eyes to blue eyes"] }, "m", 4);
-    expect(face.prompt).toBe("Change her eyes to blue eyes. Keep everything else in @image1 exactly the same.");
+    expect(face.prompt).toBe("Change her eyes to blue eyes. Everything else is exactly as in @image1.");
   });
 
   it("the marks line follows her tattoo setting and her sheet's piercings", async () => {
     const { marksLine } = await import("@/lib/ai/prompts/lean");
     expect(marksLine(null)).toBe("");
-    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist", tattooed: true })).toBe("She has no piercings: remove every one, and any tattoo that isn't hers.");
-    expect(marksLine({ face: "a septum piercing", skin: "a tattoo on her ribs", tattooed: true })).toBe("Remove any tattoo or piercing that isn't hers.");
+    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist", tattooed: true })).toBe("Her ears, nose, lips, brows and navel are unpierced, and her tattoos are only those in her references.");
+    expect(marksLine({ face: "a septum piercing", skin: "a tattoo on her ribs", tattooed: true })).toBe("Her tattoos and piercings are only those in her references.");
     // Not set as tattooed: the word never appears, whatever the reading says.
-    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist" })).toBe("She has no piercings: remove them all.");
-    expect(marksLine({ face: "a septum piercing" })).toBe("Remove any piercing that isn't hers.");
+    expect(marksLine({ skin: "fair, a small rose tattoo on her left wrist" })).toBe("Her ears, nose, lips, brows and navel are unpierced.");
+    expect(marksLine({ face: "a septum piercing" })).toBe("Her piercings are only those in her references.");
   });
 
   it("a likeness fix uses her sheets, or 2 photos without one", () => {
@@ -237,8 +236,8 @@ describe("fix jobs", () => {
     expect(faceRefs({ ...c, face_sheet_path: null, body_sheet_path: null }, null).roles).toEqual(["a reference photo of her face", "a reference photo of her face"]);
     const job = fixJob("face_fix", c, pack, `${U}/t.jpg`, { matchHair: true, note: "smile" }, "x", 10);
     expect(job.paths).toEqual([`${U}/t.jpg`, `${U}/face.jpg`]);
-    expect(job.prompt).toMatch(/^Make her face in @image1 exactly like the face in @image2\./);
-    expect(job.prompt).toContain("Match her hair colour too.");
+    expect(job.prompt).toMatch(/^@image1 with her face exactly like the face in @image2; everything else as it is\./);
+    expect(job.prompt).toContain("Her hair colour is that of @image2 too.");
     expect(() => fixJob("face_fix", { ...c, face_sheet_path: null, body_sheet_path: null, reference_paths: [] }, null, "x", {}, "x", 10)).toThrow(/no sheet or reference photos/);
   });
 

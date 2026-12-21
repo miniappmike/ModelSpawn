@@ -71,7 +71,7 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
     sentences(
       build && `HER BODY (from ${bodyTag}): ${build}.`,
       prop && `Proportions: ${prop}.`,
-      `Reshape the figure in ${target} to ${bodyTag}'s size and curves wherever they differ (bust, waist, hips, glutes, thighs).`,
+      `Her figure in ${target} has ${bodyTag}'s size and curves (bust, waist, hips, glutes, thighs).`,
     );
   // No outfit in the keep list: "keep the outfit exactly" held the original person's figure (the clothes trace it), as
   // the owner's tests showed. The same clothes are refitted instead.
@@ -84,16 +84,16 @@ export function leanSwap(R: RefSet, o: LeanSwapOptions = {}): string {
     sentences(
       `Replace the person${who ? ` (${who})` : ""} in ${target} (target photo) with ${take}.`,
       "Her body keeps her own real size and shape, bigger or smaller than the original person's.",
-      marksLine(R.anchors) || "Remove the original person's tattoos and piercings.",
+      marksLine(R.anchors) || "Her skin carries only her own marks.",
     ),
     sentences(reshape, !o.outfitChanges && "She wears the same clothes, refitted to her new body."),
-    `Keep everything else in ${target} exactly: ${keep}. Ignore the clothing and backgrounds in ${joinTags(tags)}. She appears once.`,
+    `Everything else is ${target} as it is: ${keep}. She appears once.`,
     scene && `${o.poseChanges ? "Scene, with her new pose" : "Scene and pose"}: ${scene}.`,
     camera && `Camera: ${camera}.`,
     pose && `${o.poseChanges ? "New pose" : "Pose"}: ${pose}.`,
-    change && `Change: ${change}.`,
+    change && `${change}.`,
     sentences(
-      "Realistic, imperfect skin: visible pores, uneven tone, small blemishes and fine body hair. No smooth, glossy or airbrushed skin.",
+      "Realistic, imperfect, matte skin: visible pores, uneven tone, small blemishes and fine body hair.",
       o.clean && OVERLAY_RULE,
     ),
   );
