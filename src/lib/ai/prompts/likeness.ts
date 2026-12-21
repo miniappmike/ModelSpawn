@@ -2,8 +2,9 @@
  * The likeness system from the artifact (A10, A17, A18, A19), word for word: the full report, the quick score that runs
  * on generated images, the likeness fix (repaint the person) and the face fix (repaint only the face).
  */
+import { FIX_TEXT_MAX } from "@/lib/inject-meta";
 import { asksMakeup, PROPORTIONS_WORDS, fence, joinTags } from "./rules";
-import { identityBlock, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
+import { cutAt, identityBlock, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
 import { pickAnchors, type Anchors, type ModelFamily } from "./identity";
 
 /**
@@ -91,7 +92,8 @@ export function fixInstruction(name: string, fix: string, now?: string): string 
   // What the image shows now, so the change is relative ("from extremely curvy ... to slim athletic ..."): that is what
   // made an edit model actually reshape her body.
   const from = now?.trim() ? low(now).slice(0, 160) : "";
-  return from ? `Change her ${what} from ${from} to ${to}` : `Change her ${what} to ${to}`;
+  // Capped to what a fix request accepts, so a long report line never fails the fix with "Too big".
+  return cutAt(from ? `Change her ${what} from ${from} to ${to}` : `Change her ${what} to ${to}`, FIX_TEXT_MAX);
 }
 
 export interface LikenessReport {

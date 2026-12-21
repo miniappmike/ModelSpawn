@@ -10,6 +10,8 @@ This is the one file every session reads first and updates last. It is the proje
 
 ## Current state (December 2026)
 
+**Likeness page "Fix this image" (Dec 21).** Fix the likeness and Fix only her face failed with "Too big: expected string to have <=200 characters": each fix line ("Change her X from <now> to <reference>") can reach about 440 characters, but the request allowed 200 per line. The limit is now `FIX_TEXT_MAX` (500) in `src/lib/inject-meta.ts`, and `fixInstruction` cuts lines to it. Likeness tests pass. Next try both buttons on modelspawn.com after deploy.
+
 **Dashboard marketplace card.** Below lg, Trending sits above the details at the upper right to keep the portrait clear. Desktop keeps it at the upper left. Isolated Chromium checks passed from 320 to 1280 px. Next check the signed-in dashboard on a phone.
 
 **Characters grid.** Option B uses 2:3 portrait covers with a short bottom fade and no hover zoom. /characters still omits descriptions. Individual profiles are unchanged. Isolated Chromium checks passed at 1360 and 390 px. Next check live photo framing.
