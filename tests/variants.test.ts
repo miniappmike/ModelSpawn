@@ -436,6 +436,20 @@ describe("photoshoot edits follow their change", () => {
     expect(t).toContain("take the new pose, framing and camera position from the change, in place of @image2's.");
     expect(finishVariant("Her hair is up.", vt, "", "", "", false, ["hair"])).not.toContain("FOLLOW THE CHANGE");
   });
+
+  it("scene edits always move her to a different place of the same kind", () => {
+    const vt = variantTags(1, true, 0);
+    const p = variantPrompt({ n: 4, dims: ["scene and location"], vt, traits: "", so: "", recent: [], inspo: [], hairExamples: [], extra: "" });
+    expect(p).toContain("A scene change MOVES HER TO A DIFFERENT PLACE of the same type, with the same vibe");
+    expect(p).toContain("Her setting is completely different from the photo: she is now in ...");
+    expect(p).toContain("Every scene edit in the set uses a different new place.");
+    // Scene alone: every edit is a scene edit.
+    expect(finishVariant("She is on another rooftop.", vt, "", "", "", false, ["scene"])).toContain("NEW PLACE: the whole background is replaced");
+    // Mixed set: only the edits the writer marks as scene changes.
+    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose", "scene"], "", "", "pose")).not.toContain("NEW PLACE");
+    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose", "scene"], "", "", "scene, pose")).toContain("NEW PLACE");
+    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose"], "", "", "scene")).not.toContain("NEW PLACE");
+  });
 });
 
 describe("scene read", () => {

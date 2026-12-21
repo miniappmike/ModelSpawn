@@ -93,7 +93,7 @@ RULES
 - No two edits in the set share a pose, camera position or framing. They read as different frames from one photoshoot, and a pose or angle edit never repeats the photo's own pose or framing.
 - A camera angle change names the new position and framing (for example low angle from hip height, high angle from above, profile from the left, tighter head-and-shoulders crop, wider full-body shot).
 - SCENE READ FIRST: before the edits, fill in "scene" from what you actually see in the image, each as a short phrase of at most 25 words: "light" (every visible source, its direction, and whether it is flash or ambient), "shadows" (which way they fall, how long and how soft, and what they land on), "glow" (any glowing object tinting nearby skin or surfaces, or "none") and "risk" (the one or two things in THIS photo that would look fake if the image model got them wrong, for example contact shadows on steps or flash falloff). Then each edit says in one short clause how that light and those shadows apply to her NEW pose or position (for example the shadow now falls to the right across the step), unless the edit changes the light itself. Say nothing about light or shadow that the image does not show.
-- A scene change keeps the same light quality, colour grade and camera style in the new place.
+- A scene change MOVES HER TO A DIFFERENT PLACE of the same type, with the same vibe: never the photo's own spot. Read what kind of place the photo is (for example a rooftop bar at night, a hotel bedroom, a beach at sunset, a gym, a café terrace) and pick another real place of that same kind that a viewer would instantly see is somewhere else (another rooftop with a different skyline, seating and lights; another hotel room with different walls, bed, headboard and window view). Right after the opening line write "Her setting is completely different from the photo: she is now in ..." and name the new place plus 3 to 5 concrete background elements (walls or surfaces, furniture, props, the view) that each differ from the photo's, and say the photo's whole background is replaced. Keep the same time of day, mood, light quality, colour grade and camera style there. Moving the camera within the same room, cropping tighter or blurring the same background is not a scene change. Every scene edit in the set uses a different new place.${extra ? " If the user's creative direction below names a place, the new places are that kind of place instead." : ""}
 - An outfit colour change keeps every garment and only names the new colours.
 - A different-outfit change replaces all the clothing with a completely new outfit that keeps the image's vibe, aesthetic, colour story and level of dressiness and makes sense for the scene; it overrides "keep the outfit" for that edit. Name every garment with its type, fabric, fit and colour, plus shoes if in frame; real brands are fine where they fit. Every different-outfit edit uses a different outfit.
 ${o.hair && dims.some((d) => /hair/.test(d)) ? `- HER REAL HAIR (from her ${vt ? vt.refKind : "face sheet"}): ${fence(o.hair)}. Every hairstyle edit works within that exact length and texture: the photo may show it pulled up, tucked or styled, so the sheet decides the length, not the photo. Choose only styles her length really allows, and never cut, shorten, lengthen or add extensions: no bob, lob or pixie, and no longer or thicker hair than she has. Colour stays the same.\n` : ""}- A hairstyle change restyles the hair only (for example ${o.hairExamples.join("; ")}) and keeps the exact hair colour, length, texture, highlights and face. If the hair is too short for a style, pick one that suits its length. Every hairstyle edit uses a different style.
@@ -115,7 +115,7 @@ function extrasLine(tags: string[]) {
 }
 
 /** Artifact post-processing of each variant: harness, the opener, the reference outfit guard and the makeup rule. */
-export function finishVariant(prompt: string, vt: VariantTags | null, so: string, extra: string, outfit = "", recoloured = false, dims: string[] = [], scene = "", hair = ""): string {
+export function finishVariant(prompt: string, vt: VariantTags | null, so: string, extra: string, outfit = "", recoloured = false, dims: string[] = [], scene = "", hair = "", changes = ""): string {
   // The text rule is added below in positive words (TEXT_SHORT ends on a negative).
   let t = harness(prompt, { realism: false, text: false }).text;
   if (!/gibberish|garbled|legible/i.test(t)) t = t.replace(/\s*$/, " ") + TEXT_KEEP;
@@ -125,6 +125,9 @@ export function finishVariant(prompt: string, vt: VariantTags | null, so: string
   const moves = ["pose", "angle", "expression", "scene", "light"].filter((d) => dims.includes(d));
   if (moves.length)
     t = t.replace(/\s*$/, " ") + `FOLLOW THE CHANGE ABOVE CLOSELY: it must be clearly visible. Keep her look, outfit and the photo's aesthetic, and take the new ${[dims.includes("pose") && "pose", dims.includes("angle") && "framing and camera position", dims.includes("expression") && "expression", dims.includes("scene") && "setting", dims.includes("light") && "lighting"].filter(Boolean).join(", ")} from the change, in place of ${vt ? vt.photo : "the photo"}'s.`;
+  // A scene edit must leave the photo's place behind (owner: the background often stayed the same). It counts as one when
+  // the writer says so in "changes", when scene is the only thing that may change, or when the edit names its new setting.
+  if (movesPlace(dims, changes, t)) t = t.replace(/\s*$/, " ") + newPlaceLine(vt ? vt.photo : "the photo");
   // Hairstyle edits keep her real length from the sheet, word for word, not whatever length the photo happens to show.
   if (hair && dims.includes("hair")) t = t.replace(/\s*$/, " ") + `Her real hair is ${fence(hair).replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 160)}: the new style is how this same hair is worn, at the same length, cut and thickness.`;
   // The photo's own light, as the writer read it, in every edit that doesn't change the light (the same way the outfit is carried).
@@ -140,6 +143,17 @@ export function finishVariant(prompt: string, vt: VariantTags | null, so: string
   if (!/IMAGE LOOK:/.test(t)) t = t.replace(/\s*$/, " ") + variantKeep(vt ? vt.photo : "the photo");
   return t;
 }
+
+/** Whether this edit moves her to a new place: scene is on for the set and this edit is one of the scene changes. */
+export function movesPlace(dims: string[], changes: string, prompt: string): boolean {
+  if (!dims.includes("scene")) return false;
+  if (dims.every((d) => d === "scene" || d === "colours")) return true;
+  return /scene|location|setting|place|background/i.test(changes) || /setting is completely different/i.test(prompt);
+}
+
+/** The line every scene edit ends with, positively worded: only her, her outfit and the photo's look carry over. */
+export const newPlaceLine = (photo: string) =>
+  `NEW PLACE: the whole background is replaced by the new place described above, a different location of the same kind and vibe as ${photo}'s. From ${photo} carry over only her, her outfit, the time of day, the light quality, the colour grade and the camera look; the walls, furniture, props and view are all new.`;
 
 /** The makeup line of a variant or slide, positively worded. */
 export const makeupKeep = (img: string) => `MAKEUP STAYS: she wears exactly the makeup and nail polish of ${img} (eyes, brows, blush, contour, lips).`;
