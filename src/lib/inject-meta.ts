@@ -7,6 +7,8 @@ export const POSE_MODES = ["keep", "natural", "social"] as const;
 export const PROMPT_STYLES = ["full", "narrative", "short"] as const;
 export const WARDROBES = ["match", "signature", "extracted"] as const;
 export const MAX_VERSIONS = 4;
+/** One likeness-fix line, e.g. "Change her build from <what the image shows> to <her reference>" (up to about 440 characters). */
+export const FIX_TEXT_MAX = 500;
 
 /**
  * What an Inject prompt carries besides its text, so the server can frame it for the image model. With a target the
@@ -40,7 +42,7 @@ export const injectMetaSchema = z.object({
     .optional(),
   // Likeness fix and face fix: the generated image to repaint (or the first extra path), and what to correct.
   sourceGeneration: z.string().uuid().optional(),
-  fixes: z.array(z.string().max(200)).max(8).optional(),
+  fixes: z.array(z.string().max(FIX_TEXT_MAX)).max(8).optional(),
   /** Face fix: also match her hair colour and hairline. */
   matchHair: z.boolean().optional(),
   /** Face fix: a short note from the person. */

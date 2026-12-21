@@ -336,6 +336,17 @@ describe("fixInstruction", () => {
     // With what the image shows now, the change is relative.
     expect(fixInstruction("Build", "slim athletic build", "Extremely curvy with a very large bust.")).toBe("Change her build from extremely curvy with a very large bust to slim athletic build");
   });
+
+  it("makes lines a fix request accepts, even from a long report (the 'Too big' error)", async () => {
+    const { fixInstruction } = await import("@/lib/ai/prompts/likeness");
+    const { injectMetaSchema } = await import("@/lib/inject-meta");
+    const now = "very curvy hourglass figure with a large rounded bust, a narrow cinched waist and wide full hips, ".repeat(3);
+    const fix = "slim athletic build with a petite-to-average frame, toned arms, a flat stomach and long slender legs, ".repeat(3);
+    const line = fixInstruction("Lower body (waist, hips, glutes, thighs, legs)", fix.slice(0, 200), now.slice(0, 300));
+    expect(line.length).toBeGreaterThan(200);
+    expect(injectMetaSchema.safeParse({ fixes: [line] }).success).toBe(true);
+    expect(injectMetaSchema.safeParse({ fixes: [fixInstruction("Build", fix.repeat(4), now.repeat(4))] }).success).toBe(true);
+  });
 });
 
 describe("cutAt", () => {
