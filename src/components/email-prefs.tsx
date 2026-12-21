@@ -55,7 +55,7 @@ export function EmailPrefs({ value }: { value: EmailPrefsValue }) {
   }
 
   const rows = [
-    { key: "drops" as const, title: "New Drop emails", text: "When a new one-of-one model is listed on the Marketplace." },
+    { key: "drops" as const, title: "New Drop and Price Drop emails", text: "When a new one-of-one model is listed on the Marketplace, or the price of one you viewed drops." },
     { key: "tips" as const, title: "Tips and updates", text: "Getting-started tips, check-ins and what's new." },
   ];
   return (

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BADGE, dragFrame, FLYER, nameSize, PHOTO, priceLabel, type Frame } from "@/lib/crm/flyer";
+import { BADGE, DROP_COLUMN, DROP_TAG, dragFrame, FLYER, nameSize, PHOTO, priceLabel, type Frame } from "@/lib/crm/flyer";
+import { dropPercent } from "@/lib/crm/price-drop";
 import { cn } from "@/lib/utils";
 import { flyerBlack, flyerInter, flyerScript } from "./fonts";
 
 /**
  * The New Drop flyer, drawn live in the page (the emailed picture is drawn the same way on the server). Pass onFrame to
- * let her photo be dragged into place.
+ * let her photo be dragged into place. With wasCents it is the Price Drop flyer.
  */
 export function DropFlyer({
   name,
@@ -16,9 +17,12 @@ export function DropFlyer({
   frame,
   onFrame,
   className,
+  wasCents = null,
 }: {
   name: string;
   priceCents: number;
+  /** Her price before the drop: draws the Price Drop flyer. */
+  wasCents?: number | null;
   photoUrl: string | null;
   frame: Frame;
   onFrame?: (f: Frame) => void;
@@ -51,6 +55,17 @@ export function DropFlyer({
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: FLYER.width, height: FLYER.height, transform: `scale(${scale})` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/email/flyer-base.png" alt="" width={FLYER.width} height={FLYER.height} className="absolute inset-0" draggable={false} />
+        {/* "PRICE DROP" up the pink column, drawn over the base picture's "NEW DROP" (her photo still overlaps it). */}
+        {wasCents !== null && (
+          <div className="absolute left-0 top-0 overflow-hidden" style={{ width: DROP_COLUMN.width, height: FLYER.height, background: DROP_COLUMN.color }}>
+            <div
+              className={cn(flyerBlack.className, "absolute flex items-center whitespace-nowrap")}
+              style={{ left: (DROP_COLUMN.width - FLYER.height) / 2, top: (FLYER.height - DROP_COLUMN.width) / 2, width: FLYER.height, height: DROP_COLUMN.width, transform: "rotate(-90deg)", paddingLeft: DROP_COLUMN.bottom, fontSize: DROP_COLUMN.fontSize, lineHeight: 1, color: "#111" }}
+            >
+              PRICE DROP
+            </div>
+          </div>
+        )}
         <div
           className={cn("absolute overflow-hidden bg-neutral-800", onFrame && photoUrl && "cursor-grab active:cursor-grabbing")}
           style={{ left: PHOTO.left, top: PHOTO.top, width: PHOTO.width, height: PHOTO.height, borderBottomLeftRadius: PHOTO.cornerRadius, boxShadow: "0 20px 50px rgb(0 0 0 / .5)", touchAction: onFrame ? "none" : undefined }}
@@ -82,6 +97,11 @@ export function DropFlyer({
             <div className="flex size-full items-center justify-center text-lg text-neutral-500">Pick a photo</div>
           )}
         </div>
+        {wasCents !== null && (
+          <div className={cn(flyerBlack.className, "pointer-events-none absolute")} style={{ left: DROP_TAG.left, top: DROP_TAG.top, fontSize: DROP_TAG.fontSize, lineHeight: 1, color: "#fff", background: DROP_COLUMN.color, padding: "10px 14px", borderRadius: 12, boxShadow: "0 10px 24px rgb(0 0 0 / .45)" }}>
+            -{dropPercent(wasCents, priceCents)}%
+          </div>
+        )}
         <div
           className={cn(flyerScript.className, "absolute whitespace-nowrap text-white")}
           style={{ left: 160, top: 56 + (84 - size) / 2, fontSize: size, lineHeight: 1, transform: "rotate(-7deg)", transformOrigin: "left center", textShadow: "0 4px 20px rgb(0 0 0 / .4)" }}
@@ -93,7 +113,13 @@ export function DropFlyer({
         <div className="absolute flex items-center justify-between" style={{ left: 160, right: 24, top: 780 }}>
           <div>
             <div className={flyerInter.className} style={{ fontWeight: 600, fontSize: 12, letterSpacing: "0.2em", color: "#9a9a9a" }}>
-              JUST LISTED
+              {wasCents !== null ? (
+                <>
+                  PRICE DROPPED <span style={{ marginLeft: 6, color: "#bdbdbd", letterSpacing: "0.05em", textDecoration: "line-through" }}>{priceLabel(wasCents)}</span>
+                </>
+              ) : (
+                "JUST LISTED"
+              )}
             </div>
             <div className={flyerBlack.className} style={{ fontSize: 50, lineHeight: 1, color: "#ff2d7a" }}>
               {priceLabel(priceCents)}

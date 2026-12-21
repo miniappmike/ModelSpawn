@@ -5,6 +5,7 @@ import {
   loadBlasts,
   loadCrmPeople,
   loadCrmSettings,
+  loadListingViewers,
   loadOpenFollowups,
   loadRules,
   loadSent,
@@ -37,9 +38,15 @@ export async function CrmTab({ view, listing }: { view: CrmView; listing: string
 
   let body: React.ReactNode = null;
   if (view === "followups") {
-    const listings = settings.remindDrops ? await loadBlastListings() : [];
+    const [listings, dropped] = await Promise.all([settings.remindDrops ? loadBlastListings() : [], settings.remindPriceDrops ? loadBlastListings("price") : []]);
     const newDrops = listings.filter((l) => !l.blasted && l.publishedAt && Date.now() - Date.parse(l.publishedAt) < 14 * 86_400_000).map((l) => ({ id: l.id, name: l.name }));
-    body = <Followups people={people} followups={followups} templates={templates} signature={settings.signature} appUrl={url} from={status.from} newDrops={newDrops} />;
+    const fresh = dropped.filter((l) => !l.priceEmailed && l.droppedAt && Date.now() - Date.parse(l.droppedAt) < 14 * 86_400_000);
+    const viewers = await loadListingViewers(fresh.map((l) => l.id));
+    const reachable = new Set(people.filter((p) => !!p.email && !p.isAdmin && !p.unsubscribed && !p.dropsOff).map((p) => p.id));
+    const priceDrops = fresh
+      .map((l) => ({ id: l.id, name: l.name, wasCents: l.wasCents!, priceCents: l.priceCents, viewers: (viewers[l.id] ?? []).filter((v) => v.views > 0 && reachable.has(v.userId)).length }))
+      .filter((l) => l.viewers > 0);
+    body = <Followups people={people} followups={followups} templates={templates} signature={settings.signature} appUrl={url} from={status.from} newDrops={newDrops} priceDrops={priceDrops} />;
   } else if (view === "templates") {
     body = <Templates templates={templates} signature={settings.signature} appUrl={url} from={status.from} />;
   } else if (view === "rules") {
@@ -48,14 +55,19 @@ export async function CrmTab({ view, listing }: { view: CrmView; listing: string
     const [emails, blasts] = await Promise.all([loadSent(), loadBlasts()]);
     body = <Sent emails={emails} blasts={blasts} />;
   } else {
-    const [listings, blasts] = await Promise.all([loadBlastListings(), loadBlasts()]);
+    const kind = view === "prices" ? ("price" as const) : ("drop" as const);
+    const [listings, blasts] = await Promise.all([loadBlastListings(kind), loadBlasts()]);
+    const viewers = kind === "price" ? await loadListingViewers(listings.map((l) => l.id)) : {};
     body = (
       <Blasts
+        key={kind}
+        kind={kind}
+        viewers={viewers}
         listings={listings}
         blasts={blasts}
         people={people}
         signature={settings.signature}
-        remindDrops={settings.remindDrops}
+        remindDrops={kind === "price" ? settings.remindPriceDrops : settings.remindDrops}
         audiences={settings.audiences}
         initialListing={listing}
         blastFrom={status.blastFrom}

@@ -58,3 +58,10 @@ export function priceLabel(cents: number): string {
   const d = cents / 100;
   return `$${d.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(d) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
+
+/**
+ * The Price Drop version: "PRICE DROP" runs up the pink column (over "NEW DROP" in the base picture), a "-34%" tag sits
+ * on the photo's top-left corner and the old price is crossed out above the new one.
+ */
+export const DROP_COLUMN = { width: 130, color: "#ff2d7a", fontSize: 92, bottom: 26 } as const;
+export const DROP_TAG = { left: 118, top: 170, fontSize: 30 } as const;

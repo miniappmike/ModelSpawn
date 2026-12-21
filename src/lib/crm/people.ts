@@ -105,6 +105,40 @@ export function pickAudience(people: CrmPerson[], a: Audience, now = Date.now())
   return list;
 }
 
+// ---------- Price Drop audience ----------
+
+/** Someone signed in who looked at (or hearted) a listing. views counts the days they opened her page. */
+export interface ListingViewer {
+  userId: string;
+  views: number;
+  /** The last day (YYYY-MM-DD, UTC) they opened her page; null when they only hearted her. */
+  lastDay: string | null;
+  liked: boolean;
+}
+
+export const VIEWED_OPTIONS = [["viewed", "Viewed her"], ["viewed_or_liked", "Viewed or liked"], ["anyone", "Anyone"]] as const;
+export type ViewedFilter = (typeof VIEWED_OPTIONS)[number][0];
+export const parseViewed = (v: unknown): ViewedFilter => (VIEWED_OPTIONS.some((o) => o[0] === v) ? (v as ViewedFilter) : "viewed");
+
+/** A Price Drop's audience: the usual filters, plus "Viewed her" (the default). Stored in the blast's audience. */
+export interface PriceAudience extends Audience {
+  viewed: ViewedFilter;
+}
+export const parsePriceAudience = (v: unknown): PriceAudience => ({ ...parseAudience(v), viewed: parseViewed((v as { viewed?: unknown } | null)?.viewed) });
+
+/** Who gets a Price Drop: pickAudience's people, narrowed to those who viewed (or hearted) her unless "Anyone". */
+export function pickPriceAudience(people: CrmPerson[], a: PriceAudience, viewers: ListingViewer[], now = Date.now()): CrmPerson[] {
+  const list = pickAudience(people, a, now);
+  if (a.viewed === "anyone") return list;
+  const keep = new Set(viewers.filter((v) => (a.viewed === "viewed_or_liked" ? v.liked || v.views > 0 : v.views > 0)).map((v) => v.userId));
+  return list.filter((p) => keep.has(p.id));
+}
+
+/** Viewers, most interested first: hearted, then most days viewed, then most recent. */
+export function rankViewers(viewers: ListingViewer[]): ListingViewer[] {
+  return [...viewers].sort((x, y) => Number(y.liked) - Number(x.liked) || y.views - x.views || (y.lastDay ?? "").localeCompare(x.lastDay ?? ""));
+}
+
 // ---------- Alert rules ----------
 
 export const RULES = [

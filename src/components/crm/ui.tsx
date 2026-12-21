@@ -92,11 +92,11 @@ export function PlanBadge({ plan }: { plan: string }) {
   );
 }
 
-export function Avatar({ email }: { email: string | null }) {
+export function Avatar({ email, size = "md" }: { email: string | null; size?: "sm" | "md" }) {
   const letter = (email ?? "?")[0]?.toUpperCase() ?? "?";
   const hue = [...(email ?? "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: `hsl(${hue} 55% 38%)` }} aria-hidden="true">
+    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold text-white ${size === "sm" ? "size-7 text-xs" : "size-9 text-sm"}`} style={{ background: `hsl(${hue} 55% 38%)` }} aria-hidden="true">
       {letter}
     </span>
   );

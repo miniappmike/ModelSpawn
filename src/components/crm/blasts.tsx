@@ -4,15 +4,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { dropEmail, dropSubject, type Signature } from "@/lib/crm/email-html";
-import { AUDIENCE_OPTIONS, DEFAULT_AUDIENCE, parseAudience, pickAudience, type Audience, type CrmPerson } from "@/lib/crm/people";
+import { dropEmail, dropSubject, priceDropEmail, type Signature } from "@/lib/crm/email-html";
+import { firstNameFromEmail } from "@/lib/crm/merge";
+import {
+  AUDIENCE_OPTIONS,
+  DEFAULT_AUDIENCE,
+  parseAudience,
+  parseViewed,
+  pickAudience,
+  pickPriceAudience,
+  VIEWED_OPTIONS,
+  type Audience,
+  type CrmPerson,
+  type ListingViewer,
+  type ViewedFilter,
+} from "@/lib/crm/people";
 import { DEFAULT_FRAME, parseFrame, priceLabel, type Frame } from "@/lib/crm/flyer";
-import type { BlastListing, BlastRow } from "@/lib/crm/data";
-import { discardBlast, removeAudience, saveAudience, saveBlastDraft, sendBlastBatch, sendBlastTest, setRemindDrops, startBlast, uploadBlastPhoto } from "@/app/(app)/admin/crm-actions";
+import { dropPercent, priceDropLine, priceDropSubject, viewedWhen } from "@/lib/crm/price-drop";
+import type { BlastKind, BlastListing, BlastRow } from "@/lib/crm/data";
+import { discardBlast, removeAudience, saveAudience, saveBlastDraft, sendBlastBatch, sendBlastTest, setRemindDrops, setRemindPriceDrops, startBlast, uploadBlastPhoto } from "@/app/(app)/admin/crm-actions";
 import { cn } from "@/lib/utils";
 import { DropFlyer } from "./drop-flyer";
 import { EmailPreview } from "./email-preview";
-import { Chip, Switch, ago } from "./ui";
+import { Avatar, Chip, Switch, ago } from "./ui";
 
 type Photo = { path: string; bucket: "marketplace-previews" | "crm-files"; url: string };
 export interface SavedAudience {
@@ -22,7 +36,10 @@ export interface SavedAudience {
 
 const FILTER_LABEL: Record<keyof Audience, string> = { plan: "Plan", joined: "Joined", activity: "Activity", characters: "Characters" };
 
+/** Admin → CRM → New Drop (kind "drop") and Price Drop (kind "price", emailed to the people who viewed her). */
 export function Blasts({
+  kind = "drop",
+  viewers = {},
   listings,
   blasts,
   people,
@@ -33,6 +50,9 @@ export function Blasts({
   blastFrom,
   emailReady,
 }: {
+  kind?: BlastKind;
+  /** Price Drop: who viewed each listing. */
+  viewers?: Record<string, ListingViewer[]>;
   listings: BlastListing[];
   blasts: BlastRow[];
   people: CrmPerson[];
@@ -44,11 +64,14 @@ export function Blasts({
   emailReady: boolean;
 }) {
   const router = useRouter();
+  const price = kind === "price";
+  const mine = blasts.filter((b) => b.kind === kind);
   const sending = blasts.find((b) => b.status === "sending") ?? null;
-  const startId = initialListing && listings.some((l) => l.id === initialListing) ? initialListing : (listings.find((l) => !l.blasted)?.id ?? listings[0]?.id ?? null);
+  const done = (l: BlastListing) => (price ? l.priceEmailed : l.blasted);
+  const startId = initialListing && listings.some((l) => l.id === initialListing) ? initialListing : (listings.find((l) => !done(l))?.id ?? listings[0]?.id ?? null);
   const [listingId, setListingId] = useState<string | null>(startId);
   const listing = listings.find((l) => l.id === listingId) ?? null;
-  const draftFor = useCallback((id: string | null) => blasts.find((b) => b.status === "draft" && b.listing_id === id) ?? null, [blasts]);
+  const draftFor = useCallback((id: string | null) => mine.find((b) => b.status === "draft" && b.listing_id === id) ?? null, [mine]);
 
   const initialPhoto = (l: BlastListing | null): Photo | null => {
     if (!l) return null;
@@ -61,6 +84,8 @@ export function Blasts({
   const [photo, setPhoto] = useState<Photo | null>(() => initialPhoto(listing));
   const [frame, setFrame] = useState<Frame>(() => parseFrame(draftFor(startId)?.frame ?? DEFAULT_FRAME));
   const [audience, setAudience] = useState<Audience>(() => parseAudience(draftFor(startId)?.audience ?? DEFAULT_AUDIENCE));
+  const [viewed, setViewed] = useState<ViewedFilter>(() => parseViewed((draftFor(startId)?.audience as { viewed?: unknown } | null)?.viewed));
+  const [allViewers, setAllViewers] = useState(false);
   const [draft, setDraft] = useState<{ id: string; version: string } | null>(() => {
     const d = draftFor(startId);
     return d ? { id: d.id, version: String(Date.parse(d.updated_at)) } : null;
@@ -78,7 +103,13 @@ export function Blasts({
   const fileRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const matched = useMemo(() => pickAudience(people, audience), [people, audience]);
+  const herViewers = useMemo(() => (listingId ? (viewers[listingId] ?? []) : []), [viewers, listingId]);
+  const matched = useMemo(() => (price ? pickPriceAudience(people, { ...audience, viewed }, herViewers) : pickAudience(people, audience)), [price, people, audience, viewed, herViewers]);
+  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  // The viewers who would get it, most interested first.
+  const matchedIds = useMemo(() => new Set(matched.map((p) => p.id)), [matched]);
+  const shownViewers = herViewers.filter((v) => matchedIds.has(v.userId) && byId.get(v.userId)?.email);
+  const subjectFor = (name: string, cents: number) => (price ? priceDropSubject(name, cents) : dropSubject(name));
 
   function pickListing(id: string) {
     const l = listings.find((x) => x.id === id) ?? null;
@@ -87,6 +118,8 @@ export function Blasts({
     const d = draftFor(id);
     setFrame(parseFrame(d?.frame ?? DEFAULT_FRAME));
     setDraft(d ? { id: d.id, version: String(Date.parse(d.updated_at)) } : null);
+    setViewed(parseViewed((d?.audience as { viewed?: unknown } | null)?.viewed));
+    setAllViewers(false);
     setConfirm(false);
     setMsg(null);
   }
@@ -94,7 +127,7 @@ export function Blasts({
   // Keeps the draft saved as things change, so the emailed flyer always matches what's on screen.
   const save = useCallback(async () => {
     if (!listingId) return null;
-    const run = saveBlastDraft({ id: draft?.id, listingId, imagePath: photo?.path ?? null, imageBucket: photo?.bucket ?? "marketplace-previews", frame, audience }).then((r) => {
+    const run = saveBlastDraft({ id: draft?.id, kind, listingId, imagePath: photo?.path ?? null, imageBucket: photo?.bucket ?? "marketplace-previews", frame, audience: price ? { ...audience, viewed } : audience }).then((r) => {
       if (!r.ok) {
         setMsg({ ok: false, text: r.error });
         return null;
@@ -104,7 +137,7 @@ export function Blasts({
       return d;
     });
     return run;
-  }, [listingId, draft?.id, photo, frame, audience]);
+  }, [listingId, draft?.id, photo, frame, audience, viewed, kind, price]);
 
   useEffect(() => {
     if (!listingId || sending) return;
@@ -114,7 +147,7 @@ export function Blasts({
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listingId, photo?.path, frame, audience]);
+  }, [listingId, photo?.path, frame, audience, viewed]);
 
   async function flush() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -175,23 +208,32 @@ export function Blasts({
   }
 
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const previewHtml =
-    listing && draft
-      ? dropEmail({
+  // The personal line, as the first person who'd get it reads it.
+  const sample = shownViewers[0] ?? null;
+  const sampleEmail = sample ? (byId.get(sample.userId)?.email ?? null) : (matched[0]?.email ?? null);
+  const line =
+    price && listing?.wasCents
+      ? priceDropLine({ name: listing.name, fromCents: listing.wasCents, toCents: listing.priceCents, firstName: firstNameFromEmail(sampleEmail), viewedDay: sample?.lastDay ?? null })
+      : "";
+  const previewHtml = !(listing && draft)
+    ? ""
+    : (() => {
+        const common = {
           name: listing.name,
           flyerUrl: `${origin}/api/email/flyer/${draft.id}?v=${draft.version}`,
           listingUrl: `${origin}/marketplace/${listing.id}`,
           appUrl: origin,
           signature: signature.onBlasts ? signature : null,
           unsubscribeUrl: `${origin}/unsubscribe`,
-        }).html
-      : "";
+        };
+        return price ? priceDropEmail({ ...common, toCents: listing.priceCents, line }).html : dropEmail(common).html;
+      })();
   const photos: Photo[] = [...(listing?.photos.map((p) => ({ path: p.path, bucket: "marketplace-previews" as const, url: p.url })) ?? []), ...uploads];
-  const newDrops = listings.filter((l) => !l.blasted && l.publishedAt && Date.now() - Date.parse(l.publishedAt) < 14 * 86_400_000);
+  const newDrops = price ? [] : listings.filter((l) => !l.blasted && l.publishedAt && Date.now() - Date.parse(l.publishedAt) < 14 * 86_400_000);
 
   const flyer = listing ? (
     <div className="flex flex-col gap-3">
-      <DropFlyer name={listing.name} priceCents={listing.priceCents} photoUrl={photo?.url ?? null} frame={frame} onFrame={setFrame} className="shadow-2xl" />
+      <DropFlyer name={listing.name} priceCents={listing.priceCents} wasCents={price ? listing.wasCents : null} photoUrl={photo?.url ?? null} frame={frame} onFrame={setFrame} className="shadow-2xl" />
       <label className="flex items-center gap-3 text-sm text-neutral-400">
         Zoom
         <input type="range" min={1} max={3} step={0.01} value={frame.zoom} onChange={(e) => setFrame({ ...frame, zoom: Number(e.target.value) })} className="flex-1 accent-brand-500" />
@@ -208,7 +250,7 @@ export function Blasts({
     const name = sending?.name ?? listing?.name ?? "her";
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4 rounded-xl border border-neutral-800 bg-neutral-900/60 p-6">
-        <h3 className="font-display text-lg font-bold text-neutral-50">Sending &quot;{dropSubject(name)}&quot;</h3>
+        <h3 className="font-display text-lg font-bold text-neutral-50">Sending &quot;{sending?.kind === "price" || (!sending && price) ? priceDropSubject(name, listing?.priceCents ?? 0) : dropSubject(name)}&quot;</h3>
         <div className="h-2 overflow-hidden rounded-full bg-neutral-800">
           <div className="h-full rounded-full bg-brand-500 transition-[width]" style={{ width: `${pct}%` }} />
         </div>
@@ -235,15 +277,15 @@ export function Blasts({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-neutral-400">Email everyone (or a slice) a flyer of a model you just listed.</p>
+        <p className="text-sm text-neutral-400">{price ? "Email the people who looked at a model when her price goes down." : "Email everyone (or a slice) a flyer of a model you just listed."}</p>
         <label className="flex items-center gap-3 text-sm text-neutral-300">
-          Remind me to blast every new drop
+          {price ? "Remind me when a price drops" : "Remind me to blast every new drop"}
           <Switch
-            label="Remind me to blast every new drop"
+            label={price ? "Remind me when a price drops" : "Remind me to blast every new drop"}
             on={remind}
             onChange={async (on) => {
               setRemind(on);
-              const r = await setRemindDrops(on);
+              const r = await (price ? setRemindPriceDrops(on) : setRemindDrops(on));
               if (!r.ok) setRemind(!on);
             }}
           />
@@ -255,7 +297,9 @@ export function Blasts({
         </p>
       )}
       {listings.length === 0 ? (
-        <p className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-8 text-center text-sm text-neutral-500">No models are on the Marketplace right now. List one, then come back to blast it.</p>
+        <p className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-8 text-center text-sm text-neutral-500">
+          {price ? "No model's price has dropped. Lower a price on the Marketplace, then come back to email the people who viewed her." : "No models are on the Marketplace right now. List one, then come back to blast it."}
+        </p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-6">
@@ -273,11 +317,25 @@ export function Blasts({
                     {l.photos[0] ? <img src={l.photos[0].url} alt="" className="aspect-[3/4] w-full object-cover" /> : <div className="aspect-[3/4] bg-neutral-800" />}
                     <div className="p-2">
                       <div className="truncate text-sm font-semibold text-neutral-100">{l.name}</div>
-                      <div className="text-xs text-neutral-500">
-                        {priceLabel(l.priceCents)} · {ago(l.publishedAt)}
-                      </div>
+                      {price && l.wasCents ? (
+                        <div className="text-xs text-neutral-500">
+                          <s>{priceLabel(l.wasCents)}</s> <b className="text-brand-200">{priceLabel(l.priceCents)}</b>
+                          <br />
+                          dropped {ago(l.droppedAt)}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-neutral-500">
+                          {priceLabel(l.priceCents)} · {ago(l.publishedAt)}
+                        </div>
+                      )}
                     </div>
-                    {l.blasted ? (
+                    {price ? (
+                      l.priceEmailed ? (
+                        <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-neutral-300">Emailed</span>
+                      ) : l.wasCents ? (
+                        <span className="absolute left-1.5 top-1.5 rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-bold text-white">-{dropPercent(l.wasCents, l.priceCents)}%</span>
+                      ) : null
+                    ) : l.blasted ? (
                       <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-neutral-300">Blasted</span>
                     ) : remind && newDrops.some((n) => n.id === l.id) ? (
                       <span className="absolute left-1.5 top-1.5 rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-bold text-white">New</span>
@@ -346,6 +404,54 @@ export function Blasts({
                 </div>
               )}
               <div className="flex flex-col gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4">
+                {price && listing && (
+                  <>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                      <span className="w-24 shrink-0 pt-1.5 text-[13px] font-semibold text-neutral-400">Viewed her</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {VIEWED_OPTIONS.map(([v, label]) => {
+                          const n = v === "anyone" ? null : pickPriceAudience(people, { ...audience, viewed: v }, herViewers).length;
+                          return (
+                            <Chip key={v} active={viewed === v} onClick={() => setViewed(v)}>
+                              {v === "viewed" ? `Viewed ${listing.name}` : label}
+                              {n !== null ? ` · ${n}` : ""}
+                            </Chip>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {shownViewers.length > 0 ? (
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                        <span className="hidden w-24 shrink-0 sm:block" />
+                        <ul className="min-w-0 flex-1 overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950/40">
+                          {(allViewers ? shownViewers : shownViewers.slice(0, 4)).map((v) => {
+                            const p = byId.get(v.userId)!;
+                            return (
+                              <li key={v.userId} className="flex items-center gap-2.5 border-b border-neutral-800 px-3 py-2 last:border-b-0">
+                                <Avatar email={p.email!} size="sm" />
+                                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-neutral-100">{p.email}</span>
+                                {v.liked && <span className="shrink-0 text-[11px] font-semibold text-brand-200">♥ Liked</span>}
+                                <span className="hidden shrink-0 text-xs text-neutral-500 sm:inline">
+                                  {v.views > 0 ? `${v.views} ${v.views === 1 ? "view" : "views"} · ${v.views === 1 ? "" : "last "}${viewedWhen(v.lastDay!).replace(/^on /, "")}` : "hearted her"}
+                                </span>
+                              </li>
+                            );
+                          })}
+                          {shownViewers.length > 4 && (
+                            <li className="px-3 py-2 text-xs text-neutral-400">
+                              {allViewers ? "" : `and ${shownViewers.length - 4} more who viewed her · `}
+                              <button type="button" className="font-semibold text-brand-200 hover:text-brand-100" onClick={() => setAllViewers(!allViewers)}>
+                                {allViewers ? "Show fewer" : "Show all"}
+                              </button>
+                            </li>
+                          )}
+                        </ul>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-neutral-500 sm:pl-[6.5rem]">Nobody signed in has viewed her yet. Visitors who weren&apos;t signed in can&apos;t be emailed.</p>
+                    )}
+                  </>
+                )}
                 {(Object.keys(AUDIENCE_OPTIONS) as (keyof Audience)[]).map((k) => (
                   <div key={k} className="flex flex-col gap-2 sm:flex-row sm:items-start">
                     <span className="w-24 shrink-0 pt-1.5 text-[13px] font-semibold text-neutral-400">{FILTER_LABEL[k]}</span>
@@ -360,8 +466,13 @@ export function Blasts({
                 ))}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800 pt-3">
                   <p className="text-sm text-neutral-300">
-                    <b className="text-lg text-neutral-50">{matched.length}</b> {matched.length === 1 ? "person matches" : "people match"}
-                    <span className="block text-xs text-neutral-500">People who unsubscribed are always left out.</span>
+                    <b className="text-lg text-neutral-50">{matched.length}</b>{" "}
+                    {price && viewed !== "anyone" && listing
+                      ? `${matched.length === 1 ? "person" : "people"} ${viewed === "viewed" ? "viewed" : "viewed or liked"} ${listing.name} and ${matched.length === 1 ? "matches" : "match"}`
+                      : matched.length === 1
+                        ? "person matches"
+                        : "people match"}
+                    <span className="block text-xs text-neutral-500">{price ? "People who unsubscribed or turned off drop emails are always left out." : "People who unsubscribed are always left out."}</span>
                   </p>
                   <div className="flex items-center gap-2">
                     <Input value={audName} onChange={(e) => setAudName(e.target.value)} placeholder="Audience name" className="h-8 w-40" maxLength={40} />
@@ -387,9 +498,15 @@ export function Blasts({
               <section className="flex flex-col gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4">
                 <div className="text-sm">
                   <span className="text-neutral-500">Subject </span>
-                  <span className="font-semibold text-neutral-100">{dropSubject(listing.name)}</span>
+                  <span className="font-semibold text-neutral-100">{subjectFor(listing.name, listing.priceCents)}</span>
                 </div>
                 <div className="text-xs text-neutral-500">From {blastFrom} · replies go to the ModelSpawn Gmail</div>
+                {price && line && (
+                  <div className="rounded-lg bg-neutral-950/50 px-3 py-2.5 text-sm leading-relaxed text-neutral-300">
+                    <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Under the flyer, for each person</div>
+                    {line}
+                  </div>
+                )}
                 {msg && <p className={`text-sm ${msg.ok ? "text-emerald-300" : "text-red-400"}`}>{msg.text}</p>}
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -445,11 +562,11 @@ export function Blasts({
         </div>
       )}
 
-      {blasts.filter((b) => b.status === "sent").length > 0 && (
+      {mine.filter((b) => b.status === "sent").length > 0 && (
         <section>
-          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500">Past blasts</h3>
+          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500">{price ? "Past price drops" : "Past blasts"}</h3>
           <ul className="flex flex-col overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/60">
-            {blasts
+            {mine
               .filter((b) => b.status === "sent")
               .map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-neutral-800 px-4 py-3 text-sm last:border-b-0">
@@ -467,9 +584,9 @@ export function Blasts({
           open={preview}
           onClose={() => setPreview(false)}
           html={previewHtml}
-          subject={dropSubject(listing.name)}
+          subject={subjectFor(listing.name, listing.priceCents)}
           from={blastFrom}
-          to="everyone in the audience"
+          to={price ? "each person, with their own line" : "everyone in the audience"}
           controls={
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-neutral-400">Photo:</span>

@@ -3,7 +3,8 @@ import { env } from "@/env";
 import { adminClient } from "@/lib/supabase/admin";
 import { MEDIA_BUCKET } from "@/lib/images";
 import { cleanPathsFor } from "@/lib/crm/clean-photo";
-import { newFollowups, parseAudience, RULES, type Audience, type CrmPerson, type CrmPlan, type RuleKind } from "@/lib/crm/people";
+import { newFollowups, parseAudience, rankViewers, RULES, type Audience, type CrmPerson, type CrmPlan, type ListingViewer, type RuleKind } from "@/lib/crm/people";
+import { isDropped } from "@/lib/crm/price-drop";
 export { mergeDataFor } from "@/lib/crm/people";
 import { parseSignature, type Signature } from "@/lib/crm/email-html";
 import { unsubscribeToken } from "@/lib/crm/unsubscribe-token";
@@ -105,6 +106,8 @@ export interface CrmSettings {
   signature: Signature;
   /** Show a nudge on Blasts when a model is listed that hasn't been blasted yet. */
   remindDrops: boolean;
+  /** Show a nudge on Follow-ups when a model's price dropped and her viewers haven't been emailed. */
+  remindPriceDrops: boolean;
   /** Blasts → Save as audience. */
   audiences: { name: string; audience: Audience }[];
 }
@@ -115,7 +118,7 @@ export async function loadCrmSettings(): Promise<CrmSettings> {
   const audiences = Array.isArray(c.audiences)
     ? (c.audiences as { name?: unknown; audience?: unknown }[]).filter((a) => typeof a?.name === "string").map((a) => ({ name: a.name as string, audience: parseAudience(a.audience) }))
     : [];
-  return { signature: parseSignature(c.signature), remindDrops: c.remindDrops !== false, audiences };
+  return { signature: parseSignature(c.signature), remindDrops: c.remindDrops !== false, remindPriceDrops: c.remindPriceDrops !== false, audiences };
 }
 
 export interface TemplateAttachment {
@@ -234,33 +237,53 @@ export async function loadPersonHistory(userId: string) {
   return { emails: emails.data ?? [], note: (note.data?.note as string) ?? "", followups: done.data ?? [] };
 }
 
+export type BlastKind = "drop" | "price";
+
 export interface BlastListing {
   id: string;
   name: string;
   priceCents: number;
   publishedAt: string | null;
   photos: { path: string; url: string }[];
+  /** A New Drop blast of her was sent. */
   blasted: boolean;
+  /** Her price before its latest drop (null when it hasn't dropped), and when it dropped. */
+  wasCents: number | null;
+  droppedAt: string | null;
+  /** A Price Drop blast was sent since her latest drop. */
+  priceEmailed: boolean;
 }
 
-/** Models on the Marketplace right now (newest first) with their preview photos, for Blasts. */
-export async function loadBlastListings(): Promise<BlastListing[]> {
+type ListingRow = { id: string; name: string; price_cents: number; published_at: string | null; created_at: string; price_drop_from_cents?: number | null; price_dropped_at?: string | null };
+
+/**
+ * Models on the Marketplace right now (newest first) with their preview photos. For "price", only the ones whose price
+ * has dropped (newest drop first); empty until migration 0049 is run.
+ */
+export async function loadBlastListings(kind: BlastKind = "drop"): Promise<BlastListing[]> {
   const db = adminClient();
-  const { data: listings } = await db
-    .from("marketplace_listings")
-    .select("id, name, price_cents, published_at, created_at")
-    .in("status", ["available", "reserved"])
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .limit(30);
-  const rows = listings ?? [];
+  const read = (cols: string) =>
+    db.from("marketplace_listings").select(cols).in("status", ["available", "reserved"]).order("published_at", { ascending: false, nullsFirst: false }).limit(kind === "price" ? 200 : 30);
+  let { data: listings, error } = await read("id, name, price_cents, published_at, created_at, price_drop_from_cents, price_dropped_at");
+  if (error) {
+    if (kind === "price") return [];
+    ({ data: listings } = await read("id, name, price_cents, published_at, created_at"));
+  }
+  let rows = (listings ?? []) as unknown as ListingRow[];
+  if (kind === "price") {
+    rows = rows
+      .filter((r) => isDropped(r.price_drop_from_cents, r.price_cents))
+      .sort((x, y) => (y.price_dropped_at ?? "").localeCompare(x.price_dropped_at ?? ""))
+      .slice(0, 30);
+  }
   if (!rows.length) return [];
-  const [imgs, blasts] = await Promise.all([
-    db.from("listing_images").select("listing_id, storage_path, sort_order").in("listing_id", rows.map((r) => r.id)).order("sort_order"),
-    db.from("crm_blasts").select("listing_id").eq("status", "sent").in("listing_id", rows.map((r) => r.id)),
-  ]);
+  const ids = rows.map((r) => r.id);
+  let blastQ = await db.from("crm_blasts").select("listing_id, kind, sent_at").eq("status", "sent").in("listing_id", ids);
+  if (blastQ.error) blastQ = (await db.from("crm_blasts").select("listing_id, sent_at").eq("status", "sent").in("listing_id", ids)) as typeof blastQ;
+  const imgs = await db.from("listing_images").select("listing_id, storage_path, sort_order").in("listing_id", ids).order("sort_order");
   const paths = (imgs.data ?? []).map((i) => i.storage_path as string);
   // Show the clean picture behind each watermarked preview (what the email uses), or the preview when there is none.
-  const clean = await cleanPathsFor(rows.map((r) => r.id as string)).catch(() => new Map<string, string>());
+  const clean = await cleanPathsFor(ids).catch(() => new Map<string, string>());
   const plain = paths.filter((p) => !clean.has(p));
   const [{ data: signed }, { data: signedClean }] = await Promise.all([
     plain.length ? db.storage.from("marketplace-previews").createSignedUrls(plain, 3600) : Promise.resolve({ data: [] }),
@@ -269,15 +292,53 @@ export async function loadBlastListings(): Promise<BlastListing[]> {
   const cleanUrl = new Map((signedClean ?? []).map((s) => [s.path, s.signedUrl]));
   const url = new Map<string | null, string>((signed ?? []).flatMap((s) => (s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
   for (const [preview, original] of clean) if (cleanUrl.get(original)) url.set(preview, cleanUrl.get(original)!);
-  const blasted = new Set((blasts.data ?? []).map((b) => b.listing_id as string));
-  return rows.map((l) => ({
-    id: l.id as string,
-    name: l.name as string,
-    priceCents: l.price_cents as number,
-    publishedAt: (l.published_at as string | null) ?? (l.created_at as string),
-    photos: (imgs.data ?? []).filter((i) => i.listing_id === l.id && url.get(i.storage_path as string)).map((i) => ({ path: i.storage_path as string, url: url.get(i.storage_path as string)! })),
-    blasted: blasted.has(l.id as string),
-  }));
+  const sent = (blastQ.data ?? []) as { listing_id: string; kind?: string; sent_at: string | null }[];
+  const blasted = new Set(sent.filter((b) => (b.kind ?? "drop") === "drop").map((b) => b.listing_id));
+  return rows.map((l) => {
+    const dropped = isDropped(l.price_drop_from_cents, l.price_cents);
+    const droppedAt = dropped ? (l.price_dropped_at ?? null) : null;
+    return {
+      id: l.id,
+      name: l.name,
+      priceCents: l.price_cents,
+      publishedAt: l.published_at ?? l.created_at,
+      photos: (imgs.data ?? []).filter((i) => i.listing_id === l.id && url.get(i.storage_path as string)).map((i) => ({ path: i.storage_path as string, url: url.get(i.storage_path as string)! })),
+      blasted: blasted.has(l.id),
+      wasCents: dropped ? l.price_drop_from_cents! : null,
+      droppedAt,
+      priceEmailed: dropped && sent.some((b) => b.listing_id === l.id && b.kind === "price" && !!b.sent_at && (!droppedAt || b.sent_at > droppedAt)),
+    };
+  });
+}
+
+/**
+ * Signed-in people who viewed or hearted each listing (anonymous visitors have no email, so they're left out), most
+ * interested first.
+ */
+export async function loadListingViewers(listingIds: string[]): Promise<Record<string, ListingViewer[]>> {
+  const out: Record<string, ListingViewer[]> = {};
+  if (!listingIds.length) return out;
+  const db = adminClient();
+  const [views, likes] = await Promise.all([
+    db.from("listing_views").select("listing_id, viewer, day").in("listing_id", listingIds).like("viewer", "u:%").limit(50000),
+    db.from("listing_likes").select("listing_id, liker").in("listing_id", listingIds).like("liker", "u:%").limit(50000),
+  ]);
+  const byListing = new Map<string, Map<string, ListingViewer>>();
+  const get = (listing: string, user: string) => {
+    let m = byListing.get(listing);
+    if (!m) byListing.set(listing, (m = new Map()));
+    let v = m.get(user);
+    if (!v) m.set(user, (v = { userId: user, views: 0, lastDay: null, liked: false }));
+    return v;
+  };
+  for (const r of views.data ?? []) {
+    const v = get(r.listing_id as string, (r.viewer as string).slice(2));
+    v.views += 1;
+    if (!v.lastDay || v.lastDay < (r.day as string)) v.lastDay = r.day as string;
+  }
+  for (const r of likes.data ?? []) get(r.listing_id as string, (r.liker as string).slice(2)).liked = true;
+  for (const [id, m] of byListing) out[id] = rankViewers([...m.values()]);
+  return out;
 }
 
 export interface BlastRow {
@@ -295,13 +356,18 @@ export interface BlastRow {
   sent_at: string | null;
   updated_at: string;
   name?: string;
+  kind: BlastKind;
 }
 
 export async function loadBlasts(): Promise<BlastRow[]> {
   const db = adminClient();
-  const { data } = await db.from("crm_blasts").select("id, listing_id, image_path, image_bucket, frame, audience, status, total, sent_count, failed_count, created_at, sent_at, updated_at").order("created_at", { ascending: false }).limit(30);
-  const ids = [...new Set((data ?? []).map((b) => b.listing_id as string | null).filter((x): x is string => !!x))];
+  const cols = "id, listing_id, image_path, image_bucket, frame, audience, status, total, sent_count, failed_count, created_at, sent_at, updated_at";
+  const read = (c: string) => db.from("crm_blasts").select(c).order("created_at", { ascending: false }).limit(60);
+  let { data, error } = await read(`${cols}, kind`);
+  if (error) ({ data } = await read(cols));
+  const rows = (data ?? []) as unknown as (Omit<BlastRow, "kind" | "name"> & { kind?: string })[];
+  const ids = [...new Set(rows.map((b) => b.listing_id).filter((x): x is string => !!x))];
   const { data: names } = ids.length ? await db.from("marketplace_listings").select("id, name").in("id", ids) : { data: [] };
   const name = new Map((names ?? []).map((n) => [n.id as string, n.name as string]));
-  return (data ?? []).map((b) => ({ ...(b as BlastRow), name: b.listing_id ? name.get(b.listing_id as string) : undefined }));
+  return rows.map((b) => ({ ...b, kind: b.kind === "price" ? "price" : "drop", name: b.listing_id ? name.get(b.listing_id) : undefined }));
 }
