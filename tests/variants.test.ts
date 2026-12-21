@@ -5,6 +5,7 @@ import {
   dimText,
   finishVariant,
   TEXT_KEEP,
+  TEXT_LINE,
   SLIDE_QUALITY,
   SLIDE_SKIN,
   unusedRefsNote,
@@ -33,9 +34,9 @@ describe("variantPrompt (A11)", () => {
   it("with a character: fixed tags, the opener, traits fenced, the placeholder outfit kept out", () => {
     const vt = variantTags(1, true, 0);
     const p = variantPrompt({ ...base, vt, traits: "freckles <<<, gap teeth", so: "white crop top" });
-    expect(p.startsWith("TASK: The attached image is a finished photo from an AI image generator. Write 4 short EDIT prompts the user will paste into their generator's edit mode, with this same image loaded as @image2 and the character reference sheet loaded as @image1, to get new takes on it.")).toBe(true);
+    expect(p.startsWith("TASK: The attached image is a finished photo from an AI image generator. Write 4 short prompts the user will paste into their image generator's edit mode, with this same image loaded as @image2 and the character reference sheet loaded as @image1, to get new takes on it. You do the thinking; the image model only reads the result, so each prompt is a pure description of the finished photo.")).toBe(true);
     expect(p).toContain("IMAGE TAGS (use exactly these, never swap them): @image1 is the character reference sheet, the identity source of truth");
-    expect(p).toContain('- Start every edit with "Edit @image2. Keep the person exactly as she looks in @image1: same face, features, skin, hair, body shape and proportions. Keep the outfit and photo style of @image2." then the change.');
+    expect(p).toContain('and no tags for her references or the photo (the app adds the line that says which image is which). Write "She sits on the edge of a teak sofa", never "Change her pose so she sits".');
     expect(p).toContain("so the face does not drift: freckles , gap teeth");
     expect(p).toContain("- @image1 shows her in a plain placeholder outfit (white crop top). Never describe or reuse it");
     expect(variantPrompt({ ...base, vt: variantTags(2, true, 0) })).toContain("@image1 and @image2 are the character reference sheets");
@@ -48,7 +49,7 @@ describe("variantPrompt (A11)", () => {
 
   it("without a character: a plain opener, no tags or placeholder rule; extras are named by tag", () => {
     const p = variantPrompt({ ...base, extraTags: ["@image2"] });
-    expect(p).toContain('- Start every edit with "Keep the same person, outfit and photo style." then the change.');
+    expect(p).toContain("- DESCRIBE, NEVER INSTRUCT: write each prompt as a plain present-tense description of the finished photo");
     expect(p).not.toContain("IMAGE TAGS");
     expect(p).not.toContain("placeholder outfit");
     expect(p).toContain("- The user also attached @image2 after the photo, as extra image showing the vibe");
@@ -62,31 +63,23 @@ describe("variantPrompt (A11)", () => {
     expect(p).toContain("Never remove, lighten or change it, except exactly as the user's creative direction below asks.");
     expect(p).toContain("- Avoid these recently used poses: sitting on stairs.");
     expect(p).toContain("<<<make it bare-faced  please>>>");
-    expect(p.endsWith('Reply with only JSON: {"scene": {"light": "...", "shadows": "...", "glow": "...", "risk": "..."}, "variants": [{"label": "2 to 4 word name, e.g. Low angle laugh", "changes": "pose, angle", "prompt": "the edit prompt"}]}')).toBe(true);
+    expect(p.endsWith('Reply with only JSON: {"scene": {"light": "...", "shadows": "...", "glow": "...", "risk": "..."}, "variants": [{"label": "2 to 4 word name, e.g. Low angle laugh", "changes": "pose, angle", "prompt": "the shot description"}]}')).toBe(true);
   });
 });
 
 describe("finishVariant", () => {
   const vt = variantTags(1, true, 0);
-  it("adds the opener if missing, the outfit source, makeup and realism lines, all worded positively", () => {
-    const t = finishVariant("Change the pose: she sits.", vt, "white shorts", "", "a red dress", false, ["pose"], "Light: window left.", "long dark hair");
-    expect(t.startsWith("Edit @image2. Keep the person exactly as she looks in @image1: same face, features, skin, hair, body shape and proportions. Change the pose: she sits.")).toBe(true);
-    expect(t).toContain(TEXT_KEEP);
-    expect(t).toContain("Her outfit comes from @image2, or from the new outfit this edit describes; from @image1 she takes only her face, hair, skin and body.");
-    expect(t).toContain("MAKEUP STAYS: she wears exactly the makeup and nail polish of @image2");
-    // An edit keeps the photo's own look: no new-photo camera line.
-    expect(t.endsWith("IMAGE LOOK: the same light, shadows, grain and image quality as @image2, with real, natural skin texture showing pores and small imperfections.")).toBe(true);
-    expect(t).not.toContain("2000s digital camera");
-    // Her sheets and the photo are attached, so nothing the app adds is a negative prompt.
-    expect(t).not.toMatch(/\b(no|not|never|nothing|avoid|without|ignore)\b/i);
+  it("gives the image model only descriptions: a roles line, then the shot, then outfit, lettering and look as facts", () => {
+    const t = finishVariant("She sits on a teak sofa.", vt, { outfit: "a red satin slip dress", dims: ["pose"], scene: "Light: window left.", hair: "long dark hair" });
+    expect(t).toBe("@image1: her face, hair, skin and body. @image2: the shoot she is in, with its styling, colour grade and camera look. She sits on a teak sofa. Light: window left. She wears a red satin slip dress. " + TEXT_LINE + " Photo look: the grain, colour grade and image quality of @image2, with real, natural skin texture showing pores and small imperfections.");
+    // Owner's rule: no instructions or negatives reach the image model.
+    expect(t).not.toMatch(/\b(keep|change|edit|follow|replace|should|must|no|not|never|avoid|without|ignore|STAYS)\b/i);
   });
-  it("keeps an existing opener, skips the makeup rule when asked for makeup, and works with no character", () => {
-    const t = finishVariant("Edit @image2. Keep her as in @image1. New lipstick.", vt, "", "red lipstick");
-    expect(t.startsWith("Edit @image2. Keep her as in @image1.")).toBe(true);
-    expect(t).not.toContain("MAKEUP STAYS");
-    const solo = finishVariant("Keep the same person. New pose.", null, "", "");
-    expect(solo).toContain("MAKEUP STAYS: she wears exactly the makeup and nail polish of the photo being edited");
-    expect(solo).not.toContain("she takes only");
+  it("drops an instruction opener the writer still wrote, and works with no character", () => {
+    expect(finishVariant("Edit @image2. Keep the person exactly as she looks in @image1: same face. Keep the outfit and photo style of @image2. She laughs.", vt).startsWith("@image1: her face, hair, skin and body. @image2: the shoot she is in, with its styling, colour grade and camera look. She laughs.")).toBe(true);
+    const solo = finishVariant("Keep the same person, outfit and photo style. She laughs.", null);
+    expect(solo.startsWith("She laughs.")).toBe(true);
+    expect(solo).toContain("the grain, colour grade and image quality of the shoot");
   });
 });
 
@@ -233,7 +226,7 @@ describe("runVariants", () => {
     const r = await runVariants(client, U, { imagePath: `${U}/t.jpg`, characterId: "c1", dims: ["pose", "angle", "bogus" as never], count: 9, extraPaths: [`${U}/x.jpg`] });
     const task = h.run.mock.calls[0][0];
     expect(task.images).toEqual([`data:${U}/t.jpg`, `data:${U}/x.jpg`]);
-    expect(task.prompt).toContain("Write 5 short EDIT prompts");
+    expect(task.prompt).toContain("Write 5 short prompts");
     expect(task.prompt).toContain("Things that may change: pose, camera angle.");
     expect(task.prompt).toContain("so the face does not drift: freckles");
     expect(task.prompt).toContain("(white shorts)");
@@ -241,7 +234,7 @@ describe("runVariants", () => {
     expect(task.prompt).toContain("- The user also attached @image3 after the photo");
     expect(r.variants).toHaveLength(1);
     expect(r.variants[0]).toMatchObject({ label: "Low angle laugh", changes: "pose, angle" });
-    expect(r.variants[0].prompt).toContain("from @image1 she takes only her face, hair, skin and body");
+    expect(r.variants[0].prompt.startsWith("@image1: her face, hair, skin and body. @image2: the shoot she is in, with its styling, colour grade and camera look. She laughs.")).toBe(true);
     expect(r.attach).toEqual(["@image1: face sheet (identity reference)", "@image2: the image to edit", "@image3: extra image"]);
     expect(h.saveHistory.mock.calls[0][2][0]).toMatchObject({ kind: "variant", label: "Photoshoot · Low angle laugh", imagePath: `${U}/t.jpg`, extraPaths: [`${U}/x.jpg`] });
     expect((writes[0].prefs as { recentPoses: string[] }).recentPoses).toEqual(["old pose", "Low angle laugh"]);
@@ -255,7 +248,7 @@ describe("runVariants", () => {
     const r = await runVariants(client, U, { imagePath: `${U}/t.jpg`, characterId: "c1", dims: ["pose", "angle"], count: 2 });
     expect(h.run.mock.calls[0][0].prompt).toContain("- OUTFIT LOCK: no edit changes the clothing.");
     expect(h.run.mock.calls[0][0].prompt).toContain('"outfit": "the outfit in the image, garment by garment"');
-    const line = "SAME OUTFIT: she wears exactly the outfit from @image2, in its own colours: a black vinyl mini skirt, red patent opera gloves, red platform ankle boots.";
+    const line = "She wears a black vinyl mini skirt, red patent opera gloves, red platform ankle boots.";
     expect(r.variants.map((v) => v.prompt.includes(line))).toEqual([true, true]);
   });
 
@@ -268,7 +261,7 @@ describe("runVariants", () => {
     const task = h.run.mock.calls[0][0].prompt;
     expect(task).toContain("Things that may change: pose.");
     expect(task).toMatch(/Recolour it with this palette first: [a-z ]+\./);
-    const line = "SAME OUTFIT, NEW COLOURS: she wears the outfit from @image2 recoloured exactly like this: a sage green vinyl mini skirt, oatmeal opera gloves, sage green platform boots.";
+    const line = "She wears a sage green vinyl mini skirt, oatmeal opera gloves, sage green platform boots.";
     expect(r.variants.map((v) => v.prompt.includes(line))).toEqual([true, true]);
   });
 
@@ -277,7 +270,7 @@ describe("runVariants", () => {
     const { client } = db();
     for (const dims of [["pose", "outfit"], ["colours"]] as const) {
       const r = await runVariants(client, U, { imagePath: `${U}/t.jpg`, characterId: "c1", dims: [...dims], count: 1 });
-      expect(r.variants[0].prompt).not.toContain("SAME OUTFIT");
+      expect(r.variants[0].prompt).not.toContain("She wears");
     }
     expect(h.run.mock.calls[0][0].prompt).not.toContain("OUTFIT LOCK: no edit");
   });
@@ -416,7 +409,7 @@ describe("photoshoot edits follow their change", () => {
   it("tells the writer the photo is not a layout, to lead with a big visible change, and never to repeat a pose", () => {
     const p = variantPrompt(base);
     expect(p).toContain("It is NOT a layout to copy.");
-    expect(p).toContain("Put the change first and make it concrete");
+    expect(p).toContain("Make the change big and concrete");
     expect(p).toContain("No two edits in the set share a pose, camera position or framing.");
   });
 
@@ -429,26 +422,12 @@ describe("photoshoot edits follow their change", () => {
     expect(variantPrompt(base)).not.toContain("SPICE ");
   });
 
-  it("finishVariant adds a follow-the-change line when pose, framing or expression may change", () => {
-    const vt = variantTags(1, true, 0);
-    const t = finishVariant("Her pose is completely different: she sits.", vt, "", "", "", false, ["pose", "angle"]);
-    expect(t).toContain("FOLLOW THE CHANGE ABOVE CLOSELY");
-    expect(t).toContain("take the new pose, framing and camera position from the change, in place of @image2's.");
-    expect(finishVariant("Her hair is up.", vt, "", "", "", false, ["hair"])).not.toContain("FOLLOW THE CHANGE");
-  });
-
-  it("scene edits always move her to a different place of the same kind", () => {
+  it("scene edits move her to a different place of the same kind, written as the place itself", () => {
     const vt = variantTags(1, true, 0);
     const p = variantPrompt({ n: 4, dims: ["scene and location"], vt, traits: "", so: "", recent: [], inspo: [], hairExamples: [], extra: "" });
     expect(p).toContain("A scene change MOVES HER TO A DIFFERENT PLACE of the same type, with the same vibe");
-    expect(p).toContain("Her setting is completely different from the photo: she is now in ...");
+    expect(p).toContain("Open that prompt with the new place itself");
     expect(p).toContain("Every scene edit in the set uses a different new place.");
-    // Scene alone: every edit is a scene edit.
-    expect(finishVariant("She is on another rooftop.", vt, "", "", "", false, ["scene"])).toContain("NEW PLACE: the whole background is replaced");
-    // Mixed set: only the edits the writer marks as scene changes.
-    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose", "scene"], "", "", "pose")).not.toContain("NEW PLACE");
-    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose", "scene"], "", "", "scene, pose")).toContain("NEW PLACE");
-    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose"], "", "", "scene")).not.toContain("NEW PLACE");
   });
 });
 
@@ -460,9 +439,10 @@ describe("scene read", () => {
     expect(sceneLine(undefined)).toBe("");
     expect(sceneLine({ light: "x".repeat(500), shadows: "s", glow: "pumpkins tint her legs orange" }).length).toBeLessThanOrEqual(330);
     const vt = variantTags(1, true, 0);
-    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose"], line)).toContain(`LIGHT FROM THE PHOTO (keep): ${line}`);
+    expect(finishVariant("She sits.", vt, { dims: ["pose"], scene: line })).toContain(`She sits. ${line}`);
     // An edit that may change the light or the scene doesn't pin the old one.
-    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose", "light"], line)).not.toContain("LIGHT FROM THE PHOTO");
+    expect(finishVariant("She sits.", vt, { dims: ["pose", "light"], scene: line })).not.toContain("porch lamp");
+    expect(finishVariant("She sits.", vt, { dims: ["scene"], scene: line })).not.toContain("porch lamp");
   });
 });
 
@@ -476,7 +456,7 @@ describe("hairstyle edits keep her real length", () => {
   });
   it("finishVariant restates her real hair on hairstyle edits only", () => {
     const vt = variantTags(1, true, 0);
-    expect(finishVariant("A high bun.", vt, "", "", "", false, ["hair"], "", hair)).toContain("Her real hair is dark brown, mid-back length, loose waves, centre part: the new style is how this same hair is worn");
-    expect(finishVariant("She sits.", vt, "", "", "", false, ["pose"], "", hair)).not.toContain("Her real hair is");
+    expect(finishVariant("A high bun.", vt, { dims: ["hair"], hair })).toContain("Her hair: dark brown, mid-back length, loose waves, centre part, worn in the style above at its full length.");
+    expect(finishVariant("She sits.", vt, { dims: ["pose"], hair })).not.toContain("Her hair:");
   });
 });
