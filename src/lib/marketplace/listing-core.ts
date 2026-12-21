@@ -59,7 +59,7 @@ export async function savePrice(listingId: unknown, priceCents: unknown): Promis
  * Remembers what a listing on show cost before its price went down (Admin → CRM → Price Drop emails the people who
  * viewed her). Never stops a price change: before migration 0049 the columns don't exist and nothing is recorded.
  */
-async function recordPriceDrop(id: string, oldCents: number, newCents: number) {
+export async function recordPriceDrop(id: string, oldCents: number, newCents: number) {
   try {
     const db = adminClient();
     const { data, error } = await db.from("marketplace_listings").select("price_drop_from_cents, price_dropped_at").eq("id", id).maybeSingle();
