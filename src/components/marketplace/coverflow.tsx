@@ -75,6 +75,9 @@ export function Coverflow({
       s.style.setProperty("--dim", look.dim.toFixed(3));
       if (Math.abs(d) > 3) s.dataset.far = "1";
       else delete s.dataset.far;
+      // Side cards get a click catcher over them (see below), so only the centred card opens.
+      if (Math.abs(d) >= 0.5) s.dataset.side = "1";
+      else delete s.dataset.side;
     });
     const at = nearestIndex(el.scrollLeft, p, total);
     slot.current = at;
@@ -156,6 +159,14 @@ export function Coverflow({
   );
   useImperativeHandle(api, () => ({ scrollToIndex, jumpToIndex }), [scrollToIndex, jumpToIndex]);
 
+  // A click on a side card slides that card (this exact copy, so it never wraps the long way round) to the centre.
+  const centreSlot = (s: number) => {
+    const el = track.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: s * pitch(), behavior: reduce ? "auto" : "smooth" });
+  };
+
   // Arrows and keys move one slot from wherever the centre is (so they follow a half-finished swipe too).
   const step = (dir: -1 | 1) => {
     const el = track.current;
@@ -220,12 +231,19 @@ export function Coverflow({
                 slots.current[s] = el;
               }}
               data-clone={primary ? undefined : ""}
-              className="relative shrink-0 snap-center will-change-transform"
+              className="group/slot relative shrink-0 snap-center will-change-transform"
               style={{ transformOrigin: "50% 50%" }}
             >
               {render(i, primary)}
               {/* The darkening veil on side cards, driven by --dim. Clicks pass through it. */}
               <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[3/4.4] rounded-[2rem] bg-neutral-950" style={{ opacity: "var(--dim, 0)" }} aria-hidden="true" />
+              {/* On side cards only: catches every click on the card (photo, name, heart, photo arrows) and slides it to
+                  the centre instead of opening it. Swipes still scroll the carousel. The centred card has none. */}
+              <div
+                className="pointer-events-none absolute inset-x-0 top-0 z-50 hidden aspect-[3/4.4] cursor-pointer rounded-[2rem] group-data-[side]/slot:pointer-events-auto group-data-[side]/slot:block"
+                onClick={() => centreSlot(s)}
+                aria-hidden="true"
+              />
             </div>
           );
         })}
