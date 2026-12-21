@@ -14,8 +14,10 @@ export type WriteResult = ({ ok: true } & InjectRunResult) | AiFailure;
 export async function streamInjectPrompts(
   input: { characterId: string; targetPath: string; options: InjectOptionsInput; groupIds?: string[] },
   onDelta: (text: string) => void,
+  /** Stop pressed: the connection is dropped (the server still finishes and saves to History). */
+  signal?: AbortSignal,
 ): Promise<WriteResult> {
-  const res = await fetch("/api/inject/write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+  const res = await fetch("/api/inject/write", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input), signal });
   if (res.redirected || res.url.includes("/login")) return { ok: false, error: "You were signed out. Sign in and try again.", redirectTo: "/login" };
   if (!res.ok || !res.body) throw new Error("Couldn't reach the prompt writer. Try again.");
   const reader = res.body.getReader();

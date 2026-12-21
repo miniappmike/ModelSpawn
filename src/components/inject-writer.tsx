@@ -121,13 +121,21 @@ function loadOptions(): Options {
   }
 }
 
-/** Clean-up for one target over a plain request (not a server action, which would hold up the page's other actions), given up on after 100 seconds so the original photo is used instead. */
-async function cleanViaRoute(path: string): Promise<{ ok: true; path: string; removed: string[] } | { ok: false; redirectTo?: string; error?: string }> {
+/** Clean-up for one target over a plain request (not a server action, which would hold up the page's other actions), given up on after 100 seconds (or at Stop) so the original photo is used instead. */
+async function cleanViaRoute(path: string, stopped: AbortSignal): Promise<{ ok: true; path: string; removed: string[] } | { ok: false; redirectTo?: string; error?: string }> {
+  // Ends at Stop or after 100 seconds (by hand, since AbortSignal.any is missing on older iPhones).
+  const ends = new AbortController();
+  const timer = setTimeout(() => ends.abort(), 100_000);
+  const onStop = () => ends.abort();
+  stopped.addEventListener("abort", onStop);
   try {
-    const res = await fetch("/api/inject/clean", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }), signal: AbortSignal.timeout(100_000) });
+    const res = await fetch("/api/inject/clean", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }), signal: ends.signal });
     return await res.json();
   } catch {
     return { ok: false, error: "Clean-up took too long, so the original photo is used." };
+  } finally {
+    clearTimeout(timer);
+    stopped.removeEventListener("abort", onStop);
   }
 }
 
@@ -186,6 +194,8 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
   }, []);
   const [pasteError, setPasteError] = useState<string>();
   const stop = useRef(false);
+  // Dropped by Stop: the writes and clean-ups in flight end at once instead of running on to the end.
+  const abort = useRef<AbortController | null>(null);
   const rerunAfter = useRef(false);
   const lastRunFor = useRef<string | null>(null);
   const targetsRef = useRef(targets);
@@ -307,6 +317,8 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     if (!list.length || !character.ready) return;
     setRunning(true);
     stop.current = false;
+    const stopped = new AbortController();
+    abort.current = stopped;
     rerunAfter.current = false;
     if (!only) {
       lastRunFor.current = characterId;
@@ -330,7 +342,8 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
         let clean = t.clean;
         if (!clean) {
           update(t.id, { status: "Cleaning up overlays…" });
-          const c = await cleanViaRoute(uploaded);
+          const c = await cleanViaRoute(uploaded, stopped.signal);
+          if (stopped.signal.aborted) return void update(t.id, { state: "error", status: "Stopped." });
           if (c.ok) {
             clean = { path: c.path, removed: c.removed };
             update(t.id, { clean });
@@ -357,13 +370,20 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
           update(t.id, { live: raw });
         }, 160);
       };
-      const res = await awaitOrRecover(streamInjectPrompts({ characterId, targetPath: path, options: { ...o, swap: editTarget && !groupOn }, ...(groupOn ? { groupIds } : {}) }, onDelta), async () => {
-        const r = await recoverInjectPrompts({ characterId, targetPath: path, since, count: o.count });
-        return r.ok && r.result ? { ok: true as const, ...r.result } : null;
-      }).catch((e: unknown): AiFailure => ({ ok: false, error: e instanceof Error ? e.message : "Couldn't write the prompts. Try again." }));
+      const res = await awaitOrRecover(
+        streamInjectPrompts({ characterId, targetPath: path, options: { ...o, swap: editTarget && !groupOn }, ...(groupOn ? { groupIds } : {}) }, onDelta, stopped.signal),
+        async () => {
+          const r = await recoverInjectPrompts({ characterId, targetPath: path, since, count: o.count });
+          return r.ok && r.result ? { ok: true as const, ...r.result } : null;
+        },
+        // The server gives up at 5 minutes. A connection the server closed with no answer while the page was in
+        // view won't be saved later, so History is checked for half a minute, not the whole wait.
+        { signal: stopped.signal, timeoutMs: 5.5 * 60_000, afterFailMs: 30_000 },
+      ).catch((e: unknown): AiFailure => ({ ok: false, error: e instanceof Error ? e.message : "Couldn't write the prompts. Try again." }));
       if (frame) clearTimeout(frame);
       update(t.id, { live: undefined });
       usageChanged();
+      if (stopped.signal.aborted) return void update(t.id, { state: "error", status: "Stopped." });
       if (!res.ok) {
         if (res.redirectTo) {
           stop.current = true;
@@ -446,6 +466,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     if (running) {
       stop.current = true;
       rerunAfter.current = true;
+      abort.current?.abort();
       return;
     }
     const timer = setTimeout(() => void run(), 350);
@@ -899,7 +920,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
             {running ? "Writing..." : "Write prompts"}
           </Button>
           {running && (
-            <Button type="button" variant="secondary" onClick={() => { stop.current = true; rerunAfter.current = false; }}>Stop</Button>
+            <Button type="button" variant="secondary" onClick={() => { stop.current = true; rerunAfter.current = false; abort.current?.abort(); }}>Stop</Button>
           )}
           {summary && <p role="status" className={`text-sm max-sm:hidden ${summary.good ? "text-neutral-300" : "text-red-400"}`}>{summary.text}</p>}
         </div>
