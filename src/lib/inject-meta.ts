@@ -69,13 +69,11 @@ export const injectMetaSchema = z.object({
       camera: z.enum(UGC_CAMERAS).optional(),
     })
     .optional(),
-  /** Reference sheet: which sheet, whether @image1 is a face sheet (or a face photo), and the outfit and body options. */
+  /** Reference sheet: which sheet, whether @image1 is a face sheet (or a face photo), and body sheet settings. */
   sheet: z
     .object({
       kind: z.enum(["face", "body"]),
       hasSheet: z.boolean().optional(),
-      outfit: z.enum(["covered", "bikini", "default", "photo", "custom"]).optional(),
-      outfitText: z.string().max(500).optional(),
       blend: z.boolean().optional(),
       direction: z.string().trim().max(SHEET_DIRECTION_MAX).optional(),
       tattoos: z.boolean().optional(),
