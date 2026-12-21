@@ -39,7 +39,9 @@ import { LookPicker } from "@/components/marketplace/look-picker";
 import { ListingAvatarPicker } from "@/components/marketplace/listing-avatar-picker";
 import { PromptWithHer } from "@/components/marketplace/prompt-with-her";
 import { savedAgo } from "@/lib/marketplace/view";
-import { listingPath, splitName } from "@/lib/marketplace/slug";
+import { listingPath, slugFitsName, slugify, splitName } from "@/lib/marketplace/slug";
+import { ListingPreviewDialog, PreviewEyeIcon } from "@/components/marketplace/listing-preview";
+import type { PublicListing } from "@/lib/marketplace/view";
 import {
   MAX_PREVIEWS,
   MAX_PREVIEW_UPLOAD_BYTES,
@@ -226,6 +228,52 @@ function EditorBody({
   const blockers = publishBlockers({ hasAssets, name: listing.name, priceCents: listing.priceCents, previewCount: listing.previews.length });
   if (dirty && !blockers.length) blockers.push("Save your changes first.");
   const canPublish = !sold && !listing.holdActive && !blockers.length && !busy;
+
+  function publish() {
+    // A first publish puts her in front of every shopper, so it asks first; leaving without it keeps her a regular character.
+    if (!live && !window.confirm(`Publish ${listing.name || "her"} to the marketplace for ${centsToDollars(listing.priceCents) ? "$" + centsToDollars(listing.priceCents) : "her price"}? Shoppers will see her small watermarked pictures and profile right away.`)) return;
+    setPreviewing(false);
+    // Once she's on show, go straight to her public page (her readable address when she has one).
+    act(
+      () => publishListing(listing.id),
+      live ? "Listing updated" : "Published to the marketplace",
+      (r) => router.push(listingPath({ id: listing.id, slug: (r as { slug?: string | null }).slug ?? null })),
+    );
+  }
+
+  // "Preview listing": her page as shoppers will see it, from what's in the form now (saved or not).
+  const [previewing, setPreviewing] = useState(false);
+  function previewListing(): { listing: PublicListing; path: string } {
+    const savedSlug = listing.path.split("/").pop() ?? "";
+    const path = slugFitsName(savedSlug, name || "model") ? listing.path : `/marketplace/${slugify(name)}`;
+    return {
+      path,
+      listing: {
+        id: listing.id,
+        slug: path.split("/").pop() ?? null,
+        name: name || characterName,
+        priceCents: priceCents ?? listing.priceCents,
+        status: listing.status,
+        state: "available",
+        holdActive: false,
+        publishedAt: null,
+        soldAt: null,
+        tagline,
+        bio,
+        tags,
+        looks,
+        images: listing.previews.map((x) => ({ id: x.id, url: x.url })),
+        avatar: listing.avatar?.url ?? null,
+        video: listing.video,
+        videoSpeed: listing.videoSpeed,
+        compareCents: compareFor(compareCents),
+        references: {
+          total: ownImages.filter((x) => x.which.startsWith("reference:")).length,
+          shown: listing.previews.filter((x) => x.source?.startsWith("reference:")).length,
+        },
+      },
+    };
+  }
 
   function addTag() {
     const t = tagDraft.trim().replace(/,+$/, "").slice(0, 24);
@@ -414,22 +462,29 @@ function EditorBody({
               </div>
             </div>
           )}
-          <Button
-            className="h-11 max-sm:w-full sm:w-fit"
-            disabled={!canPublish}
-            onClick={() => {
-              // A first publish puts her in front of every shopper, so it asks first; leaving without it keeps her a regular character.
-              if (!live && !window.confirm(`Publish ${listing.name || "her"} to the marketplace for ${centsToDollars(listing.priceCents) ? "$" + centsToDollars(listing.priceCents) : "her price"}? Shoppers will see her small watermarked pictures and profile right away.`)) return;
-              // Once she's on show, go straight to her public page (her readable address when she has one).
-              act(
-                () => publishListing(listing.id),
-                live ? "Listing updated" : "Published to the marketplace",
-                (r) => router.push(listingPath({ id: listing.id, slug: (r as { slug?: string | null }).slug ?? null })),
-              );
-            }}
-          >
-            {busy ? "Working..." : live ? "Update listing" : "Publish to marketplace"}
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button className="h-11 max-sm:w-full sm:w-fit" disabled={!canPublish} onClick={publish}>
+              {busy ? "Working..." : live ? "Update listing" : "Publish to marketplace"}
+            </Button>
+            <Button type="button" variant="outline" className="h-11 gap-2 max-sm:w-full sm:w-fit" onClick={() => setPreviewing(true)}>
+              <PreviewEyeIcon />
+              Preview listing
+            </Button>
+          </div>
+          {previewing && (() => {
+            const pv = previewListing();
+            return (
+              <ListingPreviewDialog
+                listing={pv.listing}
+                path={pv.path}
+                publishLabel={live ? "Update listing" : "Publish to marketplace"}
+                canPublish={canPublish}
+                publishHint={listing.holdActive ? "Someone is checking out right now." : blockers[0]}
+                onPublish={publish}
+                onClose={() => setPreviewing(false)}
+              />
+            );
+          })()}
           {listing.draft && (
             <Button
               type="button"
