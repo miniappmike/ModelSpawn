@@ -43,6 +43,7 @@ export function PersonaDetail({
   editHref = null,
   signedIn,
   backHref = "/marketplace",
+  preview = false,
 }: {
   listing: PublicListing;
   likes: { likes: number; liked: boolean };
@@ -54,12 +55,18 @@ export function PersonaDetail({
   stat: ListingStat;
   /** The browse page the back arrow returns to (with its tab, sort and view). */
   backHref?: string;
+  /**
+   * The listing editor's "Preview listing" pop-up: draws her page exactly as shoppers will see it, but counts no view,
+   * fetches no live stats, has no back arrow or admin box, and its Buy, heart and share buttons do nothing.
+   */
+  preview?: boolean;
 }) {
   // Count this visit once the page is open (every visit counts; errors are ignored).
   // Her stat cards stay live: this visit's view, the visitor's own heart at once, and everyone else's views and hearts
   // every 15 seconds while the page is on screen. Views count at most 5 per person.
   const [live, setLive] = useState<LiveStats>({ views: stat.views, likes: likes.likes, rank: stat.rank, liked: likes.liked });
   useEffect(() => {
+    if (preview) return;
     let gone = false;
     const take = (s: LiveStats | null) => {
       if (s && !gone) setLive(s);
@@ -72,7 +79,7 @@ export function PersonaDetail({
       gone = true;
       window.clearInterval(timer);
     };
-  }, [listing.id]);
+  }, [listing.id, preview]);
 
   const sold = listing.state === "sold";
   // The thumbnails under her picture and the slideshow follow each other.
@@ -123,26 +130,26 @@ export function PersonaDetail({
 
   return (
     <div className="animate-fade-in">
-      <Link
+      {!preview && <Link
         href={backHref}
         scroll={false}
         aria-label="Back to the marketplace"
         className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-full border border-neutral-700 bg-neutral-900/90 text-neutral-100 shadow-lg transition-all hover:border-neutral-500 hover:bg-neutral-800 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 max-sm:hidden"
       >
         <BackIcon />
-      </Link>
+      </Link>}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14">
         {/* Hero pictures floating over a faint orbit ring. */}
-        <div className="relative overflow-x-clip lg:sticky lg:top-28 lg:self-start">
-          <Link
+        <div className={`relative overflow-x-clip lg:sticky lg:self-start ${preview ? "lg:top-6" : "lg:top-28"}`}>
+          {!preview && <Link
             href={backHref}
             scroll={false}
             aria-label="Back to the marketplace"
             className="absolute top-2 left-0 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-neutral-700 bg-neutral-900/90 text-neutral-100 shadow-lg backdrop-blur transition-all active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:hidden"
           >
             <BackIcon />
-          </Link>
+          </Link>}
           <div className="relative mx-auto w-full max-w-[22rem] pt-2 pb-10 sm:max-w-[26rem] lg:max-w-[30rem]">
             <svg
               viewBox="0 0 400 520"
@@ -201,6 +208,7 @@ export function PersonaDetail({
                               listing={listing}
                               locked={locked}
                               signedIn={signedIn}
+                              preview={preview}
                             />
                           ),
                         }
@@ -257,13 +265,16 @@ export function PersonaDetail({
             )}
           </div>
 
-          <PersonaActions
-            listing={listing}
-            signedIn={signedIn}
-            likes={{ likes: live.likes, liked: live.liked }}
-            isAdmin={isAdmin}
-            onLikeChange={(l) => setLive((s) => ({ ...s, ...l }))}
-          />
+          {/* In the preview the buttons are drawn but can't be pressed (nothing is bought, liked or shared). */}
+          <div inert={preview} title={preview ? "Buttons work once she's live" : undefined}>
+            <PersonaActions
+              listing={listing}
+              signedIn={signedIn}
+              likes={{ likes: live.likes, liked: live.liked }}
+              isAdmin={isAdmin}
+              onLikeChange={(l) => setLive((s) => ({ ...s, ...l }))}
+            />
+          </div>
 
           {listing.bio && <Bio text={listing.bio} />}
 
@@ -295,7 +306,7 @@ export function PersonaDetail({
             </ul>
           </section>
 
-          {isAdmin && (
+          {isAdmin && !preview && (
             <section className="panel p-5" aria-label="Admin controls">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <p className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">
@@ -457,10 +468,12 @@ function LockedSlide({
   listing,
   locked,
   signedIn,
+  preview = false,
 }: {
   listing: PublicListing;
   locked: number;
   signedIn: boolean;
+  preview?: boolean;
 }) {
   const stripes =
     "bg-[repeating-linear-gradient(135deg,#1d1d23_0_6px,#17171c_6px_12px)]";
@@ -524,14 +537,16 @@ function LockedSlide({
           ))}
         </ul>
         {/* A dialog (and a bottom sheet on phones), since the card clips what's inside it. */}
-        <PersonaCheckout
-          listingId={listing.id}
-          name={listing.name}
-          priceCents={listing.priceCents}
-          signedIn={signedIn}
-          inline={false}
-          label={`Buy ${splitName(listing.name)[0]} · ${formatPrice(listing.priceCents)}`}
-        />
+        <div inert={preview}>
+          <PersonaCheckout
+            listingId={listing.id}
+            name={listing.name}
+            priceCents={listing.priceCents}
+            signedIn={signedIn}
+            inline={false}
+            label={`Buy ${splitName(listing.name)[0]} · ${formatPrice(listing.priceCents)}`}
+          />
+        </div>
       </div>
     </div>
   );
