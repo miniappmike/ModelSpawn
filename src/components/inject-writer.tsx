@@ -34,7 +34,7 @@ import { segItem, segTrack } from "@/components/ui/segmented";
 import { CharacterPicker } from "@/components/character-picker";
 import { GroupAdd } from "@/components/group-add";
 import { MobileSheet } from "@/components/mobile-sheet";
-import { PasteIcon, SlidersIcon, UploadIcon } from "@/components/icons";
+import { PasteIcon, RetryIcon, SlidersIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import { readClipboardImages } from "@/lib/clipboard";
 import { tokenGate } from "@/components/out-of-tokens";
 import { getDraftFiles, putDraftFiles, readDraft, useDraftState, writeDraft } from "@/lib/drafts";
@@ -297,16 +297,22 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     }
   }
 
-  async function run() {
+  /**
+   * Writes the prompts for every target, or with `only` for that one target (Retry target): the other targets and
+   * this one's written versions stay as they are, and only its unwritten versions are filled in.
+   */
+  async function run(only?: string) {
     if (running) return;
-    const list = targetsRef.current;
+    const list = only ? targetsRef.current.filter((t) => t.id === only) : targetsRef.current;
     if (!list.length || !character.ready) return;
     setRunning(true);
     stop.current = false;
     rerunAfter.current = false;
-    lastRunFor.current = characterId;
-    setSummary(undefined);
-    setTargets((t) => t.map((x) => ({ ...x, state: "queued", status: "Waiting…", versions: undefined })));
+    if (!only) {
+      lastRunFor.current = characterId;
+      setSummary(undefined);
+      setTargets((t) => t.map((x) => ({ ...x, state: "queued", status: "Waiting…", versions: undefined })));
+    }
     const n = list.length;
     let done = 0;
     let stoppedBecause = "";
@@ -370,14 +376,18 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
         }
         return;
       }
-      const written = res.versions.filter(Boolean).length;
+      // A retry keeps the versions already written (same count, same character, same photo) and fills in the rest.
+      const before = only ? targetsRef.current.find((x) => x.id === t.id) : undefined;
+      const keep = before?.versions?.length === res.versions.length && before.characterId === characterId && before.writtenPath === path ? before.versions : undefined;
+      const versions = keep ? keep.map((v, k) => v ?? res.versions[k]) : res.versions;
+      const written = versions.filter(Boolean).length;
       done += written;
       update(t.id, {
         state: "done",
         characterId,
         writtenPath: path,
-        versions: res.versions,
-        status: res.truncated ? "Cut short. Try fewer versions or the Short style." : written < res.versions.length ? "Some versions were not written. Press Write prompts to try again." : "Done.",
+        versions,
+        status: res.truncated ? "Cut short. Try fewer versions or the Short style." : written < versions.length ? "Some versions were not written. Press Retry target to write them again." : "Done.",
       });
       if (n > 1) setSummary({ text: `Target ${i + 1} of ${n} done…`, good: true });
     };
@@ -392,6 +402,12 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       }
     };
     await Promise.all([worker(0), worker(WRITE_STAGGER_MS)]);
+    if (only) {
+      setRunning(false);
+      router.refresh();
+      if (stoppedBecause) setSummary({ text: `Stopped: ${stoppedBecause}`, good: false });
+      return;
+    }
     const total = n * o.count;
     setSummary({
       text: (total > 1 ? `${done} of ${total} prompts written.` : done ? "Done." : "No prompt was produced.") + (stoppedBecause ? ` Stopped early: ${stoppedBecause}` : ""),
@@ -409,6 +425,18 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     }
   }
   const glide = useRef<() => void>(() => {});
+
+  /** Clear targets: every target photo goes, with the prompts written for it, after one check. */
+  function clearTargets() {
+    const n = targetsRef.current.length;
+    if (!n || running) return;
+    if (!window.confirm(n === 1 ? "Remove the target photo and its prompts?" : `Remove all ${n} target photos and their prompts?`)) return;
+    setTargets([]);
+    setSummary(undefined);
+    setStandalone({});
+    setPromptEdits({});
+    lastRunFor.current = null;
+  }
 
   // Picking a different character after prompts were written rewrites them for her (artifact autoRewrite).
   useEffect(() => {
@@ -644,6 +672,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
             <div className="flex items-center justify-between gap-2 sm:hidden">
               <h2 className="font-display text-base font-bold">Target photos <span className="text-xs font-normal text-neutral-400">{targets.length} of {MAX_TARGETS}</span></h2>
               <div className="flex gap-1.5">
+                <button type="button" aria-label="Clear targets" title="Clear targets" disabled={running} onClick={clearTargets} className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-100 ring-1 ring-white/15 active:scale-95 disabled:opacity-50"><TrashIcon className="h-[18px] w-[18px]" /></button>
                 <button type="button" aria-label="Paste another photo" disabled={running || targets.length >= MAX_TARGETS} onClick={() => void pasteFromClipboard()} className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white active:scale-95 disabled:opacity-50"><PasteIcon className="h-[18px] w-[18px]" /></button>
                 <button type="button" aria-label="Upload another photo" disabled={running || targets.length >= MAX_TARGETS} onClick={() => input.current?.click()} className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-100 ring-1 ring-white/15 active:scale-95 disabled:opacity-50"><UploadIcon className="h-[18px] w-[18px]" /></button>
               </div>
@@ -653,6 +682,11 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
           <div className="flex items-center justify-between gap-2 max-sm:hidden">
             <h2 className="font-semibold">1. Target images <span className="text-xs font-normal text-neutral-500">up to {MAX_TARGETS}</span></h2>
             <div className="flex gap-1.5">
+              {targets.length > 0 && (
+                <Button type="button" size="sm" variant="secondary" disabled={running} onClick={clearTargets} className="gap-1.5">
+                  <TrashIcon className="h-4 w-4" /> Clear targets
+                </Button>
+              )}
               <button type="button" aria-label="Paste from the clipboard" title="Paste from the clipboard" disabled={running} onClick={() => void pasteFromClipboard()} className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-800/70 text-neutral-200 transition-all hover:border-brand-500/60 hover:text-white active:scale-95 disabled:opacity-50"><PasteIcon className="h-[18px] w-[18px]" /></button>
               <Button type="button" size="sm" variant="secondary" disabled={running} onClick={() => input.current?.click()}>Add images</Button>
             </div>
@@ -945,9 +979,20 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <b className="text-sm">{label}</b>
                       <span role="status" className={`text-xs ${t.state === "error" ? "text-red-400" : "text-neutral-400"}`}>
-                        {v ? t.status : t.state === "done" ? "This version was not written. Press Write prompts to try again." : t.status}
+                        {v ? t.status : t.state === "done" ? "This version was not written." : t.status}
                       </span>
                       {o.clean && t.clean && t.clean.removed.length > 0 && <span className="text-xs text-emerald-300">Cleaned. Removed: {t.clean.removed.join(", ")}</span>}
+                      {/* A prompt that wasn't written: write this target again, leaving the others alone. */}
+                      {!v && !running && (t.state === "done" || t.state === "error") && (
+                        <button
+                          type="button"
+                          onClick={() => void run(t.id)}
+                          disabled={!character.ready}
+                          className="mt-1 inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-brand-400 transition-colors hover:text-brand-300 disabled:opacity-50"
+                        >
+                          <RetryIcon className="h-[13px] w-[13px]" /> Retry target
+                        </button>
+                      )}
                       {t.state === "busy" && t.live && <LiveText text={liveText(t.live)} />}
                     </div>
                     {v && (
