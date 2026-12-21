@@ -10,6 +10,7 @@ import { MarketGrid } from "@/components/marketplace/market-grid";
 import { SortControl, TabPills, ViewToggle } from "@/components/marketplace/market-controls";
 import { MarketProgress } from "@/components/marketplace/market-progress";
 import { FiltersButton, FiltersPanel } from "@/components/marketplace/market-filters";
+import { EditPricesButton } from "@/components/marketplace/edit-prices";
 import { DraftGrid } from "@/components/marketplace/draft-grid";
 import type { DraftCard } from "@/lib/marketplace/admin-data";
 import { listingPath } from "@/lib/marketplace/slug";
@@ -149,6 +150,7 @@ export function MarketBrowser({
           />
           {tab !== "drafts" && (
             <div className="ml-auto flex items-center gap-1.5 sm:gap-3 lg:col-start-3 lg:row-start-1 lg:justify-self-end">
+              {isAdmin && <EditPricesButton />}
               <FiltersButton count={nFilters} open={filtersOpen} onClick={() => setFiltersOpen((o) => !o)} controls="market-filters" />
               <SortControl value={sort} onChange={pickSort} />
               <ViewToggle value={view} onChange={pickView} />
