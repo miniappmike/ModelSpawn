@@ -13,7 +13,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { tokenGate } from "@/components/out-of-tokens";
 import { useToast } from "@/components/toast";
 import { PinToReferences } from "@/components/pin-to-references";
-import { getImageInfo, regenerateImage } from "@/app/(app)/generate/actions";
+import { regenerateImage } from "@/app/(app)/generate/actions";
+import { imageInfo, type ImageInfo } from "@/lib/pin-client";
 import { checkGeneration, POLL_MS } from "@/lib/generation-check";
 import { regenLabel, regenRoot } from "@/lib/regen-label";
 import { rememberGeneration, forgetGeneration, waitOrWake } from "@/lib/pending-generations";
@@ -23,7 +24,6 @@ import { generationDeleted, reportGeneration, SEND_TO_EDIT_EVENT, SEND_TO_EDIT_K
 
 // For each generated image: the character it can be pinned to and whether it can be regenerated (and for how many
 // tokens), remembered so stepping between images shows Pin It and Regenerate at once.
-type ImageInfo = NonNullable<Awaited<ReturnType<typeof getImageInfo>>>;
 const infoCache = new Map<string, ImageInfo>();
 // How long Regenerate keeps checking a job from the viewer (about 10 minutes); the tray keeps checking after that.
 const REGEN_MAX_POLLS = 75;
@@ -276,16 +276,17 @@ export function ImageViewer() {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
+      // One request for the whole gallery, sent as a plain request rather than a server action: the browser runs server
+      // actions one at a time, so on the Variants page a running plan or progress checks held the lookup back and the
+      // spot where Pin It goes stayed an empty box. A lookup that fails (or an image not finished yet) is not
+      // remembered, so the next look asks again instead of leaving the image without Pin It and Regenerate.
+      const found = await imageInfo(ids);
       let missed = false;
       for (const id of ids) {
-        // A lookup that fails (or is dropped while the page refreshes) is not remembered, so the next look asks again
-        // instead of leaving the image without Pin It and Regenerate.
-        const found = await getImageInfo(id).catch(() => null);
-        if (!found) missed = true;
-        if (!found || infoCache.has(id)) continue;
-        infoCache.set(id, found);
-        if (alive) pinTick((n) => n + 1);
+        if (!found[id]) missed = true;
+        else if (!infoCache.has(id)) infoCache.set(id, found[id]);
       }
+      if (alive && Object.keys(found).length) pinTick((n) => n + 1);
       if (missed && alive && retry < 4) timer = setTimeout(() => setRetry((n) => n + 1), 3000);
     })();
     return () => {
