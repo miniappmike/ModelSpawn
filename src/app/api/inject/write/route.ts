@@ -6,7 +6,9 @@ import { runInject } from "@/lib/inject-run";
 import type { InjectOptionsInput } from "@/lib/inject-meta";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+// The model call itself may take up to 170 seconds before it gives up (src/lib/ai/providers/text.ts); at 120 the
+// function was cut off first and the page got no answer at all.
+export const maxDuration = 300;
 
 /**
  * Writes Inject prompts for one target, streaming the model's words as they arrive so the page can show them being
