@@ -328,6 +328,8 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
     const n = list.length;
     let done = 0;
     let stoppedBecause = "";
+    // Retry target: the retried target's versions, so the page's "N of M prompts written" can be counted again.
+    let retried: (Version | null)[] | undefined;
     const work = async (t: (typeof list)[number], i: number): Promise<void> => {
       if (stop.current) {
         update(t.id, { state: "error", status: "Skipped." });
@@ -402,6 +404,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       const versions = keep ? keep.map((v, k) => v ?? res.versions[k]) : res.versions;
       const written = versions.filter(Boolean).length;
       done += written;
+      if (only) retried = versions;
       update(t.id, {
         state: "done",
         characterId,
@@ -426,6 +429,13 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       setRunning(false);
       router.refresh();
       if (stoppedBecause) setSummary({ text: `Stopped: ${stoppedBecause}`, good: false });
+      else if (retried) {
+        // Counted over every target, with this one's new versions (the state may not have caught up yet).
+        const all = targetsRef.current.filter((t) => t.state).map((t) => (t.id === only ? retried : t.versions));
+        const total = all.reduce((sum, v) => sum + (v?.length || o.count), 0);
+        const written = all.reduce((sum, v) => sum + (v?.filter(Boolean).length ?? 0), 0);
+        setSummary({ text: total > 1 ? `${written} of ${total} prompts written.` : "Done.", good: written > 0 });
+      }
       return;
     }
     const total = n * o.count;
