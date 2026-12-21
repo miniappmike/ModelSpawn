@@ -309,9 +309,10 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
 
   /**
    * Writes the prompts for every target, or with `only` for that one target (Retry target): the other targets and
-   * this one's written versions stay as they are, and only its unwritten versions are filled in.
+   * this one's written versions stay as they are, and only its unwritten versions are filled in. With `fresh` too
+   * (Rewrite on a finished card), all of that target's versions are written again and replace the old ones.
    */
-  async function run(only?: string) {
+  async function run(only?: string, fresh = false) {
     if (running) return;
     const list = only ? targetsRef.current.filter((t) => t.id === only) : targetsRef.current;
     if (!list.length || !character.ready) return;
@@ -400,7 +401,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       }
       // A retry keeps the versions already written (same count, same character, same photo) and fills in the rest.
       const before = only ? targetsRef.current.find((x) => x.id === t.id) : undefined;
-      const keep = before?.versions?.length === res.versions.length && before.characterId === characterId && before.writtenPath === path ? before.versions : undefined;
+      const keep = !fresh && before?.versions?.length === res.versions.length && before.characterId === characterId && before.writtenPath === path ? before.versions : undefined;
       const versions = keep ? keep.map((v, k) => v ?? res.versions[k]) : res.versions;
       const written = versions.filter(Boolean).length;
       done += written;
@@ -1028,6 +1029,20 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
                     </div>
                     {v && (
                       <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+                        {/* Writes this target's prompt again; the other targets stay as they are. */}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={running || !character.ready}
+                          onClick={() => {
+                            if (edited && !window.confirm("Rewrite this prompt? Your changes to it are replaced.")) return;
+                            void run(t.id, true);
+                          }}
+                          className="gap-1.5"
+                        >
+                          <RetryIcon className="h-4 w-4" /> Rewrite
+                        </Button>
                         {!writeOnly && (
                           <Button
                             type="button"
