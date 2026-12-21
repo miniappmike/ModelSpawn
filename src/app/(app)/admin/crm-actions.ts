@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { entitlements } from "@/lib/entitlements";
 import { adminClient } from "@/lib/supabase/admin";
-import { fillFields } from "@/lib/crm/merge";
-import { dropEmail, dropSubject, followupEmail, parseSignature, type Signature } from "@/lib/crm/email-html";
+import { fillFields, firstNameFromEmail } from "@/lib/crm/merge";
+import { dropEmail, dropSubject, followupEmail, parseSignature, priceDropEmail, type Signature } from "@/lib/crm/email-html";
 import { GMAIL_DAILY_CAP, emailStatus, sendBlastEmails, sendDirect, type Attachment, type OutgoingEmail } from "@/lib/crm/mailer";
 import {
   appUrl,
@@ -14,14 +14,17 @@ import {
   listingUrl,
   loadCrmPeople,
   loadCrmSettings,
+  loadListingViewers,
   loadPersonHistory,
   mergeDataFor,
   openPixelUrl,
   parseAttachments,
   unsubscribeUrl,
+  type BlastKind,
   type TemplateAttachment,
 } from "@/lib/crm/data";
-import { isRuleKind, parseAudience, pickAudience } from "@/lib/crm/people";
+import { isRuleKind, parseAudience, parsePriceAudience, pickAudience, pickPriceAudience, type ListingViewer } from "@/lib/crm/people";
+import { isDropped, priceDropLine, priceDropSubject } from "@/lib/crm/price-drop";
 import { parseFrame } from "@/lib/crm/flyer";
 import { warmFlyer } from "@/lib/crm/flyer-cache";
 
@@ -288,6 +291,19 @@ export async function setRemindDrops(on: boolean): Promise<Result> {
   }
 }
 
+/** Price Drop's "Remind me when a price drops" switch (the nudge on Follow-ups). */
+export async function setRemindPriceDrops(on: boolean): Promise<Result> {
+  try {
+    await requireAdmin();
+    const err = await saveConfig({ remindPriceDrops: on === true });
+    if (err) return { ok: false, error: dbError(err, "Couldn't save.") };
+    revalidatePath("/admin");
+    return { ok: true };
+  } catch (e) {
+    return fail(e, "Couldn't save.");
+  }
+}
+
 /** Blasts → Save as audience. Saved audiences show as one-tap chips. */
 export async function saveAudience(input: { name: string; audience: unknown }): Promise<Result> {
   try {
@@ -438,10 +454,12 @@ export async function sendTestEmail(form: FormData): Promise<Result<{ to: string
   }
 }
 
-// ---------- New Drop blasts ----------
+// ---------- New Drop and Price Drop blasts ----------
 
 export interface BlastDraft {
   id?: string;
+  /** "drop" (New Drop, the default) or "price" (Price Drop). */
+  kind?: BlastKind;
   listingId: string;
   imagePath: string | null;
   imageBucket: "marketplace-previews" | "crm-files";
@@ -455,8 +473,11 @@ export async function saveBlastDraft(input: BlastDraft): Promise<Result<{ id: st
     const user = await requireAdmin();
     if (!UUID.test(input.listingId)) return { ok: false, error: "Pick a model." };
     const db = adminClient();
-    const { data: listing } = await db.from("marketplace_listings").select("id, name").eq("id", input.listingId).maybeSingle();
-    if (!listing) return { ok: false, error: "That model isn't on the Marketplace." };
+    const price = input.kind === "price";
+    const { data: listing } = await db.from("marketplace_listings").select(price ? "id, name, price_cents, price_drop_from_cents" : "id, name").eq("id", input.listingId).maybeSingle();
+    if (!listing) return { ok: false, error: price ? "Run migration 0049 in Supabase first." : "That model isn't on the Marketplace." };
+    const l = listing as unknown as { name: string; price_cents?: number; price_drop_from_cents?: number | null };
+    if (price && !isDropped(l.price_drop_from_cents, l.price_cents!)) return { ok: false, error: "Her price hasn't dropped." };
     if (input.imagePath) {
       const okPath =
         input.imageBucket === "crm-files"
@@ -470,9 +491,11 @@ export async function saveBlastDraft(input: BlastDraft): Promise<Result<{ id: st
       image_path: input.imagePath,
       image_bucket: input.imageBucket === "crm-files" ? "crm-files" : "marketplace-previews",
       frame: parseFrame(input.frame),
-      audience: parseAudience(input.audience),
-      subject: dropSubject(listing.name as string),
+      audience: price ? parsePriceAudience(input.audience) : parseAudience(input.audience),
+      subject: price ? priceDropSubject(l.name, l.price_cents!) : dropSubject(l.name),
       updated_at: now,
+      // Only Price Drops write the 0049 columns, so New Drop keeps working before that migration.
+      ...(price ? { kind: "price", price_from_cents: l.price_drop_from_cents, price_to_cents: l.price_cents } : {}),
     };
     if (input.id) {
       if (!UUID.test(input.id)) return { ok: false, error: "That blast couldn't be found." };
@@ -508,27 +531,51 @@ export async function uploadBlastPhoto(form: FormData): Promise<Result<{ path: s
   }
 }
 
-async function loadBlastForSend(id: string) {
+type SendBlast = { id: string; listing_id: string; status: string; audience: unknown; updated_at: string; total: number; sent_count: number; failed_count: number; kind: BlastKind; price_from_cents: number | null; price_to_cents: number | null };
+type SendListing = { id: string; name: string; status: string; price_cents: number; price_drop_from_cents: number | null };
+
+async function loadBlastForSend(id: string): Promise<{ blast: SendBlast; listing: SendListing } | null> {
   const db = adminClient();
-  const { data: blast } = await db.from("crm_blasts").select("id, listing_id, status, audience, updated_at, total, sent_count, failed_count").eq("id", id).maybeSingle();
-  if (!blast?.listing_id) return null;
-  const { data: listing } = await db.from("marketplace_listings").select("id, name, status").eq("id", blast.listing_id).maybeSingle();
-  if (!listing) return null;
-  return { blast, listing };
+  const cols = "id, listing_id, status, audience, updated_at, total, sent_count, failed_count";
+  let { data, error } = await db.from("crm_blasts").select(`${cols}, kind, price_from_cents, price_to_cents`).eq("id", id).maybeSingle();
+  if (error) ({ data } = await db.from("crm_blasts").select(cols).eq("id", id).maybeSingle());
+  const raw = data as (Omit<SendBlast, "kind" | "price_from_cents" | "price_to_cents"> & Partial<SendBlast>) | null;
+  if (!raw?.listing_id) return null;
+  const blast: SendBlast = { ...raw, kind: raw.kind === "price" ? "price" : "drop", price_from_cents: raw.price_from_cents ?? null, price_to_cents: raw.price_to_cents ?? null };
+  const lcols = "id, name, status, price_cents";
+  let l = await db.from("marketplace_listings").select(`${lcols}, price_drop_from_cents`).eq("id", blast.listing_id).maybeSingle();
+  if (l.error) l = (await db.from("marketplace_listings").select(lcols).eq("id", blast.listing_id).maybeSingle()) as typeof l;
+  if (!l.data) return null;
+  const listing = l.data as unknown as SendListing;
+  return { blast, listing: { ...listing, price_drop_from_cents: listing.price_drop_from_cents ?? null } };
 }
 
-function blastEmailFor(b: { id: string; updated_at: string }, name: string, listingId: string, sig: Signature, to: { userId: string | null; email: string; emailId: string | null }): OutgoingEmail {
+/** One person's blast email. For a Price Drop, viewer is what they did on her page (for the personal line). */
+function blastEmailFor(b: SendBlast, listing: SendListing, sig: Signature, to: { userId: string | null; email: string; emailId: string | null; viewer?: ListingViewer | null }): OutgoingEmail {
   const unsub = to.userId ? unsubscribeUrl(to.userId) : null;
-  const { html, text } = dropEmail({
-    name,
+  const common = {
+    name: listing.name,
     flyerUrl: flyerUrl(b.id, Date.parse(b.updated_at)),
-    listingUrl: listingUrl(listingId),
+    listingUrl: listingUrl(listing.id),
     appUrl: appUrl(),
     signature: sig.onBlasts ? sig : null,
     unsubscribeUrl: unsub,
     openPixelUrl: to.emailId ? openPixelUrl(to.emailId) : null,
-  });
-  return { to: to.email, subject: dropSubject(name), html, text, unsubscribeUrl: unsub };
+  };
+  if (b.kind === "price" && b.price_from_cents && b.price_to_cents) {
+    const line = priceDropLine({ name: listing.name, fromCents: b.price_from_cents, toCents: b.price_to_cents, firstName: firstNameFromEmail(to.email), viewedDay: to.viewer?.lastDay ?? null });
+    const { html, text } = priceDropEmail({ ...common, toCents: b.price_to_cents, line });
+    return { to: to.email, subject: priceDropSubject(listing.name, b.price_to_cents), html, text, unsubscribeUrl: unsub };
+  }
+  const { html, text } = dropEmail(common);
+  return { to: to.email, subject: dropSubject(listing.name), html, text, unsubscribeUrl: unsub };
+}
+
+/** A Price Drop's viewers of her, by user id (empty for a New Drop). */
+async function viewersFor(loaded: { blast: SendBlast; listing: SendListing }): Promise<Map<string, ListingViewer>> {
+  if (loaded.blast.kind !== "price") return new Map();
+  const all = await loadListingViewers([loaded.listing.id]).catch(() => ({}) as Record<string, ListingViewer[]>);
+  return new Map((all[loaded.listing.id] ?? []).map((v) => [v.userId, v]));
 }
 
 /** The blast, sent only to the admin. */
@@ -541,8 +588,11 @@ export async function sendBlastTest(id: string): Promise<Result<{ to: string }>>
     if (!s.gmail && !s.resend) return { ok: false, error: "Email isn't connected yet: add GMAIL_APP_PASSWORD (and RESEND_API_KEY for blasts) in Vercel." };
     const loaded = await loadBlastForSend(id);
     if (!loaded) return { ok: false, error: "Pick a model first." };
-    const [settings] = await Promise.all([loadCrmSettings(), warmFlyer(id, Date.parse(loaded.blast.updated_at as string))]);
-    const m = blastEmailFor(loaded.blast as { id: string; updated_at: string }, loaded.listing.name as string, loaded.listing.id as string, settings.signature, { userId: admin.id, email: admin.email, emailId: null });
+    const [settings, viewers] = await Promise.all([loadCrmSettings(), viewersFor(loaded), warmFlyer(id, Date.parse(loaded.blast.updated_at))]);
+    // A test of a Price Drop reads as if you had viewed her yesterday, so you see the personal line.
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const viewer = viewers.get(admin.id) ?? (loaded.blast.kind === "price" ? { userId: admin.id, views: 1, lastDay: yesterday, liked: false } : null);
+    const m = blastEmailFor(loaded.blast, loaded.listing, settings.signature, { userId: admin.id, email: admin.email, emailId: null, viewer });
     // Tests go from the Gmail when it is connected, so they don't use up Resend's free monthly sends.
     const r = await sendDirect({ ...m, subject: `[Test] ${m.subject}` });
     await adminClient().from("crm_emails").insert({ user_id: admin.id, to_email: admin.email, subject: `[Test] ${m.subject}`, kind: "test", status: r.ok ? "sent" : "failed", provider: r.ok ? r.provider : null, error: r.ok ? null : r.error, sent_at: r.ok ? new Date().toISOString() : null });
@@ -561,18 +611,29 @@ export async function startBlast(id: string): Promise<Result<{ total: number }>>
     if (!s.gmail && !s.resend) return { ok: false, error: "Email isn't connected yet: add RESEND_API_KEY and EMAIL_BLAST_FROM (or GMAIL_APP_PASSWORD) in Vercel." };
     const loaded = await loadBlastForSend(id);
     if (!loaded) return { ok: false, error: "Pick a model first." };
-    if (loaded.blast.status !== "draft") return { ok: true, total: loaded.blast.total as number };
+    if (loaded.blast.status !== "draft") return { ok: true, total: loaded.blast.total };
     if (loaded.listing.status !== "available") return { ok: false, error: "She isn't available on the Marketplace right now." };
+    const db = adminClient();
+    const price = loaded.blast.kind === "price";
+    if (price) {
+      const { price_cents: to, price_drop_from_cents: from } = loaded.listing;
+      if (!isDropped(from, to)) return { ok: false, error: "Her price isn't lower than before anymore." };
+      // Her price changed again since the draft was saved: the flyer and emails show the prices she has now.
+      if (from !== loaded.blast.price_from_cents || to !== loaded.blast.price_to_cents) {
+        const updated_at = new Date().toISOString();
+        await db.from("crm_blasts").update({ price_from_cents: from, price_to_cents: to, subject: priceDropSubject(loaded.listing.name, to), updated_at }).eq("id", id).eq("status", "draft");
+        loaded.blast = { ...loaded.blast, price_from_cents: from, price_to_cents: to, updated_at };
+      }
+    }
     const people = await loadCrmPeople();
     if (!people) return { ok: false, error: "Run migration 0043 in Supabase first." };
-    const list = pickAudience(people, parseAudience(loaded.blast.audience));
-    if (!list.length) return { ok: false, error: "Nobody matches those filters." };
-    await warmFlyer(id, Date.parse(loaded.blast.updated_at as string));
-    const db = adminClient();
+    const list = price ? pickPriceAudience(people, parsePriceAudience(loaded.blast.audience), [...(await viewersFor(loaded)).values()]) : pickAudience(people, parseAudience(loaded.blast.audience));
+    if (!list.length) return { ok: false, error: price ? "Nobody who viewed her matches those filters." : "Nobody matches those filters." };
+    await warmFlyer(id, Date.parse(loaded.blast.updated_at));
     // Claim the draft first, so pressing Send twice can't queue everyone twice.
     const { data: claimed } = await db.from("crm_blasts").update({ status: "sending", total: list.length }).eq("id", id).eq("status", "draft").select("id").maybeSingle();
-    if (!claimed) return { ok: true, total: loaded.blast.total as number };
-    const subject = dropSubject(loaded.listing.name as string);
+    if (!claimed) return { ok: true, total: loaded.blast.total };
+    const subject = price && loaded.blast.price_to_cents ? priceDropSubject(loaded.listing.name, loaded.blast.price_to_cents) : dropSubject(loaded.listing.name);
     for (let i = 0; i < list.length; i += 500) {
       const { error } = await db.from("crm_emails").insert(list.slice(i, i + 500).map((p) => ({ user_id: p.id, to_email: p.email!, subject, kind: "blast", blast_id: id, status: "queued" })));
       if (error) {
@@ -616,17 +677,18 @@ export async function sendBlastBatch(id: string): Promise<Result<{ sent: number;
         ? await db.from("crm_emails").update({ status: "sending" }).in("id", ids).eq("status", "queued").select("id, user_id, to_email")
         : { data: [] };
       if (rows?.length) {
-        const settings = await loadCrmSettings();
+        const [settings, viewers] = await Promise.all([loadCrmSettings(), viewersFor(loaded)]);
         const { data: prefs } = await db.from("email_prefs").select("user_id, unsubscribed_at, drops").in("user_id", rows.map((r) => r.user_id as string).filter(Boolean));
         const optedOut = new Set((prefs ?? []).filter((p) => !!p.unsubscribed_at || p.drops === false).map((p) => p.user_id as string));
         const skip = rows.filter((r) => optedOut.has(r.user_id as string));
         if (skip.length) await db.from("crm_emails").update({ status: "failed", error: "Unsubscribed before it was sent" }).in("id", skip.map((r) => r.id as string));
         const go = rows.filter((r) => !optedOut.has(r.user_id as string));
         const emails = go.map((r) =>
-          blastEmailFor(loaded.blast as { id: string; updated_at: string }, loaded.listing.name as string, loaded.listing.id as string, settings.signature, {
+          blastEmailFor(loaded.blast, loaded.listing, settings.signature, {
             userId: r.user_id as string | null,
             email: r.to_email as string,
             emailId: r.id as string,
+            viewer: viewers.get(r.user_id as string) ?? null,
           }),
         );
         const results = emails.length ? await sendBlastEmails(emails) : [];
@@ -649,7 +711,7 @@ export async function sendBlastBatch(id: string): Promise<Result<{ sent: number;
       .update({ sent_count: sent, failed_count: failed, ...(left === 0 ? { status: "sent", sent_at: new Date().toISOString() } : {}) })
       .eq("id", id);
     if (left === 0) revalidatePath("/admin");
-    return { ok: true, sent, failed, left, total: (loaded.blast.total as number) || sent + failed + left, paused };
+    return { ok: true, sent, failed, left, total: loaded.blast.total || sent + failed + left, paused };
   } catch (e) {
     return fail(e, "Couldn't send this batch.");
   }

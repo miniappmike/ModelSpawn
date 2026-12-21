@@ -9,6 +9,7 @@ import type { CrmPerson } from "@/lib/crm/people";
 import type { CrmFollowup, CrmTemplate } from "@/lib/crm/data";
 import { addFollowup, finishFollowup, getPersonHistory, saveNote, snoozeFollowup } from "@/app/(app)/admin/crm-actions";
 import { cn } from "@/lib/utils";
+import { priceLabel } from "@/lib/crm/flyer";
 import { Compose } from "./compose";
 import { Avatar, Modal, PlanBadge, ago, textareaClass } from "./ui";
 
@@ -31,6 +32,7 @@ export function Followups({
   appUrl,
   from,
   newDrops,
+  priceDrops = [],
 }: {
   people: CrmPerson[];
   followups: CrmFollowup[];
@@ -39,6 +41,8 @@ export function Followups({
   appUrl: string;
   from: string;
   newDrops: { id: string; name: string }[];
+  /** Models whose price dropped lately, with how many people who viewed her can be emailed. */
+  priceDrops?: { id: string; name: string; wasCents: number; priceCents: number; viewers: number }[];
 }) {
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const rows = followups.filter((f) => byId.has(f.user_id));
@@ -72,6 +76,18 @@ export function Followups({
           </p>
           <Button asChild size="sm">
             <Link href={`/admin?tab=crm&view=blasts&listing=${newDrops[0].id}`}>Blast it</Link>
+          </Button>
+        </div>
+      )}
+      {priceDrops.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-500/40 bg-brand-500/5 px-4 py-3 text-sm">
+          <p className="text-neutral-200">
+            <b className="text-neutral-50">{priceDrops[0].name}</b> dropped from <s className="text-neutral-500">{priceLabel(priceDrops[0].wasCents)}</s> to{" "}
+            <b className="text-neutral-50">{priceLabel(priceDrops[0].priceCents)}</b>. {priceDrops[0].viewers} {priceDrops[0].viewers === 1 ? "person who viewed her hasn't" : "people who viewed her haven't"} been emailed.
+            {priceDrops.length > 1 ? ` ${priceDrops.length - 1} more ${priceDrops.length === 2 ? "model" : "models"} dropped too.` : ""}
+          </p>
+          <Button asChild size="sm">
+            <Link href={`/admin?tab=crm&view=prices&listing=${priceDrops[0].id}`}>Email them</Link>
           </Button>
         </div>
       )}

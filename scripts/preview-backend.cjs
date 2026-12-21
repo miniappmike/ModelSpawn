@@ -6,6 +6,7 @@
 // page falls back to pictures only, which is also worth seeing).
 // MOCK_ACTIVITY=1 fills the Ledger's Activity feed (purchases, tokens, AI calls). MOCK_RECEIPT=pack or pro also makes
 // that the newest payment, so the Payment confirmed pop-up shows it (open a page with ?paid=1).
+// MOCK_PRICE_DROPS=1 (with MOCK_ADMIN=1) gives two personas a price drop and signed-in viewers, for CRM → Price Drop.
 // MOCK_LISTINGS=2 drops the third persona (Mila), leaving two. MOCK_ADMIN=1 makes the user an admin with three other people (one on the Beta Tester plan), for Admin → People;
 // plan changes are kept until the server stops. It also fills Admin → CRM (follow-ups, templates, rules, sent emails,
 // blasts); MOCK_PHOTOS=/dir/with/pictures serves real photos (.webp/.jpg/.png) as the persona's listing pictures.
@@ -91,6 +92,18 @@ if (process.env.MOCK_ADMIN) {
   ['dinner', 'stadium', 'street'].forEach((n, i) => tables.listing_images.push({ id: `5555556${i}-5555-4555-8555-55555555555${i}`, listing_id: L3, storage_path: `${L3}/${n}.webp`, sort_order: i }));
   tables.listing_views = [{ viewer: `u:${more[0].id}`, day: '2026-12-12' }, { viewer: `u:${more[3].id}`, day: '2026-12-10' }];
   tables.credit_lots = [...tables.credit_lots, ...more.slice(0, 2).map((x) => ({ user_id: x.id, remaining: 12, expires_at: null }))];
+  // MOCK_PRICE_DROPS=1: Sienna dropped $149 → $99 two hours ago and Mila $69 → $49.99 yesterday, with signed-in viewers
+  // and hearts, for Admin → CRM → Price Drop.
+  if (process.env.MOCK_PRICE_DROPS) {
+    const sienna = tables.marketplace_listings.find((l) => l.id === L2);
+    Object.assign(sienna, { price_cents: 9900, price_drop_from_cents: 14900, price_dropped_at: ago(120) });
+    const mila = tables.marketplace_listings.find((l) => l.id === L3);
+    if (mila) Object.assign(mila, { price_drop_from_cents: 6900, price_dropped_at: ago(26 * 60) });
+    const day = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+    const seen = [[0, [2, 4, 6]], [1, [1, 3]], [2, [3]], [4, [5]], [5, [8]], [6, [0]], [7, [2]], [3, [9]]];
+    tables.listing_views = [...tables.listing_views.map((v) => ({ listing_id: LID, ...v })), ...seen.flatMap(([i, ds]) => ds.map((d) => ({ listing_id: L2, viewer: `u:${more[i].id}`, day: day(d) }))), { listing_id: L3, viewer: `u:${more[0].id}`, day: day(9) }];
+    tables.listing_likes = [{ listing_id: L2, liker: `u:${more[0].id}` }, { listing_id: L2, liker: `u:${more[1].id}` }];
+  }
 }
 const photoFile = (p) => { const d = process.env.MOCK_PHOTOS; if (!d) return null; const name = p.split('/').pop().split('?')[0]; const f = require('path').join(d, name); return require('fs').existsSync(f) ? require('fs').readFileSync(f) : null; };
 let authUsers = [user, ...people.map((x) => ({ ...user, id: x.id, email: x.email, last_sign_in_at: ago(90) }))];
@@ -130,14 +143,14 @@ http.createServer((req, res) => {
       const t = p.slice('/rest/v1/'.length); let rows = tables[t] ?? [];
       const id = u.searchParams.get('id'); if (id && id.startsWith('eq.')) rows = rows.filter((r) => r.id === id.slice(3)); const kq = u.searchParams.get('kind'); if (kq && kq.startsWith('in.(')) { const ks = kq.slice(4, -1).split(','); rows = rows.filter((r) => ks.includes(r.kind)); } const cq = u.searchParams.get('character_id'); if (cq === 'is.null') rows = rows.filter((r) => !r.character_id); else if (cq && cq.startsWith('eq.')) rows = rows.filter((r) => r.character_id === cq.slice(3));
       if (t === 'generations' && u.search.includes('expires_at=gt.')) { const off = Number(u.searchParams.get('offset') || 0); const lim = Number(u.searchParams.get('limit') || 1000); const total = rows.length; rows = rows.slice(off, off + lim); if ((req.headers.prefer || '').includes('count=exact')) { res.writeHead(200, { 'content-type': 'application/json', 'content-range': `${off}-${off + rows.length - 1}/${total}` }); return res.end(JSON.stringify(rows)); } }
-      if (t.startsWith('crm_') || t === 'email_prefs' || t === 'listing_images' || t === 'marketplace_listings') {
+      if (t.startsWith('crm_') || t === 'email_prefs' || t === 'listing_images' || t === 'marketplace_listings' || t === 'listing_views' || t === 'listing_likes') {
         for (const [k, v] of u.searchParams) {
           if (['select', 'order', 'limit', 'offset', 'id'].includes(k)) continue;
           if (v.startsWith('eq.')) rows = rows.filter((r) => String(r[k]) === v.slice(3));
           else if (v.startsWith('neq.')) rows = rows.filter((r) => String(r[k]) !== v.slice(4));
           else if (v.startsWith('in.(')) { const vs = v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, '')); rows = rows.filter((r) => vs.includes(String(r[k]))); }
           else if (v.startsWith('cs.{')) { const vs = v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, '')); rows = rows.filter((r) => Array.isArray(r[k]) && vs.every((x) => r[k].includes(x))); }
-          else if (v.startsWith('like.')) { const re = new RegExp('^' + v.slice(5).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'); rows = rows.filter((r) => re.test(String(r[k] ?? ''))); }
+          else if (v.startsWith('like.')) { const re = new RegExp('^' + v.slice(5).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*') + '$'); rows = rows.filter((r) => re.test(String(r[k] ?? ''))); }
         }
         if (req.method === 'POST') {
           const j = body ? JSON.parse(body) : {}; const list = Array.isArray(j) ? j : [j];

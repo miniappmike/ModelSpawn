@@ -1,4 +1,5 @@
 import { bodyToBlocks, escapeHtml, safeHref, type Block } from "@/lib/crm/merge";
+import { priceLabel } from "@/lib/crm/flyer";
 
 // The HTML (and plain-text twin) of every CRM email. Email clients only understand old-fashioned HTML: tables, inline
 // styles, no web fonts, no CSS classes. Dark, like the site; Gmail's own dark mode leaves it alone.
@@ -144,6 +145,28 @@ export function dropEmail({ name, flyerUrl, listingUrl, appUrl, signature, unsub
   </table></td></tr>${footerHtml(unsubscribeUrl)}`;
   const html = shell(inner, line, openPixelUrl);
   const text = `New Drop: meet ${name}!\n\n${line}\n\nView in the Marketplace: ${listingUrl}\n${signatureText(signature)}${unsubscribeUrl ? `\n\nUnsubscribe: ${unsubscribeUrl}` : ""}\n`;
+  return { html, text };
+}
+
+export interface PriceDropEmailInput extends Omit<DropEmailInput, "name"> {
+  name: string;
+  /** Her price now, for the picture's description and the button. */
+  toCents: number;
+  /** The personal line under the flyer (priceDropLine). */
+  line: string;
+}
+
+/** A Price Drop blast: the Price Drop flyer, a line written for this person, the button, the signature, the footer. */
+export function priceDropEmail({ name, toCents, line, flyerUrl, listingUrl, appUrl, signature, unsubscribeUrl, openPixelUrl = null }: PriceDropEmailInput) {
+  const now = priceLabel(toCents);
+  const inner = `<tr><td><a href="${escapeHtml(listingUrl)}" style="display:block"><img src="${escapeHtml(flyerUrl)}" width="600" alt="Price drop: ${escapeHtml(name)} is now ${escapeHtml(now)}. View in Marketplace." style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:16px" /></a></td></tr>
+  <tr><td style="padding:18px 4px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td style="padding:0 0 14px;font-family:${FONT};font-size:15px;line-height:1.6;color:${C.text}">${escapeHtml(line)}</td></tr>
+    <tr><td style="padding:0 0 18px"><a href="${escapeHtml(listingUrl)}" style="display:inline-block;background:${C.pink};color:#ffffff;font-family:${FONT};font-weight:700;font-size:15px;text-decoration:none;padding:12px 22px;border-radius:10px">See ${escapeHtml(name)} at ${escapeHtml(now)}</a></td></tr>
+    ${signature ? signatureHtml(signature, appUrl) : ""}
+  </table></td></tr>${footerHtml(unsubscribeUrl)}`;
+  const html = shell(inner, line, openPixelUrl);
+  const text = `Price drop: ${name} is now ${now}.\n\n${line}\n\nSee her in the Marketplace: ${listingUrl}\n${signatureText(signature)}${unsubscribeUrl ? `\n\nUnsubscribe: ${unsubscribeUrl}` : ""}\n`;
   return { html, text };
 }
 

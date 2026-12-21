@@ -10,8 +10,12 @@ const cachePath = (id: string, version: string) => `flyer-cache/clean-${id}-${ve
 
 async function drawFlyer(id: string): Promise<Buffer | null> {
   const db = adminClient();
-  const { data: blast } = await db.from("crm_blasts").select("listing_id, image_path, image_bucket, frame").eq("id", id).maybeSingle();
+  // Price Drop blasts (migration 0049) keep the was/now prices their flyer shows.
+  let { data: blast, error } = await db.from("crm_blasts").select("listing_id, image_path, image_bucket, frame, kind, price_from_cents, price_to_cents").eq("id", id).maybeSingle();
+  if (error) ({ data: blast } = await db.from("crm_blasts").select("listing_id, image_path, image_bucket, frame").eq("id", id).maybeSingle());
   if (!blast?.listing_id) return null;
+  const price = blast as { kind?: string; price_from_cents?: number | null; price_to_cents?: number | null };
+  const was = price.kind === "price" && price.price_from_cents ? price.price_from_cents : null;
   const { data: listing } = await db.from("marketplace_listings").select("name, price_cents").eq("id", blast.listing_id).maybeSingle();
   if (!listing) return null;
   let photo: string | null = null;
@@ -25,7 +29,7 @@ async function drawFlyer(id: string): Promise<Buffer | null> {
     }
     if (bytes) photo = await framedPhoto(bytes, parseFrame(blast.frame)).catch(() => null);
   }
-  return flyerJpeg({ name: listing.name as string, priceCents: listing.price_cents as number, photo });
+  return flyerJpeg({ name: listing.name as string, priceCents: was && price.price_to_cents ? price.price_to_cents : (listing.price_cents as number), photo, wasCents: was });
 }
 
 /** The flyer JPEG for a blast. With a version it comes from the saved copy when there is one, and is saved otherwise. */

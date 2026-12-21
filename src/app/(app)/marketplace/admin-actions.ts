@@ -2,7 +2,7 @@
 
 import { adminClient } from "@/lib/supabase/admin";
 import { firstIssue, friendly, parseId, run, ActionError, type Result } from "@/lib/marketplace/admin-guard";
-import { holdIsLive, loadListing, mustNotBeSold, revalidateListing, savePrice } from "@/lib/marketplace/listing-core";
+import { holdIsLive, loadListing, mustNotBeSold, recordPriceDrop, revalidateListing, savePrice } from "@/lib/marketplace/listing-core";
 import { listPriceRows, type PriceRow } from "@/lib/marketplace/admin-data";
 import { priceCentsSchema, publicProfileSchema } from "@/lib/marketplace/listing-input";
 import type { PriceChange } from "@/lib/marketplace/bulk-prices";
@@ -104,10 +104,10 @@ export async function saveListingPrices(changes: PriceChange[]): Promise<Result<
         }
         const read = (cols: string) => db.from("marketplace_listings").select(cols).eq("id", id).maybeSingle();
         // draft comes with migration 0044; before it, read without it.
-        let { data, error } = await read("name, status, source_character_id, public_profile, draft");
-        if (error) ({ data, error } = await read("name, status, source_character_id, public_profile"));
+        let { data, error } = await read("name, status, price_cents, source_character_id, public_profile, draft");
+        if (error) ({ data, error } = await read("name, status, price_cents, source_character_id, public_profile"));
         if (error || !data) throw new ActionError("That listing couldn't be found.");
-        const row = data as unknown as { name: string; status: string; source_character_id: string; public_profile: Record<string, unknown> | null; draft?: { publicProfile?: Record<string, unknown> } | null };
+        const row = data as unknown as { name: string; status: string; price_cents: number; source_character_id: string; public_profile: Record<string, unknown> | null; draft?: { publicProfile?: Record<string, unknown> } | null };
         name = row.name;
         if (row.status === "sold") throw new ActionError("This persona is sold, so it can't be changed.");
         if (c.compareCents !== undefined) {
@@ -121,6 +121,8 @@ export async function saveListingPrices(changes: PriceChange[]): Promise<Result<
         if (!Object.keys(patch).length) continue;
         const { error: e } = await db.from("marketplace_listings").update(patch).eq("id", id);
         if (e) throw new ActionError(friendly(e.message));
+        // A lower price on a live listing is a Price Drop (Admin → CRM → Price Drop).
+        if (typeof patch.price_cents === "number" && row.status !== "draft" && patch.price_cents !== row.price_cents) await recordPriceDrop(id, row.price_cents, patch.price_cents);
         touched.add(row.source_character_id);
         saved++;
       } catch (e) {

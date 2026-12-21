@@ -2,6 +2,7 @@
 export const CRM_VIEWS = [
   { id: "followups", label: "Follow-ups" },
   { id: "blasts", label: "New Drop" },
+  { id: "prices", label: "Price Drop" },
   { id: "templates", label: "Templates" },
   { id: "sent", label: "Sent" },
   { id: "rules", label: "Alert rules" },
