@@ -5,6 +5,7 @@ import { avatarsFor, type AvatarSource } from "@/lib/marketplace/avatar";
 import { previewVideoFor } from "./video";
 import { buildLibrary, readLooks, type LookLibrary, type Looks } from "./looks";
 import { listingPath } from "./slug";
+import { getListingStats } from "./stats";
 
 /** What the admin's listing editor needs for one character. Only call after checking the caller is an admin. */
 export interface EditorListing {
@@ -122,4 +123,61 @@ export async function listDraftListings(): Promise<DraftCard[]> {
     };
   });
   return cards.sort((a, b) => new Date(b.savedAt ?? 0).getTime() - new Date(a.savedAt ?? 0).getTime());
+}
+
+/** One row of the marketplace "Edit prices" pop-up. */
+export interface PriceRow {
+  id: string;
+  name: string;
+  status: ListingStatus;
+  priceCents: number;
+  /** Her own compare price as shoppers see it, or null when she uses the default ($197). */
+  compareCents: number | null;
+  /** Her first preview picture, or null. */
+  cover: string | null;
+  /** Views on her page (0 for drafts and before migration 0018). */
+  views: number;
+  /** True while someone's checkout hold is still running (they keep the price they saw). */
+  holdActive: boolean;
+}
+
+const STATUS_ORDER: Record<string, number> = { available: 0, reserved: 0, draft: 1, delisted: 2 };
+
+/** Every unsold listing for the "Edit prices" pop-up: live first, then drafts, then delisted. Service role: admins only. */
+export async function listPriceRows(): Promise<PriceRow[]> {
+  const db = adminClient();
+  const { data, error } = await db
+    .from("marketplace_listings")
+    .select("id, name, price_cents, status, reserved_until, public_profile, created_at")
+    .neq("status", "sold")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw new Error(error.message);
+  type Row = { id: string; name: string; price_cents: number; status: ListingStatus; reserved_until: string | null; public_profile: { compareCents?: unknown } | null };
+  const rows = (data ?? []) as unknown as Row[];
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const [{ data: imgs }, stats] = await Promise.all([
+    db.from("listing_images").select("listing_id, storage_path, sort_order").in("listing_id", ids).order("sort_order"),
+    getListingStats(ids),
+  ]);
+  const first = new Map<string, string>();
+  for (const i of (imgs ?? []) as { listing_id: string; storage_path: string }[]) if (!first.has(i.listing_id)) first.set(i.listing_id, i.storage_path);
+  const { data: signed } = first.size ? await db.storage.from("marketplace-previews").createSignedUrls([...first.values()], 3600) : { data: [] };
+  const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  const out = rows.map((r): PriceRow => {
+    const c = r.public_profile?.compareCents;
+    const path = first.get(r.id);
+    return {
+      id: r.id,
+      name: r.name,
+      status: r.status,
+      priceCents: r.price_cents,
+      compareCents: typeof c === "number" && c > 0 ? c : null,
+      cover: path ? (url.get(path) ?? null) : null,
+      views: stats[r.id]?.views ?? 0,
+      holdActive: r.status === "reserved" && !!r.reserved_until && new Date(r.reserved_until).getTime() > Date.now(),
+    };
+  });
+  return out.sort((a, b) => (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3));
 }

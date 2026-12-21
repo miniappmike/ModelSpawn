@@ -1,8 +1,11 @@
 "use server";
 
 import { adminClient } from "@/lib/supabase/admin";
-import { friendly, parseId, run, ActionError, type Result } from "@/lib/marketplace/admin-guard";
+import { firstIssue, friendly, parseId, run, ActionError, type Result } from "@/lib/marketplace/admin-guard";
 import { holdIsLive, loadListing, mustNotBeSold, revalidateListing, savePrice } from "@/lib/marketplace/listing-core";
+import { listPriceRows, type PriceRow } from "@/lib/marketplace/admin-data";
+import { priceCentsSchema, publicProfileSchema } from "@/lib/marketplace/listing-input";
+import type { PriceChange } from "@/lib/marketplace/bulk-prices";
 
 /**
  * Admin controls on marketplace cards: delist, relist and change the price. Each action starts with the server-side
@@ -58,5 +61,73 @@ export async function setListingPrice(listingId: string, priceCents: number): Pr
   return run(async () => {
     await savePrice(listingId, priceCents);
     return {};
+  }, "admin-actions");
+}
+
+/** Every unsold listing with its price, compare price and views, for the "Edit prices" pop-up. */
+export async function loadPriceTable(): Promise<Result<{ rows: PriceRow[] }>> {
+  return run(async () => {
+    try {
+      return { rows: await listPriceRows() };
+    } catch {
+      throw new ActionError("Couldn't load your listings. Try again.");
+    }
+  }, "admin-actions");
+}
+
+const MAX_BULK = 500;
+const compareSchema = publicProfileSchema.shape.compareCents;
+
+/**
+ * Saves the "Edit prices" pop-up: new prices and compare prices for many listings at once. Both go live straight away,
+ * like the price on a card (a live listing's unpublished edits get the new compare price too, so publishing them later
+ * doesn't undo it). Someone mid-checkout keeps the price they saw. Sold listings are refused. Each listing is saved on
+ * its own, so one failure doesn't stop the rest; failures come back by name.
+ */
+export async function saveListingPrices(changes: PriceChange[]): Promise<Result<{ saved: number; failed: { id: string; name: string; error: string }[] }>> {
+  return run(async () => {
+    if (!Array.isArray(changes) || changes.length === 0) throw new ActionError("Nothing to save.");
+    if (changes.length > MAX_BULK) throw new ActionError(`Save up to ${MAX_BULK} listings at a time.`);
+    const db = adminClient();
+    const failed: { id: string; name: string; error: string }[] = [];
+    const touched = new Set<string>();
+    let saved = 0;
+    for (const c of changes) {
+      const id = parseId(c?.id);
+      let name = "";
+      try {
+        const patch: Record<string, unknown> = {};
+        if (c.priceCents !== undefined) {
+          const p = priceCentsSchema.safeParse(c.priceCents);
+          if (!p.success) throw new ActionError(firstIssue(p.error));
+          patch.price_cents = p.data;
+        }
+        const read = (cols: string) => db.from("marketplace_listings").select(cols).eq("id", id).maybeSingle();
+        // draft comes with migration 0044; before it, read without it.
+        let { data, error } = await read("name, status, source_character_id, public_profile, draft");
+        if (error) ({ data, error } = await read("name, status, source_character_id, public_profile"));
+        if (error || !data) throw new ActionError("That listing couldn't be found.");
+        const row = data as unknown as { name: string; status: string; source_character_id: string; public_profile: Record<string, unknown> | null; draft?: { publicProfile?: Record<string, unknown> } | null };
+        name = row.name;
+        if (row.status === "sold") throw new ActionError("This persona is sold, so it can't be changed.");
+        if (c.compareCents !== undefined) {
+          const v = compareSchema.safeParse(c.compareCents);
+          if (!v.success) throw new ActionError(firstIssue(v.error));
+          patch.public_profile = { ...(row.public_profile ?? {}), compareCents: v.data ?? null };
+          if (row.draft && typeof row.draft === "object" && row.draft.publicProfile) {
+            patch.draft = { ...row.draft, publicProfile: { ...row.draft.publicProfile, compareCents: v.data ?? null } };
+          }
+        }
+        if (!Object.keys(patch).length) continue;
+        const { error: e } = await db.from("marketplace_listings").update(patch).eq("id", id);
+        if (e) throw new ActionError(friendly(e.message));
+        touched.add(row.source_character_id);
+        saved++;
+      } catch (e) {
+        failed.push({ id, name, error: e instanceof ActionError ? e.message : "Couldn't save that. Try again." });
+      }
+    }
+    for (const characterId of touched) revalidateListing(characterId);
+    return { saved, failed };
   }, "admin-actions");
 }

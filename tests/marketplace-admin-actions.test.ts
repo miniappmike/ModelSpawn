@@ -73,7 +73,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-import { delistListing, relistListing, setListingPrice } from "@/app/(app)/marketplace/admin-actions";
+import { delistListing, relistListing, saveListingPrices, setListingPrice } from "@/app/(app)/marketplace/admin-actions";
 
 const ASSETS = { face_sheet: `${LISTING}/face_sheet.jpg`, body_sheet: null, profile_photo: null, references: [] };
 const status = () => h.tables.marketplace_listings[0].status;
@@ -215,5 +215,52 @@ describe("setListingPrice", () => {
   it("lets the price change while reserved (the database keeps the buyer's reserved price)", async () => {
     seed({ status: "reserved", reserved_until: inFuture() });
     expect((await setListingPrice(LISTING, 4000)).ok).toBe(true);
+  });
+});
+
+describe("saveListingPrices (Edit prices pop-up)", () => {
+  const row = () => h.tables.marketplace_listings[0];
+  const OTHER = "44444444-4444-4444-8444-444444444444";
+
+  it("refuses a non-admin and touches no data", async () => {
+    h.plan = "pro";
+    expect(await saveListingPrices([{ id: LISTING, priceCents: 9900 }])).toEqual({ ok: false, error: "Admins only." });
+    expect(h.dbCalls).toBe(0);
+    expect(row().price_cents).toBe(2900);
+  });
+
+  it("saves price and compare price live, keeps the rest of her profile and her unpublished edits in step", async () => {
+    seed({ public_profile: { tagline: "Hi", compareCents: null }, draft: { name: "Mia", savedAt: "x", publicProfile: { tagline: "New", compareCents: 15000 } } });
+    const r = await saveListingPrices([{ id: LISTING, priceCents: 9900, compareCents: 24900 }]);
+    expect(r).toEqual({ ok: true, saved: 1, failed: [] });
+    expect(row().price_cents).toBe(9900);
+    expect(row().public_profile).toEqual({ tagline: "Hi", compareCents: 24900 });
+    expect(row().draft.publicProfile).toEqual({ tagline: "New", compareCents: 24900 });
+    expect(h.revalidated).toEqual(expect.arrayContaining(["/marketplace", `/characters/${CHAR}`]));
+  });
+
+  it("sets the compare price back to the default with null", async () => {
+    seed({ public_profile: { tagline: "Hi", compareCents: 24900 } });
+    expect((await saveListingPrices([{ id: LISTING, compareCents: null }])).ok).toBe(true);
+    expect(row().public_profile.compareCents).toBeNull();
+    expect(row().price_cents).toBe(2900);
+  });
+
+  it("saves the rest when one listing fails, and names the failures", async () => {
+    seed();
+    h.tables.marketplace_listings.push({ id: OTHER, source_character_id: CHAR, name: "Zoe", price_cents: 5000, status: "sold", public_profile: {} });
+    const r = await saveListingPrices([
+      { id: LISTING, priceCents: 4900 },
+      { id: OTHER, priceCents: 4900 },
+    ]);
+    expect(r).toEqual({ ok: true, saved: 1, failed: [{ id: OTHER, name: "Zoe", error: "This persona is sold, so it can't be changed." }] });
+    expect(row().price_cents).toBe(4900);
+    expect(h.tables.marketplace_listings[1].price_cents).toBe(5000);
+  });
+
+  it("refuses prices outside $0.50 to $100,000", async () => {
+    const r = await saveListingPrices([{ id: LISTING, priceCents: 10 }]);
+    expect(r.ok && r.failed.length).toBe(1);
+    expect(row().price_cents).toBe(2900);
   });
 });
