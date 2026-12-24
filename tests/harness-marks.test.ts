@@ -23,9 +23,9 @@ describe("blanket tattoo and piercing exclusions", () => {
 describe("skin wording", () => {
   const run = (t: string) => harness(t, { realism: false, text: false }).text;
 
-  it("keeps a negated plastic-skin word as written, instead of turning it into its opposite", () => {
-    expect(run("Real skin with pores. No navel piercing, no glossy skin.")).toContain("no glossy skin");
-    expect(run("Never smooth skin or a beauty filter.")).toContain("Never smooth skin");
+  it("takes a negated plastic-skin word out, instead of turning it into its opposite", () => {
+    expect(run("Real skin with pores. No navel piercing, no glossy skin.")).toBe("Real skin with pores.");
+    expect(run("She smiles. Never smooth skin or a beauty filter.")).toBe("She smiles.");
   });
 
   it("still fixes plastic-skin wording that isn't negated", () => {

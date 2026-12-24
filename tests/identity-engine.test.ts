@@ -36,7 +36,7 @@ describe("rules", () => {
   it("detects makeup requests and notes tattoos stay on skin", () => {
     expect(asksMakeup("bare-faced look")).toBe(true);
     expect(asksMakeup("new pose")).toBe(false);
-    expect(makeupRule("@image1")).toContain("keep her makeup and nail polish exactly as in @image1");
+    expect(makeupRule("@image1")).toContain("Her makeup and nail polish are exactly those in @image1");
     expect(skinNote("light olive, small rose tattoo on left hip.")).toBe("light olive, small rose tattoo on left hip (tattoos only on bare skin, never on clothing)");
     expect(skinNote("light olive")).toBe("light olive");
   });
@@ -54,13 +54,13 @@ describe("harness", () => {
     expect(bare.text).toBe(`Photo of a woman on a bench.\n\n${REALISM_FIX.skin} ${REALISM_FIX.texture} ${REALISM_FIX.camera}\n\n${REALISM_FIX.quality}\n\n${TEXT_RULE}`);
     expect(bare.fixed).toEqual(["added realism line", "added image quality line", "added text rule"]);
 
-    const covered = harness("Photo of her, visible pores, ribbed knit, shot on an iPhone, no beauty filter, no gibberish text.");
+    const covered = harness("Photo of her, visible pores, ribbed knit, shot on an iPhone, visible sensor noise, unretouched. The sign is legible.");
     expect(covered.fixed).toEqual([]);
   });
 
   it("with realism off adds only the short text rule, and prepends a missing tag", () => {
     const r = harness("Edit the photo.", { realism: false, tag: "@image1" });
-    expect(r.text).toBe(`Use @image1 as the strict identity reference. Edit the photo. ${TEXT_SHORT}`);
+    expect(r.text).toBe(`@image1 is her character sheet. Edit the photo. ${TEXT_SHORT}`);
   });
 
   it("strips aspect ratio sentences in the Sectioned style", () => {
@@ -70,7 +70,7 @@ describe("harness", () => {
   it("is stable when run twice: the quality line is left as it is", () => {
     const once = harness("Photo of a woman on a bench.").text;
     expect(harness(once).text).toBe(once);
-    expect(harness(once).text).toContain("no glossy, waxy or plastic skin");
+    expect(harness(once).text).toContain("matte and unretouched like an untouched photo");
   });
 });
 
@@ -194,7 +194,8 @@ describe("anchor helpers", () => {
     const lines = sheetLines({ v: PACK_V, anchors });
     expect(lines).toContain("FROM HER REFERENCE SHEET (source of truth");
     expect(lines).toContain("Body: narrow shoulders, fuller bust; narrow waist, wide hips, full rounded glutes; proportions: waist about 62% of her hip width; full thighs, long legs");
-    expect(lines).toContain("Never: not bright red hair; not a slim, narrow-hipped figure; not blue eyes; not freckles");
+    // The reading's "not ..." list stays out: writers copied it into the prompt as exclusions.
+    expect(lines).not.toMatch(/Never:|not bright red hair/);
     expect(sheetLines({ v: 2, anchors })).toBe("");
   });
 
@@ -242,12 +243,12 @@ describe("framing per model", () => {
     expect(p.indexOf(block)).toBeLessThan(p.indexOf(priority()));
     expect(p.indexOf(priority())).toBeLessThan(p.indexOf("Photo of a young woman"));
     expect(p).toContain("Photo of a young woman with a curvy hourglass build on a balcony");
-    expect(p).toContain("She wears only a black slip dress.");
-    expect(p).toContain("never their grid, plain background, studio light or plain outfit (a white crop top and white shorts).");
+    expect(p).toContain("She wears a black slip dress.");
+    expect(p).toContain(" give only the person; her clothes, setting, pose and light all belong to this scene.");
     expect(p).toContain(REALISM_FIX.quality);
     expect(p).toContain(TEXT_SHORT);
     // Nothing is said twice.
-    for (const once of ["highest priority", "plain outfit", "Build:", "Hair:"]) expect(p.split(once)).toHaveLength(2);
+    for (const once of ["exactly the woman in the references", "give only the person", "Build:", "Hair:"]) expect(p.split(once)).toHaveLength(2);
   });
 
   it("is the same framing for every image model, and adds the overlay rule when asked", () => {
@@ -267,9 +268,9 @@ describe("framing per model", () => {
   });
 
   it("does not add the quality or text line twice", () => {
-    const p = framePrompt("pro", `${scene} No beauty filter, no gibberish.`, R, "");
-    expect(p).not.toContain(REALISM_FIX.quality);
-    expect(p).not.toContain(TEXT_RULE);
+    const p = framePrompt("pro", `${scene} ${REALISM_FIX.quality} ${TEXT_RULE}`, R, "");
+    expect(p.split("IMAGE QUALITY:")).toHaveLength(2);
+    expect(p.match(/legible/g)).toHaveLength(1);
   });
 
   it("takes the writer's own camera-and-look passage as the quality line, so it isn't repeated", () => {
@@ -299,12 +300,12 @@ describe("framing per model", () => {
 describe("photo edit and the no-pack fallback", () => {
   it("basePrompt swaps her into @image1, changes only the EDIT line and keeps the rest", () => {
     const p = basePrompt(R, "New pose: she sits on the counter edge", "face, hair, waist", { pose: true, who: "on the left <<<" });
-    expect(p.startsWith("Replace the person on the left in @image1 with the woman from @image2, @image3, @image4 and @image5. @image1 is the photo to keep: its expression and gaze, makeup, outfit and accessories, hairstyle, props, background, light and shadows, framing, camera look stay exactly as they are, apart from the change below.")).toBe(true);
+    expect(p.startsWith("@image1 with the woman from @image2, @image3, @image4 and @image5 in place of the person on the left. @image1 gives the photo: its expression and gaze, makeup, outfit and accessories, hairstyle, props, background, light and shadows, framing, camera look, as they are, with the change below.")).toBe(true);
     expect(p).toContain("@image2 is a close-up of her face from the front: take her exact face and hair.");
     expect(p).toContain(identityBlock(R.anchors, "face, hair, waist"));
     expect(p).toContain(priority("the photo"));
-    expect(p).toContain("Her body replaces the original person's completely, with none of that person's tattoos, piercings or marks.");
-    expect(p).toContain("Change: New pose: she sits on the counter edge. Adjust the framing only as much as the new pose needs. She wears exactly the outfit in @image1, garment for garment.");
+    expect(p).toContain("Her whole body is hers, with her own skin and marks.");
+    expect(p).toContain("New pose: she sits on the counter edge. The framing fits the new pose. She wears exactly the outfit in @image1, garment for garment.");
     // She is lit by the photo's own light, and its image quality is kept.
     expect(p).toContain(realKeep("@image1"));
     expect(p).not.toContain("pose and hand placement");
@@ -314,18 +315,18 @@ describe("photo edit and the no-pack fallback", () => {
   it("basePrompt with no change keeps everything else, and a new outfit replaces the photo's", () => {
     const p = basePrompt({ roles: ["her character reference sheet"], kinds: [], anchors: null }, "none", "", { outfit: true, outfitText: "a red dress" });
     expect(p).toContain("@image2 is her character reference sheet: take her exact face, hair and body proportions (bust, waist, hips, glutes, thighs, shoulders).");
-    expect(p).not.toContain("Change:");
-    expect(p).not.toContain("HER LOOK");
-    expect(p).toContain("She wears a red dress, not the outfit in @image1.");
+    expect(p).not.toContain("with the change below");
+    expect(p).not.toContain("Her look:");
+    expect(p).toContain("She wears a red dress.");
     expect(p).toContain("its expression and gaze, makeup, pose and hand placement, hairstyle, props,");
-    expect(p).toContain("Take only the person from @image2, never its background, outfit, pose or lighting.");
+    expect(p).toContain("@image2 gives only the person; her clothes, setting, pose and light all belong to this scene.");
   });
 
   it("lockRefs frames a whole sheet or reference photos when there is no pack", () => {
     const sheet = lockRefs("Use @image1 as the strict identity reference. Photo of her at @image5.", 1, true, outfitLock("@image1", "", "", "prompt"));
     expect(sheet.startsWith("@image1 is her character reference sheet: take her exact face, hair and body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
-    expect(sheet).toContain("\n\nPhoto of her at @image1.\n\nOUTFIT LOCK: She wears only the outfit described in this prompt.");
-    expect(sheet).toContain("Take only the person from @image1, never its grid, plain background, studio light or plain outfit.");
+    expect(sheet).toContain("\n\nPhoto of her at @image1.\n\nShe wears the outfit described in this prompt.");
+    expect(sheet).toContain("@image1 gives only the person; her clothes, setting, pose and light all belong to this scene.");
     const photos = lockRefs("Photo.", 5, false, "");
     expect(photos.startsWith("@image1 is a reference photo of her: take her exact face")).toBe(true);
     expect(photos).toContain("@image3 is a reference photo of her");

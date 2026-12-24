@@ -33,7 +33,7 @@ async function promptFor(
       };
   }
   // An Edit is sent as their prompt with the makeup rule added; leave the rule off.
-  return { prompt: g.kind === "edit" && g.prompt ? g.prompt.split(" MAKEUP STAYS:")[0].slice(0, 6000) : "", run: REFERENCES_RUN };
+  return { prompt: g.kind === "edit" && g.prompt ? g.prompt.split(/ (?:MAKEUP STAYS:|Her makeup and nail polish are exactly those in )/)[0].slice(0, 6000) : "", run: REFERENCES_RUN };
 }
 
 export default async function LikenessPage({ searchParams }: { searchParams: Promise<{ character?: string; generation?: string }> }) {

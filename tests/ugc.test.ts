@@ -43,19 +43,19 @@ describe("UGC image prompt", () => {
   });
 
   it("keeps the product exact, with its printed words", () => {
-    expect(t).toContain('Keep its shape, colours, materials, logo and printed text exactly, reading "Palm Club", at its real size.');
+    expect(t).toContain('Its shape, colours, materials, logo and printed text are exact, reading "Palm Club", at its real size.');
   });
 
   it("carries the planned scene, action and outfit, and keeps the sheet outfit out", () => {
     expect(t).toContain("She tips the brim of the bucket hat with one hand, the palm tree facing the camera, the product clearly visible and in focus. A wooden beach boardwalk");
-    expect(t).toContain("She wears the product with a white ribbed tank top and faded denim shorts. Take only the person from @image1 and @image2, never their grid, plain background, studio light or plain outfit (a white bandeau top and white shorts).");
+    expect(t).toContain("She wears the product with a white ribbed tank top and faded denim shorts. @image1 and @image2 give only the person; her clothes, setting, pose and light all belong to this scene.");
   });
 
   it("puts her fixed look in its own paragraph, only for what the shot shows", () => {
-    expect(t).toContain("\n\nHER LOOK (fixed, the same in every image): Face: oval face, almond-shaped green eyes, small straight nose with a ring in the left nostril, full lips. Hair: deep auburn red, mid-back length, loose waves. Skin: fair with a warm undertone, freckles across the nose, a small butterfly tattoo on the right hip. Build: narrow shoulders, very large full bust.\n\n");
+    expect(t).toContain("\n\nHer look: Face: oval face, almond-shaped green eyes, small straight nose with a ring in the left nostril, full lips. Hair: deep auburn red, mid-back length, loose waves. Skin: fair with a warm undertone, freckles across the nose, a small butterfly tattoo on the right hip. Build: narrow shoulders, very large full bust.\n\n");
     expect(t).not.toContain("thick thighs");
     expect(t).not.toContain("58%");
-    expect(t).toContain("they show only on bare skin, never on clothing.");
+    expect(t).toContain("Her tattoos match her reference sheets exactly in design, size and placement, on her bare skin.");
     // A full-body shot brings the rest of her build back.
     expect(ugcPrompt(sheets, 1, product, { ...shot, frame: "" })).toContain("very small waist, very wide hips; thick thighs.");
   });
@@ -63,15 +63,15 @@ describe("UGC image prompt", () => {
   it("stays lean and looks like a 2000s digital camera took it", () => {
     expect(t.length).toBeLessThan(2400);
     expect(t).toContain("Shot on an early-to-mid 2000s digital camera");
-    for (const once of ["waxy", "highest priority", "plain outfit"]) expect(t.split(once)).toHaveLength(2);
+    for (const once of ["matte skin", "exactly the woman in the references", "give only the person"]) expect(t.split(once)).toHaveLength(2);
   });
 
   it("works from reference photos when she has no sheet", () => {
     const p = ugcPrompt({ roles: ["a reference photo of her", "a reference photo of her"], kinds: [], anchors: null }, 1, { ...product, worn: false, label: "" }, shot);
     expect(p).toContain("@image1 is a reference photo of her: take her exact face, hair and body proportions");
     expect(p).toContain("@image3 is the product: a cream cotton bucket hat");
-    expect(p).toContain("never their background, outfit, pose or lighting");
-    expect(p).not.toContain("HER LOOK");
+    expect(p).toContain("give only the person");
+    expect(p).not.toContain("Her look:");
     expect(p).not.toContain("reading");
     expect(p).toContain("She wears a white ribbed tank top");
   });
@@ -167,7 +167,7 @@ describe("UGC keeps the phone, tripod and photographer out of the picture", () =
     const p = ugcPrompt(sheets, 1, mower, s);
     expect(p).not.toMatch(/tripod by|friend|propped|creator/);
     expect(p).toContain("She rides the mower across the lawn, one hand on the wheel, the product clearly visible and in focus.");
-    expect(p).toContain("She is in the photo and the only person in it; no phone, camera, tripod, stand or selfie stick appears anywhere.");
+    expect(p).toContain("Taken from the viewer's point of view. She is the only person in the photo.");
   });
 
   it("treats old shots as candid, keeps a selfie's phone, and leaves it all when the note asks for it", () => {

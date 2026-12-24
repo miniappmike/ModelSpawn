@@ -23,11 +23,10 @@ describe("Inject Write only", () => {
     const p = injectStandalone(refs, anchors, "Photo of her on a red sofa.", meta, {});
     expect(p.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet", "@image3: your target photo"]);
     expect(p.copy.startsWith("Replace the person in @image3 (target photo) with the exact face and hair of @image1 (face reference) and the entire body likeness")).toBe(true);
-    expect(p.copy).toContain("Keep everything else in @image3 exactly:");
-    expect(p.copy).toContain("Ignore the clothing and backgrounds in @image1 and @image2.");
+    expect(p.copy).toContain("Everything else is @image3 as it is:");
     expect(p.copy).not.toMatch(/@image[4-9]/);
     expect(p.copy).not.toContain("Hair: jet black waves.");
-    expect(p.copy).toContain("Change: new pose: seated on the sofa arm.");
+    expect(p.copy).toContain("new pose: seated on the sofa arm.");
     expect(p.attachItems[2]).toMatchObject({ source: "target", tag: "@image3" });
   });
 
@@ -37,10 +36,10 @@ describe("Inject Write only", () => {
     expect(p.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet"]);
     // Each sheet's role first, then her fixed block in its own paragraph.
     expect(p.copy.startsWith("@image1 is her face reference sheet: take her exact face and hair.")).toBe(true);
-    expect(p.copy).toContain("\n\nHER LOOK (fixed, the same in every image): Hair: jet black waves."); 
+    expect(p.copy).toContain("\n\nHer look: Hair: jet black waves."); 
     expect(p.copy).toContain("Photo of her on a red sofa, black pinstripe shirt.");
-    expect(p.copy).toContain("beauty filter");
-    expect(p.copy).toContain("highest priority");
+    expect(p.copy).toContain("untouched photo");
+    expect(p.copy).toContain("exactly the woman in the references");
   });
 
   it("with only reference photos, her first photo is the reference; with nothing, it says so", () => {

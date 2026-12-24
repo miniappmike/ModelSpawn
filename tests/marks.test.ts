@@ -30,18 +30,18 @@ describe("piercings and tattoos only when her sheets show them", () => {
 
   it("a tattoo-free model's finished prompt never says tattoo", () => {
     const p = [
-      "BODY MODIFICATIONS: her tattoos, piercings, scars, birthmarks and moles come only from her references: add none she lacks and copy none from another person or the scene. TATTOOS STAY ON SKIN: her tattoos show only where that patch of skin is bare. Where clothing covers one it stays hidden, never printed, drawn or shown on the fabric.",
-      "Her body replaces the original person's completely, with none of that person's tattoos, piercings or marks.",
-      "Keep the makeup from @image1 and add no tattoos or piercings she lacks.",
+      "Her tattoos, piercings, scars, birthmarks and moles are exactly those in her references. Her tattoos are on her skin, showing wherever that skin is bare; the fabric over them is plain.",
+      "Her tattoos and piercings are only those in her references.",
+      "Her makeup is that of @image1, and her tattoos and piercings are only her own.",
       "EXCLUSIONS: no pale skin, no tattoos, no feet. A rose tattoo on her hip. She smiles.",
     ].join("\n\n");
     const out = noTattoos(p);
     expect(out).not.toMatch(/tattoo/i);
-    expect(out).toContain("BODY MODIFICATIONS: her piercings, scars, birthmarks and moles come only from her references");
-    expect(out).toContain("with none of that person's piercings or marks.");
-    expect(out).toContain("add no piercings she lacks.");
+    expect(out).toContain("Her piercings, scars, birthmarks and moles are exactly those in her references.");
+    expect(out).toContain("Her piercings are only those in her references.");
+    expect(out).toContain("her piercings are only her own.");
     expect(out).toContain("EXCLUSIONS: no pale skin, no feet. She smiles.");
-    expect(out).not.toContain("Where clothing covers one");
+    expect(out).not.toContain("fabric over them");
     expect(noTattoos("No mention here.")).toBe("No mention here.");
   });
 
@@ -52,13 +52,13 @@ describe("piercings and tattoos only when her sheets show them", () => {
     expect(refRoles({ ...sheets, anchors: read }, ["@image1", "@image2"])).not.toMatch(/tattoo/);
     expect(bareLine(read)).not.toMatch(/tattoo/i);
     expect(identityBlock(read)).not.toMatch(/tattoo/);
-    expect(identityBlock(read)).toContain("Skin: fair, no freckles.");
+    expect(identityBlock(read)).toContain("Skin: fair.");
     const set = { ...read, tattooed: true };
     expect(marksOf(set)?.tattoo).toBe(true);
-    expect(tattooLine(set)).toMatch(/^Copy her tattoos/);
+    expect(tattooLine(set)).toMatch(/^Her tattoos match her reference sheets/);
     expect(identityBlock(set)).toContain("rose tattoo on left hip");
     // Set but the reading saw none (custom tattoos): still copied from her sheets.
-    expect(tattooLine({ ...plain, tattooed: true } as Anchors)).toMatch(/^Copy her tattoos/);
+    expect(tattooLine({ ...plain, tattooed: true } as Anchors)).toMatch(/^Her tattoos match her reference sheets/);
   });
 
   it("never asks the image model for piercings or tattoos she doesn't have", () => {

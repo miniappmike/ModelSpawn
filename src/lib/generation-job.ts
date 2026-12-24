@@ -8,6 +8,7 @@ import { currentPack, ensureSheetPack, selectCharacter, tattooedOf } from "@/lib
 import { getUserTextClient, withDeclineFallback } from "@/lib/ai/text-client";
 import { clampTags, fitCrops, condenseTask, framePrompt, sceneCondenseTask, sheetLines, lockRefs, modelFamily, outfitLock, type RefSet, type SheetPack } from "@/lib/ai/prompts/identity";
 import { fence, OVERLAY_RULE } from "@/lib/ai/prompts/rules";
+import { describeOnly } from "@/lib/ai/prompts/facts";
 import { marksLine, noTattoos } from "@/lib/ai/prompts/lean";
 import { directorEditPrompt } from "@/lib/ai/prompts/director-edit";
 import { phoneWriterRule } from "@/lib/ai/prompts/phone";
@@ -141,8 +142,8 @@ export function fixJob(kind: "likeness_fix" | "face_fix", c: JobCharacter, pack:
   if (kind === "face_fix") {
     const face = faceRefs(c, pack).paths[0];
     if (!face) throw new UserFacingError("This character has no sheet or reference photos to fix against.");
-    const hair = meta.matchHair ? " Match her hair colour too." : "";
-    return { prompt: `Make her face in @image1 exactly like the face in @image2. Change nothing else.${hair}${note}`, paths: [source, face], photoEdit: true };
+    const hair = meta.matchHair ? " Her hair colour is that of @image2 too." : "";
+    return { prompt: `@image1 with her face exactly like the face in @image2; everything else as it is.${hair}${note}`, paths: [source, face], photoEdit: true };
   }
   const fixes = (meta.fixes ?? []).map((f) => f.replace(/\s+/g, " ").trim().replace(/[.;]+$/, "")).filter(Boolean);
   if (!fixes.length) throw new UserFacingError("There's nothing to fix in that report.");
@@ -154,8 +155,8 @@ export function fixJob(kind: "likeness_fix" | "face_fix", c: JobCharacter, pack:
   const body = ordered.some(isBody);
   const lines = ordered.map((f) => `${f.charAt(0).toUpperCase()}${f.slice(1)}.`).join(" ");
   const parts = body
-    ? [lines, "Her clothes stay the same garments, refitted to her new body.", marksLine(pack?.anchors), "Keep her pose, expression, the background, the light and the framing the same."]
-    : [lines, marksLine(pack?.anchors), "Keep everything else in @image1 exactly the same."];
+    ? [lines, "Her clothes are the same garments, refitted to her new body.", marksLine(pack?.anchors), "Her pose, expression, the background, the light and the framing are as in @image1."]
+    : [lines, marksLine(pack?.anchors), "Everything else is exactly as in @image1."];
   return { prompt: parts.filter(Boolean).join(" "), paths: [source], photoEdit: true };
 }
 
@@ -491,7 +492,7 @@ async function shortenScene(supabase: SupabaseClient, userId: string, text: stri
   if (max < 800) return null;
   try {
     const { client } = await getUserTextClient(supabase, userId, "llm", "condense");
-    const out = String(await client.run({ prompt: sceneCondenseTask(text, max) })).trim();
+    const out = describeOnly(await client.run({ prompt: sceneCondenseTask(text, max) }));
     return out && out.length < text.length ? out : null;
   } catch {
     return null;
@@ -503,7 +504,7 @@ export async function fitPrompt(supabase: SupabaseClient, userId: string, prompt
   if (t.length <= PROMPT_LIMIT || forQuote) return t.slice(0, PROMPT_LIMIT);
   try {
     const { client } = await getUserTextClient(supabase, userId, "llm", "condense");
-    const out = String(await client.run({ prompt: condenseTask(t, PROMPT_LIMIT) })).trim();
+    const out = describeOnly(await client.run({ prompt: condenseTask(t, PROMPT_LIMIT) }));
     if (out && out.length <= PROMPT_LIMIT) return clampTags(out, imageCount);
   } catch {
     // No text model, or it failed: cut it to length instead.

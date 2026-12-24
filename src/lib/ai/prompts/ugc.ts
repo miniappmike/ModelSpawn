@@ -7,6 +7,7 @@
  */
 import { ANATOMY_WRITER, fence, joinTags } from "./rules";
 import type { RefSet } from "./identity";
+import { describeOnly } from "./facts";
 import { bareLine, identityBlock, isSheetKind, paragraphs, personOnly, priority, REAL_NEW, refRoles, sentences, tattooLine } from "./lean";
 import { MAX_UGC_SHOTS, UGC_CAMERAS, type UgcCamera, type UgcProduct, type UgcShot } from "@/lib/ugc-meta";
 
@@ -41,9 +42,9 @@ export function scrubGear(text: string, camera: UgcCamera): string {
 /** How the photo is taken, said once in the image prompt so the model never draws the gear or the photographer. */
 function cameraLine(camera: UgcCamera): string {
   if (camera === "asked") return "";
-  if (camera === "selfie") return "A selfie she takes at arm's length; the phone itself is out of frame. She is the only person in the photo, and no tripod, stand or selfie stick appears.";
-  if (camera === "mirror") return "A mirror selfie: the only phone is the one in her hand, seen in the mirror. She is the only person in the photo, and no tripod or stand appears.";
-  return "Taken from the viewer's point of view by someone out of frame. She is in the photo and the only person in it; no phone, camera, tripod, stand or selfie stick appears anywhere.";
+  if (camera === "selfie") return "A selfie she takes at arm's length, the phone just out of frame. She is the only person in the photo.";
+  if (camera === "mirror") return "A mirror selfie, her phone in her hand, seen in the mirror. She is the only person in the photo.";
+  return "Taken from the viewer's point of view. She is the only person in the photo.";
 }
 
 /** The plan request. The product photos are the only images sent with it. */
@@ -123,13 +124,13 @@ export function ugcPrompt(R: RefSet, products: number, p: UgcProduct, shot: UgcS
   // Shots planned before the camera field (and old regenerations) are treated as candid.
   const camera: UgcCamera = shot.camera ?? "candid";
   const outfit = phrase(shot.outfit, 250);
-  const scene = scrubGear(one(shot.scene, 700), camera).replace(/([^.!?])$/, "$1.");
+  const scene = describeOnly(scrubGear(one(shot.scene, 700), camera)).replace(/([^.!?])$/, "$1.");
   const action = phrase(scrubGear(phrase(shot.action, 220).replace(/^she\s+/i, ""), camera), 220);
   return paragraphs(
     sentences(
-      "A candid, everyday photo of her, not an advert.",
+      "A candid, everyday photo of her, like a customer's own post.",
       refRoles(R, refTags),
-      `${joinTags(prodTags)} ${prodTags.length > 1 ? "show the product (the same product in each)" : "is the product"}${product ? `: ${product}` : ""}. Keep its shape, colours, materials, logo and printed text exactly${label ? `, reading "${label}"` : ""}, at its real size.`,
+      `${joinTags(prodTags)} ${prodTags.length > 1 ? "show the product (the same product in each)" : "is the product"}${product ? `: ${product}` : ""}. Its shape, colours, materials, logo and printed text are exact${label ? `, reading "${label}"` : ""}, at its real size.`,
     ),
     block,
     sentences(priority(), tattooLine(R.anchors), bareLine(R.anchors)),

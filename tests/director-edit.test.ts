@@ -9,7 +9,7 @@ describe("director edit prompt", () => {
   });
   it("adds the line even when the text already names the sheet tags, and only once", () => {
     const once = directorEditPrompt("make @image2 blonde", true, 1);
-    expect(once).toMatch(/@image2 and her exact body from her body reference sheet @image3/);
+    expect(once).toMatch(/@image2 and the exact body of her body reference sheet @image3/);
     expect(directorEditPrompt(once, true, 1)).toBe(once);
   });
   it("leaves the text alone with Keep likeness off", () => {

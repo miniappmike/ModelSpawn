@@ -5,6 +5,7 @@
 import { FIX_TEXT_MAX } from "@/lib/inject-meta";
 import { asksMakeup, PROPORTIONS_WORDS, fence, joinTags } from "./rules";
 import { cutAt, identityBlock, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
+import { describeOnly } from "./facts";
 import { pickAnchors, type Anchors, type ModelFamily } from "./identity";
 
 /**
@@ -67,7 +68,7 @@ ${
   used
     ? `The user made the image with this prompt:
 <<<${fence(used.slice(0, 6000))}>>>
-Write "revised_prompt": the same prompt with everything else kept, but with the identity strengthened. Put the corrected traits as clear anchors near the start, repeat the three most drifted traits briefly near the end, and remove any wording that may have caused the drift. Keep its style and length.`
+Write "revised_prompt": the same prompt with everything else kept, but with the identity strengthened. Put the corrected traits as clear anchors near the start, repeat the three most drifted traits briefly near the end, and remove any wording that may have caused the drift. Keep its style and length. Write it as facts about the photo, with no exclusion list.`
     : 'Set "revised_prompt" to an empty string.'
 }
 Use plain, concrete wording for body shape, at the true scale of her figure, and always describe the character as an adult. ${PROPORTIONS_WORDS} A figure that came out smaller or more average than the reference is a difference to list.
@@ -118,7 +119,7 @@ export function parseLikenessReport(raw: unknown): LikenessReport {
     .filter((t) => t.name && Number.isFinite(t.score) && !accessoryFix(t.name))
     .map((t) => ({ ...t, score: clamp(t.score, 0, 10), fix: makeupFix(t.fix) || accessoryFix(t.fix) ? "" : t.fix }))
     .slice(0, 16);
-  return { overall: clamp(overall, 0, 100), verdict: str(r.verdict, 400), traits, editPrompt: str(r.edit_prompt, 3000), revisedPrompt: str(r.revised_prompt, 12000) };
+  return { overall: clamp(overall, 0, 100), verdict: str(r.verdict, 400), traits, editPrompt: describeOnly(str(r.edit_prompt, 3000)), revisedPrompt: describeOnly(str(r.revised_prompt, 12000)) };
 }
 
 /** Plain text of a report, for the History list. */
@@ -244,14 +245,14 @@ const bodyRefTags = (kinds: string[], tags: string[]) => joinTags(kinds.map((k, 
 
 /** A likeness fix corrects who she is, never what she wears. */
 export const OUTFIT_LOCK =
-  "OUTFIT LOCK: every garment, shoe and accessory in @image1 stays exactly as it is, with the same type, length, coverage, colour and fabric; nothing is shortened, removed, swapped or made more revealing.";
+  "Every garment, shoe and accessory is exactly as in @image1, with the same type, length, coverage, colour and fabric.";
 
 /**
  * The sheets show her in a plain white tube top and shorts (or a black bikini). That clothing was leaking into fixed
  * photos even when the pack had no outfit note, so it is always named, whatever the pack says.
  */
 export const SHEET_CLOTHES_RULE =
-  "The references show her in plain white or black sheet clothing (a tube top, shorts or a bikini) only so her shape is visible: never put any of it on her; the new body only fills the clothes in @image1.";
+  "Her new body fills the clothes of @image1.";
 
 /** Repaints the person in @image1 from her references. */
 export function likenessFixPrompt(R: FixRefs, fixes: string[], frame: string | undefined, _family: ModelFamily, outfit?: string): string {
@@ -262,18 +263,18 @@ export function likenessFixPrompt(R: FixRefs, fixes: string[], frame: string | u
   const keep = (outfit ?? "").replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 300);
   return paragraphs(
     sentences(
-      "@image1 is the PHOTO TO EDIT: its pose, expression, outfit, props, background, light and framing stay exactly as they are.",
+      "@image1 is the photo: its pose, expression, outfit, props, background, light and framing, as they are.",
       refRoles(R, tags),
-      `${tags.length > 1 ? "These are REFERENCE PHOTOS of the same woman" : "This is a REFERENCE PHOTO of her"}, used only for who she is.`,
+      `${tags.length > 1 ? "These are reference photos of the same woman" : "This is a reference photo of her"}, showing who she is.`,
     ),
     block,
     sentences(
-      `Rebuild only who she is: the woman in @image1 becomes the woman from ${joinTags(tags)}, with her facial structure, hair, skin tone and body proportions, not those of the woman currently in @image1.`,
-      who.length > 0 && `Fix in particular: ${who.join("; ")}.`,
+      `The woman in @image1 is the woman from ${joinTags(tags)}, with her facial structure, hair, skin tone and body proportions.`,
+      who.length > 0 && `In particular: ${who.join("; ")}.`,
       priority("the photo"),
       tattooLine(R.usePack ? R.anchors : null),
     ),
-    sentences(keep && `OUTFIT TO KEEP, exactly as @image1 shows it: ${keep}.`, OUTFIT_LOCK, SHEET_CLOTHES_RULE, personOnly(tags, true, sheetOutfit || ""), "Keep the makeup from @image1 and add no tattoos or piercings she lacks."),
+    sentences(keep && `Her outfit, exactly as @image1 shows it: ${keep}.`, OUTFIT_LOCK, SHEET_CLOTHES_RULE, personOnly(tags, true, sheetOutfit || ""), "Her makeup is that of @image1, and her tattoos and piercings are only her own."),
     realKeep("@image1"),
   );
 }
@@ -286,22 +287,22 @@ export function faceFixPrompt(R: { roles: string[]; anchors: Anchors | null }, o
   const roles = tags.map((t, i) => `${t} is ${R.roles[i]}`).join(", ");
   const block = identityBlock(R.anchors, o.hair ? "face, hair" : "face").replace(/ Hair: [^.]*\./, (m) => (o.hair ? m : ""));
   const hairLine = o.hair
-    ? "Also match her hair colour and hairline, but keep the hairstyle, length, parting and how the hair falls exactly as in @image1."
-    : "Keep the hair exactly as in @image1: the same style, colour, length and parting.";
+    ? "Her hair colour and hairline are hers, with the hairstyle, length, parting and fall of the hair exactly as in @image1."
+    : "Her hair is exactly as in @image1: the same style, colour, length and parting.";
   return paragraphs(
     sentences(
-      `FACE-ONLY EDIT of @image1. ${roles}${tags.length > 1 ? "; they all show the same woman" : ""}.`,
-      `Replace only the face of the woman in @image1 with her face from ${ref}, so she is unmistakably the reference woman: the same face shape and bone structure, eyes and eye colour, brows, nose, lips, facial skin tone and face marks.`,
+      `@image1 with a new face only. ${roles}${tags.length > 1 ? "; they all show the same woman" : ""}.`,
+      `The woman in @image1 has the face from ${ref}, unmistakably the reference woman: the same face shape and bone structure, eyes and eye colour, brows, nose, lips, facial skin tone and face marks.`,
     ),
     block,
     sentences(
       hairLine,
-      "Keep the head position, gaze and expression from @image1, and match its light, colour, sharpness and grain on the new face, blended into the neck and hairline with no visible edge. If part of her face is hidden in @image1, change only what is visible.",
+      "The head position, gaze and expression are those of @image1, with its light, colour, sharpness and grain on the new face, blended seamlessly into the neck and hairline; hidden parts of her face stay hidden.",
     ),
     sentences(
-      `Change nothing else: her body, outfit, hands, pose, props, background and framing stay exactly as in @image1. Take only her face from ${ref}, never ${tags.length > 1 ? "their" : "its"} grid, background, hairstyle or clothing.`,
-      `Keep the makeup from @image1, rebuilt on her features${o.note && asksMakeup(o.note) ? ", except as the note below asks" : ""}, and add no tattoos or piercings she lacks.`,
-      "Realistic facial skin texture with pores and small imperfections; no smoothing, glossy, waxy or CGI look.",
+      `Everything else is exactly @image1: her body, outfit, hands, pose, props, background and framing. ${ref} ${tags.length > 1 ? "give" : "gives"} only her face.`,
+      `Her makeup is that of @image1, rebuilt on her features${o.note && asksMakeup(o.note) ? ", except as the note below asks" : ""}, with only her own piercings.`,
+      "Realistic, matte facial skin texture with pores and small imperfections.",
       o.note && `Note: ${fence(o.note).slice(0, 160)}`,
     ),
   );

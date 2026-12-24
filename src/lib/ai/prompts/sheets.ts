@@ -8,7 +8,7 @@ export interface SheetOptions {
   outfitText?: string;
   /** Several body photos of different women, combined into one body (otherwise they are one body from several angles). */
   blend?: boolean;
-  /** False requests no tattoos. Otherwise the references speak for themselves. */
+  /** False asks for plain skin, without the word "tattoo" (owner's rule: naming tattoos adds some). Otherwise the references speak for themselves. */
   tattoos?: boolean;
 }
 
@@ -30,7 +30,7 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
     face: 'Give me a no text, borderless face reference sheet of the woman in @image1 on a plain, clean white background, with no boxes, frames or borders around the portraits. One row she makes a straight, neutral face looking forward, then at 45 degrees, then in side profile. Next row she is smiling with realistic, non-perfect human teeth, forward, then at 45 degrees, then in side profile. She is bare shoulders and up, with her whole hair fully in frame and uncropped in every portrait, including the top of her head and the full length of her hair, and no accessories and no earrings.' + direction,
     body: [
       `This is the face @image1. ${bodyRole} ${bodyTags.join(" ")}.`,
-      o.tattoos === false ? "No tattoos." : "",
+      o.tattoos === false ? "Her skin is plain and natural in every view." : "",
       "Create a body reference sheet. Four uncropped full-body views side by side in one row, separated by thin white vertical gutters, on one plain seamless mid-grey studio background, borderless with no boxes, frames or outlines, and nothing cut off at the edges. All four at exactly the same scale and standing on the same floor line, head to feet fully visible with a little space above and below: front view, three-quarter view turned to her left, left side profile, and back view. Pose in all four: standing straight and relaxed, arms slightly away from the body, feet hip-width apart, neutral friendly expression. No text, earrings or necklaces.",
       `Outfit in all four views: ${outfit}.`,
     ].filter(Boolean).join(" ") + direction,

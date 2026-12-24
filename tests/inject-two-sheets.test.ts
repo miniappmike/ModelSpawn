@@ -29,6 +29,8 @@ describe("Inject prompts with both sheets", () => {
     const h = harness(WRITTEN, { tag: "@image1" });
     expect(h.text).not.toContain(REALISM_FIX.quality);
     expect(h.text).not.toContain(REALISM_FIX.texture);
-    expect(h.fixed).toEqual([]);
+    // The stray "no garbled..." line becomes the plain lettering line.
+    expect(h.text).not.toContain("garbled");
+    expect(h.fixed).toEqual(["removed exclusions", "added text rule"]);
   });
 });

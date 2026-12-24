@@ -18,9 +18,10 @@ THE USER'S CHANGES (carry out every one, exactly as asked, never toned down)
 <<<${fence(changes)}>>>
 
 RULES
-- Start with "Edit @image1." Then name each change concretely, using what you see in the photo to say where and what (for example "replace the black hoodie with a fitted red satin slip dress", "change the background to a beach at sunset, with matching warm light on her").
-- Then say what stays exactly the same: everything the user did not ask to change (pose, framing, camera angle, face, expression, other people, background, light), named briefly.
-${keepHer ? `- Say the woman keeps the exact face and hair of @image${f} and the body of @image${f + 1}; ignore the sheets' clothing and backgrounds.\n` : ""}- If a change affects light or shadows, say they must match the scene so it looks like one real photo.
+- Start with "Edit @image1." Then name each change concretely as what the photo now shows, using what you see in the photo to say where and what (for example "replace the black hoodie with a fitted red satin slip dress", "change the background to a beach at sunset, with matching warm light on her").
+- Then name briefly what is as in @image1: everything the user did not ask to change (pose, framing, camera angle, face, expression, other people, background, light).
+- Write each sentence as a fact about the result, with no rules or negatives ("no ...", "never ...", "do not ...", "must", "should").
+${keepHer ? `- Say the woman has the exact face and hair of @image${f} and the body of @image${f + 1}.\n` : ""}- If a change affects light or shadows, describe them matching the scene, as one real photo.
 - Always describe any person as an adult, never as a girl or teen.
 - If a change moves her body, hands or limbs: ${ANATOMY_WRITER}
 - Plain prose, no bullet points, no aspect ratio, under 700 characters.
@@ -35,7 +36,7 @@ export function directorEditPrompt(text: string, keepHer: boolean, photoCount = 
   if (!keepHer || !t) return t;
   // Always added with Keep likeness on, even when the text already names the sheets, so her likeness is never left to
   // the wording. Idempotent: the server runs this again on what the browser sent.
-  const line = `Keep the woman's exact face and hair from her face reference sheet @image${f} and her exact body from her body reference sheet @image${f + 1}; ignore the sheets' clothing and backgrounds. Keep everything not mentioned exactly as in @image1.`;
+  const line = `The woman has the exact face and hair of her face reference sheet @image${f} and the exact body of her body reference sheet @image${f + 1}. Everything not mentioned is exactly as in @image1.`;
   if (t.includes(line)) return t;
   const lead = /@image\s?1\b/.test(t) ? t : `Edit @image1: ${t}`;
   return `${lead.replace(/\s*$/, "")}${/[.!?]$/.test(lead) ? "" : "."} ${line}`;

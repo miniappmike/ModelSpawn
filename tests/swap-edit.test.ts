@@ -22,11 +22,11 @@ describe("swapPrompt (A14b)", () => {
   const R = { roles: ["her front", "her body"], kinds: ["front", "body"], anchors };
   it("replaces the person in @image1 with her, body from her body references, everything else kept", () => {
     const p = swapPrompt(R, { who: "on the left >>>", clean: true, plen: 5000 });
-    expect(p.startsWith("Replace the person on the left in @image1 with the woman from @image2 and @image3. @image1 is the photo to keep: its pose, expression, outfit, props, background, light and shadows, framing, camera look stay exactly as they are. @image2 is her front: take her exact face and hair. @image3 is her body: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
-    expect(p).toContain("\n\nHER LOOK (fixed, the same in every image): Hair: jet black. Build: wide hips.\n\n");
-    expect(p).toContain("Her identity from the references is the highest priority");
+    expect(p.startsWith("@image1 with the woman from @image2 and @image3 in place of the person on the left. @image1 gives the photo: its pose, expression, outfit, props, background, light and shadows, framing, camera look, as they are. @image2 is her front: take her exact face and hair. @image3 is her body: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
+    expect(p).toContain("\n\nHer look: Hair: jet black. Build: wide hips.\n\n");
+    expect(p).toContain("She is exactly the woman in the references");
     expect(p).not.toContain("Not: red hair");
-    expect(p).toContain("She wears exactly the outfit in @image1, garment for garment. Take only the person from @image2 and @image3, never their grid, plain background, studio light or plain outfit (white shorts).");
+    expect(p).toContain("She wears exactly the outfit in @image1, garment for garment. @image2 and @image3 give only the person; her clothes, setting, pose and light all belong to this scene.");
     expect(p).toContain(OVERLAY_RULE);
     expect(p.length).toBeLessThan(1700);
   });
@@ -42,7 +42,7 @@ describe("direct swap job", () => {
   it("sends the target first, then her two reference sheets (never crops)", () => {
     const job = swapJob(c, pack, `${U}/t.jpg`, { who: "left" }, 10);
     expect(job.paths).toEqual([`${U}/t.jpg`, `${U}/face.jpg`, `${U}/body.jpg`]);
-    expect(job.prompt.startsWith("Replace the person left in @image1")).toBe(true);
+    expect(job.prompt.startsWith("@image1 with the woman from @image2 and @image3 in place of the person left.")).toBe(true);
   });
   it("uses her sheets, else up to 2 photos", () => {
     expect(swapRefs(c, null, 9).paths).toEqual([`${U}/face.jpg`, `${U}/body.jpg`]);
@@ -62,7 +62,7 @@ describe("Edit references", () => {
   it("sends the target first, then the picked references in their order, then extras, with the makeup rule", () => {
     const job = editJob(c, pack, "Put her on a beach", { target: `${U}/t.jpg`, refs: ["body_sheet", "face_sheet"] }, [`${U}/x.jpg`], 10);
     expect(job.paths).toEqual([`${U}/t.jpg`, `${U}/face.jpg`, `${U}/body.jpg`, `${U}/x.jpg`]);
-    expect(job.prompt).toBe("Put her on a beach. MAKEUP STAYS: keep her makeup and nail polish exactly as in @image1 (eyes, brows, blush, contour, lips); never remove, lighten or add any unless this prompt asks for a makeup change.");
+    expect(job.prompt).toBe("Put her on a beach. Her makeup and nail polish are exactly those in @image1 (eyes, brows, blush, contour, lips).");
     expect(job.prompt).not.toMatch(/nudity|clothed/i);
   });
 
@@ -86,7 +86,7 @@ describe("buildJob for swap and edit", () => {
     expect(req.prompt).toBe("Fix");
     const job = await buildJob(client, U, req, { model: "x", max: 10 });
     expect(job.paths[0]).toBe(`${U}/t.jpg`);
-    expect(job.prompt.startsWith("Replace the person in @image1")).toBe(true);
+    expect(job.prompt.startsWith("@image1 with the woman from")).toBe(true);
   });
 
   it("refuses a target the person doesn't own", async () => {
@@ -96,7 +96,7 @@ describe("buildJob for swap and edit", () => {
   it("an edit uses the person's prompt and the picks", async () => {
     const job = await buildJob(client, U, { kind: "edit", characterId: "c1", extraPaths: [], prompt: "Edit it", meta: { target: `${U}/t.jpg`, refs: ["face_sheet"] } }, { model: "x", max: 10 });
     expect(job.paths).toEqual([`${U}/t.jpg`, `${U}/face.jpg`]);
-    expect(job.prompt.startsWith("Edit it. MAKEUP STAYS")).toBe(true);
+    expect(job.prompt.startsWith("Edit it. Her makeup and nail polish are exactly")).toBe(true);
   });
 });
 
@@ -111,7 +111,8 @@ describe("reference sheet jobs", () => {
     expect(face.prompt.startsWith("Give me a no text, borderless face reference sheet")).toBe(true);
     const body = await buildJob(client(), U, req({ sheet: { kind: "body", hasSheet: true, outfit: "photo", tattoos: false } }, [`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]), { model: "x", max: 10 });
     expect(body.paths).toEqual([`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]);
-    expect(body.prompt).toContain("This is the face @image1. This is the body @image2 @image3. No tattoos.");
+    expect(body.prompt).toContain("This is the face @image1. This is the body @image2 @image3. Her skin is plain and natural in every view.");
+    expect(body.prompt).not.toMatch(/tattoo/i);
     expect(body.prompt).toContain("the exact outfit she wears in @image2");
   });
 
