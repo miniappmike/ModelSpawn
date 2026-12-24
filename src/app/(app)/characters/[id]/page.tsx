@@ -27,8 +27,8 @@ import { loadPhone } from "@/lib/character-phone";
 import { InfoTip } from "@/components/info-tip";
 import { Pin as PinIcon } from "lucide-react";
 
-// The profile builder calls a vision model from this page.
-export const maxDuration = 60;
+// Build profile, the sheet reading after it, Vibes and its shots call the text model from this page: same limit as Inject.
+export const maxDuration = 300;
 
 interface CharacterRow {
   id: string;

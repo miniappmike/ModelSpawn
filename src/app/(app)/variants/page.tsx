@@ -9,8 +9,8 @@ import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Variants" };
 
-// Calls a vision model with several images.
-export const maxDuration = 60;
+// Calls a vision model with several images (Variants, Carousel), and may read her sheets first: same limit as Inject.
+export const maxDuration = 300;
 
 export default async function VariantsPage({ searchParams }: { searchParams: Promise<{ character?: string }> }) {
   const { character } = await searchParams;

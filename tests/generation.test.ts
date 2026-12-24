@@ -86,7 +86,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { collectGeneration, parseGenerationRequest, quoteGeneration, regenerateGeneration, startGeneration } from "@/lib/generation";
+import { collectGeneration, parseGenerationRequest, quoteGeneration, regenerateGeneration, startGeneration, STUCK_AFTER_MS, STUCK_ERROR } from "@/lib/generation";
 import { ApiKeyRequiredError, LimitReachedError, UserFacingError } from "@/lib/errors";
 
 const U = "3f2b8c1e-4d5a-4e6f-8a7b-9c0d1e2f3a4b";
@@ -499,6 +499,38 @@ describe("collectGeneration", () => {
 
   it("says so when the generation does not exist", async () => {
     await expect(collectGeneration(userClient(), verified, "nope")).rejects.toThrow(/not found/);
+  });
+
+  describe("a job that never finished", () => {
+    const old = new Date(Date.now() - STUCK_AFTER_MS - 60_000).toISOString();
+    const recent = new Date(Date.now() - 10 * 60_000).toISOString();
+    const row = (created_at: string) => ({ id: "stuck", kind: "carousel", status: "processing", provider_job_id: "job_stuck", created_at, params: { key_source: "server", credit_spend: "spend_9" } });
+
+    it("is marked failed once it is hours old, and its tokens go back", async () => {
+      db.rows.push(row(old));
+      h.poll.mockResolvedValue({ status: "processing" });
+      expect(await collectGeneration(userClient(), verified, "stuck")).toEqual({ state: "failed", error: STUCK_ERROR });
+      expect(db.rows[0]).toMatchObject({ status: "failed", error: STUCK_ERROR });
+      expect(h.refund).toHaveBeenCalledWith("spend_9");
+      expect(db.ledger[0]).toMatchObject({ status: "failed" });
+    });
+
+    it("is marked failed when the provider can no longer find an old job", async () => {
+      db.rows.push(row(old));
+      h.poll.mockRejectedValue(new Error("task not found"));
+      expect(await collectGeneration(userClient(), verified, "stuck")).toEqual({ state: "failed", error: STUCK_ERROR });
+      expect(db.rows[0].status).toBe("failed");
+    });
+
+    it("is left alone while it is recent, even when a check fails", async () => {
+      db.rows.push(row(recent));
+      h.poll.mockResolvedValue({ status: "processing" });
+      expect(await collectGeneration(userClient(), verified, "stuck")).toEqual({ state: "processing" });
+      h.poll.mockRejectedValue(new Error("network"));
+      await expect(collectGeneration(userClient(), verified, "stuck")).rejects.toThrow(/network/);
+      expect(db.rows[0].status).toBe("processing");
+      expect(h.refund).not.toHaveBeenCalled();
+    });
   });
 });
 

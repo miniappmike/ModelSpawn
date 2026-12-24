@@ -224,12 +224,14 @@ function GenerateImageInner({
     // Every press shows up in the tray at the bottom of the page.
     const tray = { key: crypto.randomUUID(), label: featureLabel(`image:${kind}`), prompt };
     reportGeneration({ ...tray, state: "generating" });
-    // If the answer is lost (Safari in the background), find the job by this press's id instead of hanging.
+    // If the answer is lost (Safari in the background), find the job by this press's id instead of hanging. Writing the
+    // prompt (and reading her sheets the first time) can take minutes on the platform's key, and the server allows 5,
+    // so the wait does too; when the server gave up while the page stayed in view, History is checked for 30 s more.
     const clientRef = crypto.randomUUID();
     const started = await awaitOrRecover(startImageGeneration({ ...request, clientRef }), async () => {
       const r = await findGenerationByRef(clientRef);
       return r.generationId ? { ok: true as const, generationId: r.generationId, free: false } : null;
-    }, { firstCheckMs: 20_000, timeoutMs: 2 * 60_000 }).catch((e: unknown): AiFailure => ({ ok: false, error: e instanceof Error ? e.message : "Couldn't start the image. Try again." }));
+    }, { firstCheckMs: 20_000, timeoutMs: 5.5 * 60_000, afterFailMs: 30_000 }).catch((e: unknown): AiFailure => ({ ok: false, error: e instanceof Error ? e.message : "Couldn't start the image. Try again." }));
     if (!started.ok) {
       reportGeneration({ ...tray, state: "failed", error: tokenGate(started.error) });
       if (started.reason) reportModelRefused({ reason: started.reason, model: pageModel ?? null });

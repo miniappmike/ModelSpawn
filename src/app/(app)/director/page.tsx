@@ -8,8 +8,9 @@ import { PageIntro } from "@/components/page-intro";
 
 export const metadata = { title: "Director" };
 
-// Pressing Generate writes the prompt with a text model before the image starts.
-export const maxDuration = 120;
+// Pressing Generate writes the prompt with a text model (and may read her sheets first) before the image starts: same
+// limit as Inject.
+export const maxDuration = 300;
 
 export default async function DirectorPage({ searchParams }: { searchParams: Promise<{ character?: string }> }) {
   const { character } = await searchParams;

@@ -17,7 +17,7 @@ import { ProviderError } from "@/lib/ai/providers/text";
 import { entitlements } from "@/lib/entitlements";
 import { getUserImageConfig, resolveUserImageKey } from "@/lib/ai/image-setup";
 import { getImageProvider } from "@/lib/ai/providers/registry";
-import { IMAGE_ASPECT_RATIOS, IMAGE_RESOLUTIONS, type ImageJobInput, type ImageResolution } from "@/lib/ai/providers/types";
+import { IMAGE_ASPECT_RATIOS, IMAGE_RESOLUTIONS, type ImageJobInput, type ImageJobState, type ImageResolution } from "@/lib/ai/providers/types";
 import { buildJob, fitPrompt, GEN_PREFIX, SERVER_PROMPT_KINDS } from "@/lib/generation-job";
 import { injectMetaSchema } from "@/lib/inject-meta";
 import { MEDIA_BUCKET } from "@/lib/images";
@@ -297,6 +297,7 @@ export type CollectResult =
 type Row = {
   id: string;
   kind: string;
+  created_at?: string | null;
   model: string | null;
   status: string;
   provider_job_id: string | null;
@@ -321,10 +322,18 @@ async function view(supabase: SupabaseClient, row: Row): Promise<CollectResult> 
   return { state: "complete", url: shown.data.signedUrl, downloadUrl: saved.data.signedUrl, expiresAt: row.expires_at };
 }
 
+/**
+ * A job still unfinished this long after it started never will be (one normally takes under a minute): the next check
+ * marks it failed, so it stops showing as generating forever and its tokens go back.
+ */
+export const STUCK_AFTER_MS = 6 * 60 * 60 * 1000;
+export const STUCK_ERROR = "This image didn't finish. Its tokens went back; try generating it again.";
+const isStuck = (row: Row, now = Date.now()) => !!row.created_at && now - Date.parse(row.created_at) > STUCK_AFTER_MS;
+
 const extensionFor = (mime?: string) => (mime?.includes("png") ? "png" : mime?.includes("webp") ? "webp" : "jpg");
 // Looks at a job once. When it has finished, copies the image into our storage, stamps its expiry and records the cost.
 export async function collectGeneration(supabase: SupabaseClient, user: Actor, generationId: string): Promise<CollectResult> {
-  const columns = "id, kind, model, status, provider_job_id, params, output_path, error, expires_at";
+  const columns = "id, kind, model, status, provider_job_id, params, output_path, error, expires_at, created_at";
   const { data } = await supabase.from("generations").select(columns).eq("id", generationId).maybeSingle();
   const row = data as Row | null;
   if (!row) throw new UserFacingError("Generation not found.");
@@ -347,8 +356,18 @@ export async function collectGeneration(supabase: SupabaseClient, user: Actor, g
     apiKey = await resolveUserImageKey(user.id, cfg);
   }
 
-  const job = await getImageProvider("spicyapi").poll({ apiKey, jobId: row.provider_job_id });
-  if (job.status === "pending" || job.status === "processing") return { state: job.status };
+  let job: ImageJobState;
+  try {
+    job = await getImageProvider("spicyapi").poll({ apiKey, jobId: row.provider_job_id });
+  } catch (e) {
+    // The provider can't say (the job is gone): only an old job is given up on, a new one is checked again later.
+    if (!isStuck(row)) throw e;
+    job = { status: "failed", error: STUCK_ERROR };
+  }
+  if (job.status === "pending" || job.status === "processing") {
+    if (!isStuck(row)) return { state: job.status };
+    job = { status: "failed", error: STUCK_ERROR };
+  }
 
   const db = adminClient();
   const keySource = row.params?.key_source === "server" ? "server" : "byok";

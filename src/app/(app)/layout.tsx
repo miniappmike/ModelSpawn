@@ -21,7 +21,9 @@ import { adminClient } from "@/lib/supabase/admin";
 import { loadGenerationState } from "@/lib/generation-access";
 
 // Opening the Images tab finishes any job that completed while you were away, which downloads and stores the image.
-export const maxDuration = 60;
+// The tool pages without a limit of their own (UGC, Art to Real, Reference sheet, Library, Characters) write prompts and
+// read her sheets with the text model, which can take minutes on the platform's key: same limit as Inject.
+export const maxDuration = 300;
 
 // The signed-in app is never shown in search results (robots.txt also keeps crawlers out; see src/lib/seo.ts).
 export const metadata = { robots: { index: false, follow: false } };

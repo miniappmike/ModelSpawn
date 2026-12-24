@@ -76,11 +76,11 @@ function makeClient(cfg: OwnRoleConfig, key: string, source: KeySource, userId: 
   // On the platform's key, a rejected key or model is the site's problem: say so and alert the admins.
   const backend = source === "server" ? onPlatformKey(raw, cfg.model) : raw;
   const price = priceFor(cfg);
-  const started = Date.now();
   const client = createGuardedClient(backend, key, {
-    onUsage: (usage, taskIds) => {
-      // How long each call took, in the server logs (Vercel → Logs), so slow models are easy to spot.
-      console.info(`[ai] ${feature} · ${cfg.model} · ${((Date.now() - started) / 1000).toFixed(1)}s · ${usage ? `${usage.inputTokens} in / ${usage.outputTokens} out` : "no usage"}`);
+    onUsage: (usage, taskIds, ms) => {
+      // How long this one call took, in the server logs (Vercel → Logs), so slow models are easy to spot. (It used to
+      // count from when the client was made, so a second call on the same client showed the time of both.)
+      console.info(`[ai] ${feature} · ${cfg.model} · ${((ms ?? 0) / 1000).toFixed(1)}s · ${usage ? `${usage.inputTokens} in / ${usage.outputTokens} out` : "no usage"}`);
       return recordTextCall(adminClient(), { userId, job: role, feature, setup: cfg, keySource: source, usage, price, taskIds, apiKey: key });
     },
   });

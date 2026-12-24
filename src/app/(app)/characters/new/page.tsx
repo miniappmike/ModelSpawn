@@ -10,8 +10,8 @@ import { createCharacter } from "../actions";
 
 export const metadata = { title: "New character" };
 
-// "Save and build profile" calls a vision model.
-export const maxDuration = 60;
+// "Save and build profile" calls a vision model, then reads her sheets: same limit as Inject.
+export const maxDuration = 300;
 
 export default async function NewCharacterPage() {
   const { supabase, user } = await requireUser();
