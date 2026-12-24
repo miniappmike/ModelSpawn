@@ -248,7 +248,7 @@ describe("startGeneration: opt-in generation", () => {
     // No sheet pack and no body sheet here: the face sheet goes whole, then the target.
     expect(call.input.imageUrls).toEqual([`https://signed.test/${U}/characters/${C}/face.jpg`, `https://signed.test/${U}/targets/t.jpg`]);
     expect(call.input.prompt).toMatch(/^Replace the person in @image2 \(target photo\) with /);
-    expect(call.input.prompt).toContain("Change: New pose: sitting.");
+    expect(call.input.prompt).toContain("New pose: sitting.");
     expect(db.rows[0].prompt).toBe(call.input.prompt);
     expect(db.rows[0].params).toMatchObject({ photo_edit: true, image_count: 2 });
   });
@@ -260,7 +260,7 @@ describe("startGeneration: opt-in generation", () => {
     const call = h.submit.mock.calls[0][0];
     // Owner's rule (November 19): a likeness fix sends only the image to fix, and the fixes as short sentences.
     expect(call.input.imageUrls).toEqual([`https://signed.test/gen/${U}/${G}.png`]);
-    expect(call.input.prompt).toBe("Make her eyes dark brown. Keep everything else in @image1 exactly the same.");
+    expect(call.input.prompt).toBe("Make her eyes dark brown. Everything else is exactly as in @image1.");
   });
 
   it("is refused while generation is turned off, and nothing is started or paid for by the platform", async () => {

@@ -1,7 +1,9 @@
+import { describeOnly } from "./facts";
+import { sheetOpener } from "./inject";
 import { hasQualityLine, REALISM_FIX, TEXT_RULE, TEXT_SHORT } from "./rules";
 
 export interface HarnessOptions {
-  /** Prepended as "Use <tag> as the strict identity reference." when the prompt doesn't mention it. */
+  /** Prepended as "<tag> is her character sheet." when the prompt doesn't mention it. */
   tag?: string;
   /** Sectioned style: delete any sentence about aspect ratio. */
   stripAR?: boolean;
@@ -91,6 +93,12 @@ export function harness(raw: string, opt: HarnessOptions = {}): HarnessResult {
     t = marks;
     fixed.push("kept her own tattoos and piercings");
   }
+  // The writers are told to describe the shot only; whatever list of exclusions still comes back is taken out here.
+  const facts = describeOnly(t);
+  if (facts !== t.trim()) {
+    t = facts;
+    fixed.push("removed exclusions");
+  }
   if (opt.stripAR && /aspect ratio/i.test(t)) {
     t = t.replace(/[^.\n]*aspect ratio[^.\n]*\.?/gi, "").replace(/\n{3,}/g, "\n\n");
     fixed.push("removed aspect ratio");
@@ -111,12 +119,12 @@ export function harness(raw: string, opt: HarnessOptions = {}): HarnessResult {
       fixed.push("added image quality line");
     }
   }
-  if (opt.text !== false && !/gibberish|garbled/i.test(t)) {
+  if (opt.text !== false && !/gibberish|garbled|legible/i.test(t)) {
     t = t.replace(/\s+$/, "") + (opt.realism === false ? " " : "\n\n") + (opt.realism === false ? TEXT_SHORT : TEXT_RULE);
     fixed.push("added text rule");
   }
   if (opt.tag && !t.includes(opt.tag)) {
-    t = `Use ${opt.tag} as the strict identity reference. ` + t;
+    t = `${sheetOpener(opt.tag)} ${t}`;
     fixed.push("added " + opt.tag);
   }
   t = t.replace(/[ \t]+([,.;])/g, "$1").replace(/,\s*,/g, ",").replace(/ {2,}/g, " ").trim();

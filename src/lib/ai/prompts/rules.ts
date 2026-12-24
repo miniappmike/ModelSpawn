@@ -13,17 +13,18 @@ export const SCOPE =
 export const fence = (s: unknown) => String(s ?? "").replace(/<<<|>>>/g, "");
 
 export const SKIN_ART_RULE =
-  "TATTOOS STAY ON SKIN: her tattoos show only where that patch of skin is bare. Where clothing covers one it stays hidden, never printed, drawn or shown on the fabric.";
+  "Her tattoos are on her skin, showing wherever that skin is bare; the fabric over them is plain.";
 export const SKIN_ART_SHORT =
-  "Her tattoos show only on bare skin; where clothing covers them they stay hidden and are never printed, drawn or shown on the fabric.";
+  "Her tattoos show on her bare skin, and the fabric of her clothes is plain.";
 
-export const makeupRule = (img: string) =>
-  `MAKEUP STAYS: keep her makeup and nail polish exactly as in ${img} (eyes, brows, blush, contour, lips); never remove, lighten or add any unless this prompt asks for a makeup change.`;
+export const makeupRule = (img: string) => `${MAKEUP_LEAD} ${img} (eyes, brows, blush, contour, lips).`;
+/** How the makeup line opens, so a page can cut it off a saved prompt. */
+export const MAKEUP_LEAD = "Her makeup and nail polish are exactly those in";
 export const asksMakeup = (t: unknown) => /make-?up|bare[- ]faced|no[- ]make|lipstick|lip ?gloss|eyeliner|eyeshadow|mascara|blush|foundation/i.test(String(t || ""));
 export const skinNote = (s: string) => (s && /tattoo/i.test(s) ? s.replace(/\.?\s*$/, "") + " (tattoos only on bare skin, never on clothing)" : s);
 
 export const MODS_RULE =
-  "BODY MODIFICATIONS: her tattoos, piercings, scars, birthmarks and moles come only from her references: add none she lacks and copy none from another person or the scene. " +
+  "Her tattoos, piercings, scars, birthmarks and moles are exactly those in her references. " +
   SKIN_ART_RULE;
 
 /**
@@ -34,19 +35,21 @@ export const ANATOMY_WRITER =
   "Anatomy: a pose a real body can hold, joints bending naturally; say where each visible hand rests.";
 /** The same rule in the image prompt itself (not in Swap into photo, whose pose comes from a real photo). */
 export const ANATOMY_SHORT =
-  "Natural, correct anatomy: two arms, two legs, hands with five well-formed fingers, no extra, merged or missing limbs.";
+  "Natural, correct anatomy: two arms, two legs, and hands with five well-formed fingers.";
 
 export const TEXT_RULE =
-  "TEXT AND LOGOS: any lettering is clean, legible and correctly spelled, using the exact words quoted in this prompt, and named brands keep their real logos; anything else is a plain design. No garbled or made-up text.";
+  "Lettering is clean, legible and correctly spelled, using the exact words quoted in this prompt; named brands show their real logos, and other prints are plain designs.";
 export const TEXT_SHORT =
-  "Any lettering and brand logos stay clean, accurate, legible and correctly spelled (clear print or neat cursive); no garbled, random or made-up text.";
+  "Lettering and brand logos are clean, accurate, legible and correctly spelled (clear print or neat cursive).";
+/** Whether a prompt already carries a lettering line (the old negative one or the new one). */
+export const hasTextLine = (t: string) => /gibberish|garbled|legible/i.test(t);
 
 export const REALISM_FIX = {
   skin: "Real, unretouched skin with natural texture: visible pores, fine peach fuzz, uneven tone, faint redness and small natural imperfections, with a few flyaway hairs.",
   texture: "Fabrics and surfaces show their real texture, with visible weave and creases in the clothing and natural wear on the surroundings.",
   camera: "It has an early-to-mid 2000s digital camera look with slight softness and focus falloff, visible noise in the shadows, mild compression and true-to-life colour.",
   quality:
-    "IMAGE QUALITY: a real, unedited photo from an early-to-mid 2000s digital camera: CCD colour, slight softness, sensor grain in the shadows, mild JPEG compression, imperfect white balance and natural depth. LIGHT AND SHADOW: shadows follow the scene's light sources in one direction, with soft contact shadows under feet, hands and props. Skin has natural texture, with visible pores and small imperfections. No smoothing, no glossy, waxy or plastic skin, no beauty filter, no CGI look.",
+    "IMAGE QUALITY: a real, unedited photo from an early-to-mid 2000s digital camera: CCD colour, slight softness, sensor grain in the shadows, mild JPEG compression, imperfect white balance and natural depth. LIGHT AND SHADOW: shadows follow the scene's light sources in one direction, with soft contact shadows under feet, hands and props. Skin has natural texture, with visible pores and small imperfections, matte and unretouched like an untouched photo.",
 };
 
 /**
@@ -55,18 +58,18 @@ export const REALISM_FIX = {
  * Adding the line again on top of that only repeats it and pushes the prompt over the image model's length limit.
  */
 export const hasQualityLine = (t: string) =>
-  /beauty filter/i.test(t) ||
+  /beauty filter|untouched photo|\bIMAGE QUALITY:/i.test(t) ||
   (/\bpores?\b/i.test(t) && /\b(?:noise|grain|compression)\b/i.test(t) && /\b(?:retouch\w*|unretouched|CGI|render|matte|peach fuzz)\b/i.test(t));
 
 export const OVERLAY_RULE =
-  "Leave out anything that was overlaid on the original photo: no app interface elements, floating buttons, icons, watermarks, stickers or caption overlays.";
+  "A clean camera photo: only the photographed scene itself is in the frame.";
 
 /**
  * Some characters have deliberately exaggerated figures. Image models drift toward an average body, so every body
  * instruction says to keep extreme proportions at full scale.
  */
 export const PROPORTIONS_RULE =
-  "EXAGGERATED PROPORTIONS STAY: if her figure in the references is extreme (a very large bust, a very small waist, very wide hips, very large glutes or very thick thighs), reproduce it at the same scale; never shrink or normalise it toward a typical body.";
+  "Her figure is at the exact scale of the references, extreme proportions included.";
 /**
  * For the text models that write prompts and profiles: her proportions at their true size, either way. The old
  * one-sided wording (only curvy examples) made slim characters read as curvy.
@@ -75,7 +78,7 @@ export const PROPORTIONS_WORDS =
   "Describe her proportions at their true size compared with an average adult woman, in whichever direction they go: extreme ones plainly and at full strength (for example very large bust, very small waist, very wide hips), slim or moderate ones as slim or moderate (for example small bust, narrow hips, slim thighs). Never push them toward curvy, toward slim or toward average.";
 
 export const BODY_LOCK =
-  "BODY LOCK: her body matches the reference exactly, at its real scale: the same bust, waist, hips, glutes, thighs, shoulders and height impression. Never slim, enlarge, idealise or average it, and never adapt it to the pose, outfit or the original person's body.";
+  "Her body matches the reference exactly, at its real scale: the same bust, waist, hips, glutes, thighs, shoulders and height impression, in any pose and outfit.";
 
 /** "a", "a and b", "a, b and c" */
 export const joinTags = (a: string[]) => (a.length < 2 ? a[0] || "" : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);

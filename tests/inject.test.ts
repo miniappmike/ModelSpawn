@@ -49,8 +49,8 @@ describe("buildInjectPrompt", () => {
   });
 
   it("leads with the tag in ref mode and with a written identity in text mode", () => {
-    expect(build()).toContain('Open with exactly: "Use @image1 as the strict identity reference." then her visible traits');
-    expect(build({ tag: "" })).toContain('"Use the uploaded character sheet as the strict identity reference."');
+    expect(build()).toContain('Open with exactly: "@image1 is her character sheet." then her visible traits');
+    expect(build({ tag: "" })).toContain('"Her look comes from the uploaded character sheet."');
     expect(build({ mode: "text" })).toContain("No reference image is sent: open with her look from the profile");
   });
 
@@ -217,7 +217,7 @@ describe("runInject", () => {
     expect(r.versions).toHaveLength(2);
     const v = r.versions[0]!;
     // Her fixed block sits in its own paragraph between the opener and the written scene.
-    expect(v.text.startsWith("Use @image1 as the strict identity reference.\n\nHER LOOK (fixed, the same in every image): Hair: jet black, waist length.\n\nPhoto 1 of a young woman.")).toBe(true);
+    expect(v.text.startsWith("@image1 is her character sheet.\n\nHer look: Hair: jet black, waist length.\n\nPhoto 1 of a young woman.")).toBe(true);
     expect(task.prompt).toContain("The app adds her look");
     expect(v.fixed).toEqual(expect.arrayContaining(["age wording", "removed aspect ratio", "added image quality line", "added @image1"]));
     expect(v.text).not.toContain("Aspect ratio");

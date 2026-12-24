@@ -17,7 +17,9 @@ import type { POSE_MODES, PROMPT_STYLES, WARDROBES } from "@/lib/inject-meta";
 export const PROMPT_CHARS = 1600;
 
 /** The written prompt's opener when both of her sheets go to the generator. */
-export const TWO_SHEET_OPENER = "Use @image1 (her face sheet) and @image2 (her body sheet) as the strict identity reference.";
+export const TWO_SHEET_OPENER = "@image1 is her face sheet and @image2 is her body sheet.";
+/** The opener when one image carries her look. */
+export const sheetOpener = (tag: string) => `${tag} is her character sheet.`;
 
 export interface InjectOptions {
   /** ref: the generator gets her sheet as the tag; text: identity written out in full. */
@@ -73,7 +75,7 @@ export interface InjectCharacter {
  */
 export function buildInjectPrompt(c: InjectCharacter, sheet: string, o: InjectOptions, plans: VersionPlan[], refCount: number, recent: string[], inspo: string[]): string {
   const n = plans.length;
-  const opener = o.twoSheets ? TWO_SHEET_OPENER : o.tag ? `Use ${o.tag} as the strict identity reference.` : "Use the uploaded character sheet as the strict identity reference.";
+  const opener = o.twoSheets ? TWO_SHEET_OPENER : o.tag ? sheetOpener(o.tag) : "Her look comes from the uploaded character sheet.";
   const fixed = o.mode === "ref" && !!o.fixedIdentity;
   const names = (o.group ?? []).map((x) => fence(x).replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean);
   const g = names.length > 1;
@@ -84,7 +86,7 @@ export function buildInjectPrompt(c: InjectCharacter, sheet: string, o: InjectOp
       ? "No reference image is sent: open with her look from the profile (face, hair, skin, marks, build), only what is in frame."
       : fixed
         ? `Open with exactly: "${opener}" then go straight to the scene. The app adds her look, so never describe her face, eyes, hair colour or length, skin, marks or body shape.`
-        : `Open with exactly: "${opener}" then her visible traits from the profile, and say her body matches ${o.twoSheets ? "@image2" : "the reference"} exactly, never slimmed or idealised.`;
+        : `Open with exactly: "${opener}" then her visible traits from the profile, and say her body matches ${o.twoSheets ? "@image2" : "the reference"} exactly.`;
   const ward = g
     ? o.newOutfit
       ? `New outfits: not the target's clothes; for each woman by name, a different outfit with the same vibe, garment by garment${n > 1 ? ", different in every version" : ""}.`
@@ -109,7 +111,7 @@ export function buildInjectPrompt(c: InjectCharacter, sheet: string, o: InjectOp
       ? "One flowing paragraph, no labels."
       : o.len === "short"
         ? 'One tight paragraph starting "Photo of ...", then aspect ratio.'
-        : "Short labelled sections: SCENE, WARDROBE, BACKGROUND, LIGHT, CAMERA AND LOOK, then one exclusions line.";
+        : "Short labelled sections: SCENE, WARDROBE, BACKGROUND, LIGHT, CAMERA AND LOOK.";
   const task = g
     ? `TASK: The first image is the TARGET photo. Write ${n > 1 ? n + " image prompts" : "one image prompt"} to recreate the target as a GROUP PHOTO of ${names.length} adult women, in place of the people in it from frame-left to frame-right: ${names.join(", ")}.${o.who ? ` (<<<${fence(o.who)}>>>)` : ""} If the target shows fewer people, add the rest naturally beside them; if more, leave the extras out. No one else appears.
 ${plan}`
@@ -138,7 +140,8 @@ RULES
 - Describe exactly what you see; never soften or cover up an outfit or pose. ${g ? "They are all adults, never girls or teens." : "She is an adult, never a girl or teen."}
 - Never mention tattoos or piercings, hers or the target's: they are added from her references.
 - Lettering: exact words in quotes, real brands kept; gibberish becomes short plain words.
-- A drawing or render becomes a real photo; an empty background becomes a fitting real place.${o.clean ? "\n- Ignore app buttons, stickers, watermarks and captions on the photo; exclude them." : ""}${o.extra ? `\n- User direction: <<<${fence(o.extra)}>>>` : ""}
+- Write facts about the photo, never rules or negatives.
+- A drawing or render becomes a real photo; an empty background becomes a fitting real place.${o.clean ? "\n- Ignore app buttons, stickers, watermarks and captions on the photo and leave them unmentioned." : ""}${o.extra ? `\n- User direction: <<<${fence(o.extra)}>>>` : ""}
 - ${format} ${o.len === "short" ? "" : "No aspect ratio."}
 
 OUTPUT

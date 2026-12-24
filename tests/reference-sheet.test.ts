@@ -24,7 +24,7 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, 3).face).toBe(p);
   });
 
-  it.each([1, 2, 3])("labels %i body photos once and only adds No tattoos when requested", (n) => {
+  it.each([1, 2, 3])("labels %i body photos once and only asks for plain skin when requested, without the word tattoo", (n) => {
     const tags = ["@image2", "@image3", "@image4"].slice(0, n).join(" ");
     const intro = `This is the face @image1. This is the body ${tags}.`;
     const plain = sheetPrompts(true, n, { tattoos: true }).body;
@@ -35,7 +35,7 @@ describe("reference sheet prompts (A13b)", () => {
     expect(plain).toContain("same floor line, head to feet fully visible");
     expect(plain).not.toMatch(/tattoo|bust|glutes|shrink|waist|exaggerated|wrapped tightly|fashion-catalogue/i);
     expect(sheetPrompts(false, n).body).toBe(plain);
-    expect(sheetPrompts(true, n, { tattoos: false }).body).toBe(plain.replace(intro, intro + " No tattoos."));
+    expect(sheetPrompts(true, n, { tattoos: false }).body).toBe(plain.replace(intro, intro + " Her skin is plain and natural in every view."));
   });
 
   it("ignores retired proportion settings on older sheet requests", () => {

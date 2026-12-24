@@ -13,6 +13,8 @@ import { getUserTextClient } from "@/lib/ai/text-client";
 import { harness } from "@/lib/ai/prompts/harness";
 import { sheetLines } from "@/lib/ai/prompts/identity";
 import { DECLINED_MESSAGE } from "@/lib/ai/refusal";
+import { describeOnly } from "@/lib/ai/prompts/facts";
+import { SHEET_OPENER } from "@/lib/ai/prompts/identity";
 import { buildInjectPrompt, looksLikeRefusal, parseVersions, TWO_SHEET_OPENER, type InjectOptions, type VersionPlan } from "@/lib/ai/prompts/inject";
 import { MAX_GROUP } from "@/lib/ai/prompts/group";
 import { buildSwapBriefPrompt, swapChange } from "@/lib/ai/prompts/swap-brief";
@@ -196,7 +198,7 @@ export async function runInject(
     if (opt.swap) {
       // Swap into photo: the prompt is the lean recipe itself, exactly what Generate sends with the target as the last image.
       // The reader's short paragraph goes in as written; outfit, colour and hair options are the app's own Change line.
-      const scene = [v.camera, v.pose, v.text].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 900);
+      const scene = describeOnly([v.camera, v.pose, v.text].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim().slice(0, 900);
       const meta: InjectMeta = { brief: true, scene, edit: swapChange(o, plan), chg, ...(o.clean ? { clean: true } : {}) };
       const tags = [o.pose && "New pose", o.newOutfit && "New outfit", o.recolor && "Colours: " + plan.palette, o.hair && "Hair: " + plan.hair].filter((x): x is string => !!x);
       return { text: leanSwap(sheetRefs(c, pack, 2, 3).R, leanSwapOptions(meta)), fixed: [], tags, meta };
@@ -245,7 +247,7 @@ export async function runInject(
  */
 export function withIdentityBlock(text: string, block: string): string {
   if (!block || text.includes(block)) return text;
-  const m = /^\s*(?:Use|Using)\s[^.]*?identity\s+reference\.\s*/i.exec(text);
+  const m = SHEET_OPENER.exec(text) ?? /^\s*(?:Use|Using)\s[^.]*?identity\s+reference\.\s*/i.exec(text);
   return m ? `${m[0].trim()}\n\n${block}\n\n${text.slice(m[0].length).trim()}` : `${block}\n\n${text.trim()}`;
 }
 
@@ -253,9 +255,9 @@ export function withIdentityBlock(text: string, block: string): string {
 export function withBothSheets(text: string): string {
   let t = text.trim();
   if (!t.includes("@image2")) {
-    const single = /^\s*(?:Use|Using)\s+@image1(?:\s*\([^)]*\))?\s+as\s+the\s+(?:strict\s+)?identity\s+reference\.?\s*/i;
+    const single = /^\s*(?:(?:Use|Using)\s+@image1(?:\s*\([^)]*\))?\s+as\s+the\s+(?:strict\s+)?identity\s+reference|@image1 is her (?:character|face) sheet)\.?\s*/i;
     t = single.test(t) ? t.replace(single, TWO_SHEET_OPENER + " ") : TWO_SHEET_OPENER + " " + t;
-    t = t.replace(/\b(body must match) the reference exactly\b/i, "$1 @image2 exactly");
+    t = t.replace(/\b(body (?:must match|matches)) the reference exactly\b/i, "$1 @image2 exactly");
   }
   return t;
 }

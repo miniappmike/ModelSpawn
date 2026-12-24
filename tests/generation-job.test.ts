@@ -47,18 +47,18 @@ describe("injectJob", () => {
       /^Replace the person in @image3 \(target photo\) with the exact face and hair of @image1 \(face reference\) and the entire body likeness \(chest, shoulders, waist, hips, glutes and legs\) of @image2 \(body reference\)\./,
     );
     // The outfit is refitted, never in the keep list (keeping it exactly held the original person's figure).
-    expect(job.prompt).toContain("Keep everything else in @image3 exactly: background, light, camera angle, framing, image quality.");
+    expect(job.prompt).toContain("Everything else is @image3 as it is: background, light, camera angle, framing, image quality.");
     expect(job.prompt).toContain("She wears the same clothes, refitted to her new body.");
-    expect(job.prompt).toContain("She has no piercings: remove them all.");
+    expect(job.prompt).toContain("Her ears, nose, lips, brows and navel are unpierced.");
     expect(job.prompt).not.toMatch(/tattoo/i);
     // Her body in words, and the figure redrawn to it (edit models otherwise swap only the face).
     expect(job.prompt).toContain("HER BODY (from @image2): wide hips.");
-    expect(job.prompt).toContain("Reshape the figure in @image3 to @image2's size and curves wherever they differ");
+    expect(job.prompt).toContain("Her figure in @image3 has @image2's size and curves");
     expect(job.prompt).toContain("bigger or smaller than the original person's");
     expect(job.prompt).not.toContain("never slimmed");
-    expect(job.prompt).toContain("Change: New pose: sitting.");
+    expect(job.prompt).toContain("New pose: sitting.");
     expect(job.prompt).toContain("small blemishes and fine body hair");
-    expect(job.prompt).not.toContain("HER LOOK");
+    expect(job.prompt).not.toContain("Her look:");
     expect(job.prompt).not.toContain("LONG SCENE PROMPT");
     expect(job.prompt.length).toBeLessThan(900);
   });
@@ -77,7 +77,7 @@ describe("injectJob", () => {
   it("a swap brief adds the camera and the pose in the writer's words, and can't be recreated without the target", () => {
     const meta = { brief: true, camera: "Phone at chest height, straight on, tilted slightly up; main lens; frame cuts at mid-thigh", pose: "Standing, chest to the camera, weight on the leg on the left of the frame." };
     const job = injectJob(c, pack, "ignored", { ...meta, target: TARGET }, SEEDREAM, 4);
-    expect(job.prompt).toContain("Keep everything else in @image3 exactly: pose, background,");
+    expect(job.prompt).toContain("Everything else is @image3 as it is: pose, background,");
     expect(job.prompt).toContain("\n\nCamera: Phone at chest height, straight on, tilted slightly up; main lens; frame cuts at mid-thigh.\n\nPose: Standing, chest to the camera, weight on the leg on the left of the frame.\n\n");
     expect(job.prompt.length).toBeLessThan(1100);
     expect(() => injectJob(c, pack, "ignored", meta, SEEDREAM, 4)).toThrow(/Swap into photo/);
@@ -96,9 +96,9 @@ describe("injectJob", () => {
     expect(job.photoEdit).toBe(false);
     expect(job.paths).toEqual([`${U}/face.jpg`, `${U}/body.jpg`]);
     expect(job.prompt).toMatch(/^@image1 is her face reference sheet, a grid of her face from many angles: take her exact face and hair\. @image2 is her full-body reference sheet/);
-    expect(job.prompt).toContain("\n\nHER LOOK (fixed, the same in every image): Hair: jet black. Build: wide hips.\n\n");
-    expect(job.prompt).toContain("She wears only a red dress. Take only the person from @image1 and @image2, never their grid, plain background, studio light or plain outfit (white shorts).");
-    expect(job.prompt).toContain("Her identity from the references is the highest priority");
+    expect(job.prompt).toContain("\n\nHer look: Hair: jet black. Build: wide hips.\n\n");
+    expect(job.prompt).toContain("She wears a red dress. @image1 and @image2 give only the person; her clothes, setting, pose and light all belong to this scene.");
+    expect(job.prompt).toContain("She is exactly the woman in the references");
     // One framing for every image model.
     expect(injectJob(c, pack, "Photo.", {}, "google/nano-banana-2.1/edit", 10).prompt).toBe(injectJob(c, pack, "Photo.", {}, SEEDREAM, 10).prompt);
   });
@@ -108,7 +108,7 @@ describe("injectJob", () => {
     const photos = injectJob({ ...c, face_sheet_path: null, body_sheet_path: null }, null, "Photo.", { clean: true }, SEEDREAM, 10);
     expect(photos.paths).toEqual(c.reference_paths);
     expect(photos.prompt).toMatch(/^@image1 is a reference photo of her: take her exact face.*@image3 is a reference photo of her/);
-    expect(photos.prompt).toContain("no app interface elements");
+    expect(photos.prompt).toContain("only the photographed scene itself is in the frame");
     expect(() => injectJob({ ...c, face_sheet_path: null, body_sheet_path: null, reference_paths: [] }, null, "Photo.", {}, SEEDREAM, 10)).toThrow(UserFacingError);
   });
 });
@@ -158,9 +158,9 @@ describe("Director", () => {
     expect(job.paths).toEqual([`${U}/face.jpg`, `${U}/body.jpg`]);
     expect(job.prompt).toContain("@image1 is her face reference sheet");
     expect(job.prompt).toContain("@image2 is her full-body reference sheet");
-    expect(job.prompt).toContain("Her identity from the references is the highest priority");
+    expect(job.prompt).toContain("She is exactly the woman in the references");
     expect(job.prompt).toContain("Photo of a woman on a balcony at sunset in a red satin slip dress.");
-    expect(job.prompt).toContain("She wears only a red satin slip dress.");
+    expect(job.prompt).toContain("She wears a red satin slip dress.");
     // With a read sheet her look is the app's fixed block, so the writer is told to leave it out.
     expect(h.run.mock.calls[0][0].prompt).toContain("HER LOOK IS FIXED TEXT");
     expect(h.run.mock.calls[0][0].prompt).toContain("- DEPTH: give the image real depth");
@@ -178,7 +178,7 @@ describe("Director", () => {
     expect(job.prompt).not.toContain(REALISM_FIX.quality);
     expect(job.prompt).not.toContain(REALISM_FIX.skin);
     expect(job.prompt).not.toContain(QUALITY_SHADING_MATCH);
-    expect(job.prompt).toContain("highest priority");
+    expect(job.prompt).toContain("exactly the woman in the references");
     expect(job.prompt).toContain("@image2 is her full-body reference sheet");
   });
 
@@ -211,7 +211,7 @@ describe("buildJob for Inject", () => {
     expect(job.prompt.length).toBeLessThanOrEqual(PROMPT_LIMIT);
     expect(job.prompt).toContain("Photo of her on a balcony, shortened.");
     expect(job.prompt).toContain("@image2 is her full-body reference sheet");
-    expect(job.prompt).toContain("highest priority");
+    expect(job.prompt).toContain("exactly the woman in the references");
   });
 });
 
