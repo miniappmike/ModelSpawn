@@ -20,3 +20,6 @@ export const TELEGRAM_GUIDE_PATH = "/guides/telegram-payments";
 
 /** The community Discord: feature requests and help from other users. */
 export const DISCORD_URL = "https://discord.gg/qHNYqCW7fc";
+
+/** @ModelSpawn on Instagram. */
+export const INSTAGRAM_URL = "https://www.instagram.com/modelspawn";

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { CONTACT_EMAIL, GET_KEY_PATH, REFERRAL_DISCLOSURE, SPICYAPI_REFERRAL_URL } from "@/lib/links";
+import { CONTACT_EMAIL, GET_KEY_PATH, INSTAGRAM_URL, REFERRAL_DISCLOSURE, SPICYAPI_REFERRAL_URL } from "@/lib/links";
 
 type FooterLink = { label: string; href?: string };
 
@@ -57,6 +57,7 @@ export function AppFooter() {
           <Link href="/terms" className="py-1">Terms</Link>
           <Link href="/privacy" className="py-1">Privacy</Link>
           <a href={`mailto:${CONTACT_EMAIL}`} className="py-1">Contact</a>
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="py-1">Instagram</a>
         </p>
         <p className="mx-auto mt-1 max-w-xs text-[11px] leading-relaxed text-neutral-600">
           {REFERRAL_DISCLOSURE.split("SpicyAPI").map((part, i) =>
@@ -80,6 +81,10 @@ export function AppFooter() {
           <p className="max-w-xs text-[13px] text-neutral-400">
             Contact:{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-neutral-200 underline-offset-4 transition-colors hover:text-white hover:underline">{CONTACT_EMAIL}</a>
+          </p>
+          <p className="max-w-xs text-[13px] text-neutral-400">
+            Instagram:{" "}
+            <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-neutral-200 underline-offset-4 transition-colors hover:text-white hover:underline">@ModelSpawn</a>
           </p>
           <p className="max-w-xs text-[11px] leading-relaxed text-neutral-600">
             {/* "SpicyAPI" in the disclosure is the referral link itself. */}
