@@ -8,6 +8,8 @@ import { avatarsFor } from "./avatar";
 import { compareFor, previewSourceOf } from "./listing-input";
 import { isSlug, isUuid } from "./slug";
 import { readLooks } from "./looks";
+import { pickMoreModels, type MoreModel } from "./more-models";
+import { getListingStats } from "./stats";
 
 // Only these columns may be read by the public (the database refuses any other), so they are named out loud.
 const BASE_COLUMNS = "id, name, price_cents, currency, status, reserved_until, published_at, sold_at, public_profile";
@@ -153,6 +155,30 @@ export async function getPublicListing(id: string): Promise<PublicListing> {
   // API users. Only the number of reference photos the buyer gets is read, never the files or their paths.
   const avatar = (await avatarsFor([id])).get(id)?.url ?? null;
   return { ...listing, avatar, ...await previewVideoFor(id), references: { total: await referenceCount(id), shown: shownRefs.get(id) ?? 0 } };
+}
+
+/**
+ * Other models still for sale for a listing page's More Models, and how many are for sale in all (her included). The
+ * page works without them, so any trouble just means none are shown.
+ */
+export async function moreModelsFor(current: PublicListing): Promise<{ models: MoreModel[]; total: number }> {
+  try {
+    const supabase = await createUserClient();
+    const read = (cols: string) => supabase.from("marketplace_listings").select(cols).in("status", ["available", "reserved"]);
+    let { data, error } = await read(COLUMNS);
+    if (missingSlugs(error)) ({ data, error } = await read(BASE_COLUMNS));
+    if (error) throw error;
+    const rows = ((data ?? []) as unknown as Row[]).flatMap((r) => toPublic(r, []) ?? []).filter((l) => l.state === "available" && !l.holdActive);
+    const picks = pickMoreModels(current, rows, await getListingStats(rows.map((l) => l.id)));
+    const images = await imagesFor(picks.map((p) => p.listing.id));
+    return {
+      total: rows.length,
+      models: picks.map(({ listing: l, reason }) => ({ id: l.id, slug: l.slug, name: l.name, tagline: l.tagline, priceCents: l.priceCents, image: images.get(l.id)?.[0]?.url ?? null, reason })),
+    };
+  } catch (e) {
+    console.warn("[marketplace] more models unavailable", e instanceof Error ? e.message : e);
+    return { models: [], total: 0 };
+  }
 }
 
 /** How many are available and sold, straight from the database function (exact, even for signed-out visitors). */

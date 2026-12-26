@@ -6,7 +6,7 @@ import { entitlements } from "@/lib/entitlements";
 import { getLikeStates } from "@/lib/marketplace/likes";
 import { getListingStats } from "@/lib/marketplace/stats";
 import { marketQuery, parseFilter, parseSort, parseView } from "@/lib/marketplace/view";
-import { getPublicListing, resolveListingKey } from "@/lib/marketplace/public-data";
+import { getPublicListing, moreModelsFor, resolveListingKey } from "@/lib/marketplace/public-data";
 import { listingPath } from "@/lib/marketplace/slug";
 import { jsonLdScript, listingDescription, listingJsonLd, listingKeywords, listingTitle } from "@/lib/marketplace/listing-seo";
 import { SITE_URL } from "@/lib/seo";
@@ -58,7 +58,7 @@ export default async function PersonaPage({ params, searchParams }: { params: Pr
     data: { user },
   } = await supabase.auth.getUser();
   const isAdmin = user ? (await entitlements.planOf(user.id)) === "admin" : false;
-  const [likeStates, stats] = await Promise.all([getLikeStates([id]), getListingStats([id])]);
+  const [likeStates, stats, more] = await Promise.all([getLikeStates([id]), getListingStats([id]), moreModelsFor(listing)]);
   const likes = likeStates[id] ?? { likes: 0, liked: false };
   const stat = stats[id] ?? { views: 0, likes: 0, rank: null };
   // Admins only: the character this listing came from, for the "Edit listing" link. Shoppers never get it (the column is
@@ -72,7 +72,7 @@ export default async function PersonaPage({ params, searchParams }: { params: Pr
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(listingJsonLd(listing, shareImage)) }} />
       <FreshLinks />
-      <PersonaDetail listing={listing} likes={likes} stat={stat} isAdmin={isAdmin} editHref={editHref} signedIn={!!user} backHref={backHref} />
+      <PersonaDetail key={id} more={more} listing={listing} likes={likes} stat={stat} isAdmin={isAdmin} editHref={editHref} signedIn={!!user} backHref={backHref} />
     </>
   );
 }

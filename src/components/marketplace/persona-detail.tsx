@@ -8,11 +8,16 @@ import { BackIcon } from "@/components/icons";
 import { AdminListingControls } from "@/components/admin-listing-controls";
 import { Bio } from "@/components/marketplace/bio";
 import { DealTag } from "@/components/marketplace/deal-tag";
+import { hasLooks, LookFacts } from "@/components/marketplace/look-facts";
 import { ListingSlideshow } from "@/components/marketplace/listing-slideshow";
+import { MoreModels, StillAvailable } from "@/components/marketplace/more-models";
 import { PersonaActions } from "@/components/marketplace/persona-actions";
 import { PersonaCheckout } from "@/components/marketplace/persona-checkout";
 import { splitName } from "@/lib/marketplace/slug";
 import { StatCards, type Stat } from "@/components/marketplace/stat-cards";
+import { ToolList } from "@/components/marketplace/tool-list";
+import { looksBeside, type MoreModel } from "@/lib/marketplace/more-models";
+import { cn } from "@/lib/utils";
 import { liveStats, recordView, type LiveStats } from "@/lib/marketplace/view-actions";
 import {
   daysSince,
@@ -34,7 +39,14 @@ function youGet(references: number): string[] {
   ];
 }
 
-/** The persona page: hero pictures, poster name, actions, bio, rolling stat cards and what you get. Plain props only. */
+/** No suggestions: the listing preview, or a marketplace with nobody else for sale. */
+const NO_MORE: { models: MoreModel[]; total: number } = { models: [], total: 0 };
+
+/**
+ * The persona page: hero pictures, poster name, looks, actions, bio, rolling stat cards and what you get, then full-width
+ * bands with the tools she works in and More Models. Once she's sold, the other models move up under the Sold button
+ * and what you get and the tools go. Plain props only.
+ */
 export function PersonaDetail({
   listing,
   likes,
@@ -44,6 +56,7 @@ export function PersonaDetail({
   signedIn,
   backHref = "/marketplace",
   preview = false,
+  more = NO_MORE,
 }: {
   listing: PublicListing;
   likes: { likes: number; liked: boolean };
@@ -60,6 +73,8 @@ export function PersonaDetail({
    * fetches no live stats, has no back arrow or admin box, and its Buy, heart and share buttons do nothing.
    */
   preview?: boolean;
+  /** Other models still for sale, and how many are for sale in all. */
+  more?: { models: MoreModel[]; total: number };
 }) {
   // Count this visit once the page is open (every visit counts; errors are ignored).
   // Her stat cards stay live: this visit's view, the visitor's own heart at once, and everyone else's views and hearts
@@ -92,6 +107,13 @@ export function PersonaDetail({
   const deal = sold
     ? null
     : dealPercent(listing.priceCents, listing.compareCents);
+  // Her looks sit beside her name where there's room for both, else in a row under her bio (always on phones and in the
+  // preview, whose window is narrower than the screen).
+  const beside = preview || !hasLooks(listing.looks) ? "never" : looksBeside(listing.name);
+  const stackAt = { xl: "hidden xl:grid", "2xl": "hidden 2xl:grid", never: "hidden" }[beside];
+  const rowUntil = { xl: "xl:hidden", "2xl": "2xl:hidden", never: "" }[beside];
+  // With the row her details run longer, so her picture grows to match and no gap opens under it.
+  const pictureWidth = !hasLooks(listing.looks) || sold ? "lg:max-w-[30rem]" : { xl: "lg:max-w-[32rem] xl:max-w-[30rem]", "2xl": "lg:max-w-[32rem] 2xl:max-w-[30rem]", never: "lg:max-w-[32rem] 2xl:max-w-[35rem]" }[beside];
   const age = daysSince(listing.publishedAt);
   const stats: Stat[] = [
     // Virality Rank: 1 = the most viewed and liked persona still for sale. Sold personas have no rank.
@@ -150,7 +172,7 @@ export function PersonaDetail({
           >
             <BackIcon />
           </Link>}
-          <div className="relative mx-auto w-full max-w-[22rem] pt-2 pb-10 sm:max-w-[26rem] lg:max-w-[30rem]">
+          <div className={cn("relative mx-auto w-full max-w-[22rem] pt-2 pb-10 sm:max-w-[26rem]", pictureWidth)}>
             <svg
               viewBox="0 0 400 520"
               aria-hidden="true"
@@ -219,6 +241,7 @@ export function PersonaDetail({
             </ViewTransition>
           </div>
           <Thumbnails
+            className={pictureWidth}
             listing={listing}
             slide={slide}
             locked={locked}
@@ -233,15 +256,18 @@ export function PersonaDetail({
 
         <div className="min-w-0 space-y-6 lg:pt-6">
           <div className="text-center lg:text-left">
-            <ViewTransition
-              name={`persona-name-${listing.id}`}
-              share="persona-morph"
-              default="none"
-            >
-              <h1 className="font-poster text-[4.6rem] leading-[0.85] tracking-wide text-white uppercase [text-wrap:balance] sm:text-[6rem] lg:text-[7.5rem]">
-                <PosterName name={listing.name} />
-              </h1>
-            </ViewTransition>
+            <div className="flex items-start gap-7">
+              <ViewTransition
+                name={`persona-name-${listing.id}`}
+                share="persona-morph"
+                default="none"
+              >
+                <h1 className="min-w-0 flex-1 font-poster text-[4.6rem] leading-[0.85] tracking-wide text-white uppercase [text-wrap:balance] sm:text-[6rem] lg:text-[7.5rem]">
+                  <PosterName name={listing.name} />
+                </h1>
+              </ViewTransition>
+              <LookFacts looks={listing.looks} layout="stack" className={stackAt} />
+            </div>
             {(listing.tagline || deal !== null) && (
               <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-base text-neutral-300 lg:justify-start">
                 {listing.tagline && <span>{listing.tagline}</span>}
@@ -276,18 +302,22 @@ export function PersonaDetail({
             />
           </div>
 
+          {sold && <StillAvailable models={more.models} soldName={listing.name} />}
+
           {listing.bio && <Bio text={listing.bio} />}
+
+          <LookFacts looks={listing.looks} layout="row" className={rowUntil} />
 
           <StatCards stats={stats} />
 
-          <section className="panel p-5" aria-labelledby="you-get">
+          {!sold && <section className="panel p-5" aria-labelledby="you-get">
             <h2
               id="you-get"
               className="font-display text-base font-bold text-neutral-50"
             >
               What you get
             </h2>
-            <ul className="mt-3 space-y-2.5 text-sm text-neutral-300">
+            <ul className="mt-3 grid gap-x-5 gap-y-2.5 text-sm text-neutral-300 sm:grid-cols-2 sm:gap-y-3.5">
               {youGet(refs.total).map((t) => (
                 <li key={t} className="flex items-start gap-2.5">
                   <svg
@@ -304,7 +334,7 @@ export function PersonaDetail({
                 </li>
               ))}
             </ul>
-          </section>
+          </section>}
 
           {isAdmin && !preview && (
             <section className="panel p-5" aria-label="Admin controls">
@@ -332,6 +362,9 @@ export function PersonaDetail({
           )}
         </div>
       </div>
+
+      {!sold && <ToolList />}
+      {!sold && <MoreModels models={more.models} total={more.total} />}
     </div>
   );
 }
@@ -342,12 +375,15 @@ export function PersonaDetail({
  * just a number.
  */
 function Thumbnails({
+  className,
   listing,
   slide,
   locked,
   lockedIndex,
   onPick,
 }: {
+  /** Her picture's widest size on a computer, so the row lines up with it. */
+  className: string;
   listing: PublicListing;
   slide: number;
   locked: number;
@@ -364,7 +400,7 @@ function Thumbnails({
   ];
   if (items.length < 2 && !locked) return null;
   return (
-    <div className="relative z-10 mx-auto -mt-3 w-full max-w-[26rem] lg:max-w-[30rem]">
+    <div className={cn("relative z-10 mx-auto -mt-3 w-full max-w-[26rem]", className)}>
       <ul
         className="flex justify-center gap-1.5 sm:gap-2"
         aria-label={`${listing.name}'s pictures`}
