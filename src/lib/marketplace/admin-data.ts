@@ -135,8 +135,9 @@ export interface PriceRow {
   compareCents: number | null;
   /** Her first preview picture, or null. */
   cover: string | null;
-  /** Views on her page (0 for drafts and before migration 0018). */
+  /** Views and likes her page shows: real ones plus any the admin set (the numbers rank uses). */
   views: number;
+  likes: number;
   /** True while someone's checkout hold is still running (they keep the price they saw). */
   holdActive: boolean;
 }
@@ -161,6 +162,9 @@ export async function listPriceRows(): Promise<PriceRow[]> {
     db.from("listing_images").select("listing_id, storage_path, sort_order").in("listing_id", ids).order("sort_order"),
     getListingStats(ids),
   ]);
+  // listing_stats only covers listings on show; work out drafts' and delisted ones' counts the same way.
+  const hidden = rows.filter((r) => !(r.status === "available" || (r.status === "reserved" && !!r.reserved_until && new Date(r.reserved_until).getTime() <= Date.now()))).map((r) => r.id);
+  Object.assign(stats, await hiddenCounts(hidden));
   const first = new Map<string, string>();
   for (const i of (imgs ?? []) as { listing_id: string; storage_path: string }[]) if (!first.has(i.listing_id)) first.set(i.listing_id, i.storage_path);
   const { data: signed } = first.size ? await db.storage.from("marketplace-previews").createSignedUrls([...first.values()], 3600) : { data: [] };
@@ -176,8 +180,47 @@ export async function listPriceRows(): Promise<PriceRow[]> {
       compareCents: typeof c === "number" && c > 0 ? c : null,
       cover: path ? (url.get(path) ?? null) : null,
       views: stats[r.id]?.views ?? 0,
+      likes: stats[r.id]?.likes ?? 0,
       holdActive: r.status === "reserved" && !!r.reserved_until && new Date(r.reserved_until).getTime() > Date.now(),
     };
   });
   return out.sort((a, b) => (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3));
+}
+
+/**
+ * Views and likes for listings that aren't on show (drafts, delisted), counted like listing_stats: at most 5 views per
+ * person, every heart press, plus the admin's adjustment, never below 0. Zeros if anything fails.
+ */
+async function hiddenCounts(ids: string[]): Promise<Record<string, { views: number; likes: number; rank: null }>> {
+  const out: Record<string, { views: number; likes: number; rank: null }> = Object.fromEntries(ids.map((id) => [id, { views: 0, likes: 0, rank: null }]));
+  if (!ids.length) return out;
+  try {
+    const db = adminClient();
+    const PAGE = 1000;
+    const perViewer = new Map<string, number>();
+    for (let from = 0; from < 50 * PAGE; from += PAGE) {
+      const { data, error } = await db.from("listing_views").select("listing_id, viewer").in("listing_id", ids).range(from, from + PAGE - 1);
+      if (error) throw error;
+      for (const v of (data ?? []) as { listing_id: string; viewer: string }[]) {
+        const k = `${v.listing_id}|${v.viewer}`;
+        perViewer.set(k, (perViewer.get(k) ?? 0) + 1);
+      }
+      if ((data ?? []).length < PAGE) break;
+    }
+    const real: Record<string, { views: number; likes: number }> = Object.fromEntries(ids.map((id) => [id, { views: 0, likes: 0 }]));
+    for (const [k, n] of perViewer) real[k.split("|")[0]].views += Math.min(n, 5);
+    const [{ data: likes }, { data: adjust }] = await Promise.all([
+      db.from("listing_likes").select("listing_id, presses").in("listing_id", ids),
+      db.from("listing_stat_adjust").select("listing_id, views, likes").in("listing_id", ids),
+    ]);
+    for (const l of (likes ?? []) as { listing_id: string; presses?: number | null }[]) real[l.listing_id].likes += l.presses ?? 1;
+    const adj = new Map(((adjust ?? []) as { listing_id: string; views: number; likes: number }[]).map((a) => [a.listing_id, a]));
+    for (const id of ids) {
+      const a = adj.get(id);
+      out[id] = { views: Math.max(0, real[id].views + (a?.views ?? 0)), likes: Math.max(0, real[id].likes + (a?.likes ?? 0)), rank: null };
+    }
+  } catch (e) {
+    console.warn("[marketplace] hidden listing counts unavailable", e instanceof Error ? e.message : e);
+  }
+  return out;
 }

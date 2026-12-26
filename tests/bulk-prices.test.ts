@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCompareMode, applyPriceMode, readAmount } from "@/lib/marketplace/bulk-prices";
+import { applyCompareMode, applyPriceMode, readAmount, readCount } from "@/lib/marketplace/bulk-prices";
 
 describe("bulk price math", () => {
   it("reads dollars and percents", () => {
@@ -39,5 +39,14 @@ describe("bulk price math", () => {
     expect(applyCompareMode(20000, 9900, "above_price", 100)).toBe(19800);
     expect(applyCompareMode(20000, 9900, "default", null)).toBeNull();
     expect(applyCompareMode(20000, 9900, "set", null)).toBeUndefined();
+  });
+
+  it("reads views and likes as whole numbers", () => {
+    expect(readCount("1,240")).toBe(1240);
+    expect(readCount("0")).toBe(0);
+    expect(readCount("1.5")).toBeNull();
+    expect(readCount("-3")).toBeNull();
+    expect(readCount("")).toBeNull();
+    expect(readCount("999999999")).toBeNull();
   });
 });

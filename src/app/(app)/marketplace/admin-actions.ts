@@ -5,7 +5,7 @@ import { firstIssue, friendly, parseId, run, ActionError, type Result } from "@/
 import { holdIsLive, loadListing, mustNotBeSold, recordPriceDrop, revalidateListing, savePrice } from "@/lib/marketplace/listing-core";
 import { listPriceRows, type PriceRow } from "@/lib/marketplace/admin-data";
 import { priceCentsSchema, publicProfileSchema } from "@/lib/marketplace/listing-input";
-import type { PriceChange } from "@/lib/marketplace/bulk-prices";
+import { MAX_COUNT, type PriceChange } from "@/lib/marketplace/bulk-prices";
 
 /**
  * Admin controls on marketplace cards: delist, relist and change the price. Each action starts with the server-side
@@ -76,10 +76,12 @@ export async function loadPriceTable(): Promise<Result<{ rows: PriceRow[] }>> {
 }
 
 const MAX_BULK = 500;
+const isCount = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_COUNT;
 const compareSchema = publicProfileSchema.shape.compareCents;
 
 /**
- * Saves the "Edit prices" pop-up: new prices and compare prices for many listings at once. Both go live straight away,
+ * Saves the "Edit prices" pop-up: new prices, compare prices, views and likes for many listings at once (any of them
+ * alone is fine). Views and likes are the totals her page shows; real ones keep adding on top. All go live straight away,
  * like the price on a card (a live listing's unpublished edits get the new compare price too, so publishing them later
  * doesn't undo it). Someone mid-checkout keeps the price they saw. Sold listings are refused. Each listing is saved on
  * its own, so one failure doesn't stop the rest; failures come back by name.
@@ -118,9 +120,18 @@ export async function saveListingPrices(changes: PriceChange[]): Promise<Result<
             patch.draft = { ...row.draft, publicProfile: { ...row.draft.publicProfile, compareCents: v.data ?? null } };
           }
         }
-        if (!Object.keys(patch).length) continue;
-        const { error: e } = await db.from("marketplace_listings").update(patch).eq("id", id);
-        if (e) throw new ActionError(friendly(e.message));
+        const counts = c.views !== undefined || c.likes !== undefined;
+        if (counts && !(isCount(c.views) && isCount(c.likes))) throw new ActionError("Enter views and likes as whole numbers, 0 or more.");
+        if (!Object.keys(patch).length && !counts) continue;
+        if (Object.keys(patch).length) {
+          const { error: e } = await db.from("marketplace_listings").update(patch).eq("id", id);
+          if (e) throw new ActionError(friendly(e.message));
+        }
+        if (counts) {
+          // Stores the difference from her real counts, so new real views and hearts keep adding on top.
+          const { error: e } = await db.rpc("set_listing_counts", { p_listing: id, p_views: c.views, p_likes: c.likes });
+          if (e) throw new ActionError(/set_listing_counts|PGRST202/.test(`${e.code} ${e.message}`) ? "Views and likes need migration 0046." : "Couldn't save views and likes. Try again.");
+        }
         // A lower price on a live listing is a Price Drop (Admin → CRM → Price Drop).
         if (typeof patch.price_cents === "number" && row.status !== "draft" && patch.price_cents !== row.price_cents) await recordPriceDrop(id, row.price_cents, patch.price_cents);
         touched.add(row.source_character_id);

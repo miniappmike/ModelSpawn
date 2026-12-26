@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { loadPriceTable, saveListingPrices } from "@/app/(app)/marketplace/admin-actions";
 import type { PriceRow } from "@/lib/marketplace/admin-data";
-import { applyCompareMode, applyPriceMode, COMPARE_MODES, PRICE_MODES, readAmount, type CompareMode, type PriceChange, type PriceMode } from "@/lib/marketplace/bulk-prices";
+import { applyCompareMode, applyPriceMode, COMPARE_MODES, PRICE_MODES, readAmount, readCount, type CompareMode, type PriceChange, type PriceMode } from "@/lib/marketplace/bulk-prices";
 import { centsToDollars, compareFor, DEFAULT_COMPARE_CENTS, dealPercent, dollarsToCents } from "@/lib/marketplace/listing-input";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60";
@@ -51,14 +51,16 @@ interface Edit {
   price: string;
   /** Empty = use the default. */
   compare: string;
+  views: string;
+  likes: string;
 }
-const editOf = (r: PriceRow): Edit => ({ price: centsToDollars(r.priceCents), compare: r.compareCents ? centsToDollars(r.compareCents) : "" });
+const editOf = (r: PriceRow): Edit => ({ price: centsToDollars(r.priceCents), compare: r.compareCents ? centsToDollars(r.compareCents) : "", views: String(r.views), likes: String(r.likes) });
 
-/** What a row's inputs mean: cents (undefined when unreadable), compare null for the default. */
-function parsed(e: Edit): { price: number | null; compare: number | null | undefined } {
+/** What a row's inputs mean: cents (price null when unreadable, compare undefined when unreadable and null for the default) and counts (null when unreadable). */
+function parsed(e: Edit): { price: number | null; compare: number | null | undefined; views: number | null; likes: number | null } {
   const price = dollarsToCents(e.price);
   const compare = e.compare.trim() === "" ? null : (dollarsToCents(e.compare) ?? undefined);
-  return { price, compare };
+  return { price, compare, views: readCount(e.views), likes: readCount(e.likes) };
 }
 
 const STATUS: Record<string, { label: string; className: string }> = {
@@ -88,6 +90,26 @@ function MoneyInput({ value, onChange, unit = "$", label, changed, placeholder, 
       {unit === "$" && <span className="text-neutral-500">$</span>}
       <input aria-label={label} inputMode="decimal" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-neutral-50 outline-none placeholder:text-neutral-500" />
       {unit === "%" && <span className="text-neutral-500">%</span>}
+    </label>
+  );
+}
+
+const EYE_PATH = (
+  <>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </>
+);
+const HEART_PATH = <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" />;
+
+/** A views or likes box with its icon. */
+function CountInput({ value, onChange, icon, label, changed, className }: { value: string; onChange: (v: string) => void; icon: "views" | "likes"; label: string; changed?: boolean; className?: string }) {
+  return (
+    <label className={cn("flex h-10 items-center gap-1.5 rounded-[10px] border bg-neutral-950/60 px-2.5 text-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/25", changed ? "border-brand-500/60" : "border-neutral-700", className)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 fill-none stroke-current text-neutral-500" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {icon === "views" ? EYE_PATH : HEART_PATH}
+      </svg>
+      <input aria-label={label} inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-neutral-50 tabular-nums outline-none" />
     </label>
   );
 }
@@ -139,9 +161,10 @@ function Picker<M extends string>({
 }
 
 /**
- * The admin's "Edit prices" pop-up: every unsold listing (live, drafts, delisted) with its views, price, compare price
- * and the deal tag shoppers will see. Tick models and use the Price and Compare price pickers to change them together,
- * or type in a row. Nothing is saved until Save prices; changed values show the old one struck through.
+ * The admin's "Edit prices" pop-up: every unsold listing (live, drafts, delisted) with its views, likes, price, compare
+ * price and the deal tag shoppers will see. Views and likes can be typed in a row (saved like the listing editor's
+ * fields: real ones keep adding on top), and save on their own. Tick models and use the Price and Compare price pickers to change them together,
+ * or type in a row. Nothing is saved until Save changes; changed values show the old one struck through.
  * Phones get it full screen with the rows as cards. Escape or the backdrop closes it.
  */
 function EditPricesDialog({ onClose }: { onClose: () => void }) {
@@ -179,21 +202,30 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
       const c: PriceChange & { name: string } = { id: r.id, name: r.name };
       if (v.price !== null && v.price !== r.priceCents) c.priceCents = v.price;
       if (v.compare !== undefined && v.compare !== r.compareCents) c.compareCents = v.compare;
-      if (c.priceCents !== undefined || c.compareCents !== undefined) out.push(c);
+      // Views and likes are saved together (the server stores both as one adjustment).
+      if (v.views !== null && v.likes !== null && (v.views !== r.views || v.likes !== r.likes)) {
+        c.views = v.views;
+        c.likes = v.likes;
+      }
+      if (c.priceCents !== undefined || c.compareCents !== undefined || c.views !== undefined) out.push(c);
     }
     return out;
   }, [rows, edits]);
-  const nChanges = changes.reduce((n, c) => n + (c.priceCents !== undefined ? 1 : 0) + (c.compareCents !== undefined ? 1 : 0), 0);
+  const byId = new Map((rows ?? []).map((r) => [r.id, r]));
+  const nChanges = changes.reduce((n, c) => {
+    const r = byId.get(c.id);
+    return n + (c.priceCents !== undefined ? 1 : 0) + (c.compareCents !== undefined ? 1 : 0) + (r && c.views !== undefined && c.views !== r.views ? 1 : 0) + (r && c.likes !== undefined && c.likes !== r.likes ? 1 : 0);
+  }, 0);
   const invalid = (rows ?? []).filter((r) => {
     const v = parsed(edits[r.id] ?? editOf(r));
-    return v.price === null || v.compare === undefined;
+    return v.price === null || v.compare === undefined || v.views === null || v.likes === null;
   });
   dirtyRef.current = nChanges > 0;
 
   const close = useRef(onClose);
   useEffect(() => {
     close.current = () => {
-      if (dirtyRef.current && !window.confirm("Close without saving your price changes?")) return;
+      if (dirtyRef.current && !window.confirm("Close without saving your changes?")) return;
       onClose();
     };
   });
@@ -255,7 +287,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
     setNote(undefined);
   }
   function save() {
-    if (invalid.length) return setNote({ text: `Check ${invalid.map((r) => r.name).join(", ")}: enter prices in dollars, like 29.99.`, bad: true });
+    if (invalid.length) return setNote({ text: `Check ${invalid.map((r) => r.name).join(", ")}: enter prices in dollars, like 29.99, and views and likes as whole numbers.`, bad: true });
     setNote(undefined);
     startSave(async () => {
       const r = await saveListingPrices(changes.map(({ name: _n, ...c }) => c));
@@ -265,7 +297,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
       setNote(
         r.failed.length
           ? { text: `Saved ${r.saved}. Not saved: ${r.failed.map((f) => `${f.name || "a listing"} (${f.error})`).join("; ")}`, bad: true }
-          : { text: `Saved prices for ${r.saved} ${r.saved === 1 ? "model" : "models"}.` },
+          : { text: `Saved changes for ${r.saved} ${r.saved === 1 ? "model" : "models"}.` },
       );
     });
   }
@@ -275,23 +307,21 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
     const s = STATUS[r.status] ?? STATUS.delisted;
     return <span className={cn("inline-flex h-[22px] items-center rounded-full px-2 text-[11px] font-semibold whitespace-nowrap", s.className)}>{s.label}</span>;
   };
-  const views = (r: PriceRow) => (
-    <span className="inline-flex items-center gap-1 text-sm text-neutral-300 tabular-nums">
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-none stroke-current text-neutral-500" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-      {r.views.toLocaleString("en-US")}
-      <span className="sr-only">views</span>
-    </span>
-  );
   /** What each row's inputs mean now: price, compare (with the default filled in) and whether each changed. */
   const view = (r: PriceRow) => {
     const e = edits[r.id] ?? editOf(r);
     const v = parsed(e);
     const price = v.price ?? r.priceCents;
     const compare = v.compare === undefined ? r.compareCents : v.compare;
-    return { e, price, compare, priceChanged: v.price !== null && v.price !== r.priceCents, compareChanged: v.compare !== undefined && v.compare !== r.compareCents };
+    return {
+      e,
+      price,
+      compare,
+      priceChanged: v.price !== null && v.price !== r.priceCents,
+      compareChanged: v.compare !== undefined && v.compare !== r.compareCents,
+      viewsChanged: v.views !== null && v.views !== r.views,
+      likesChanged: v.likes !== null && v.likes !== r.likes,
+    };
   };
   const dealTag = (price: number, compare: number | null, long: boolean) => {
     const pct = dealPercent(price, compareFor(compare));
@@ -314,14 +344,16 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Edit prices"
-        className="flex h-full w-full flex-col overflow-hidden bg-neutral-950 sm:h-auto sm:max-h-full sm:max-w-[1080px] sm:rounded-[20px] sm:border sm:border-neutral-800 sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/0.9)]"
+        aria-label="Edit prices and stats"
+        className="flex h-full w-full flex-col overflow-hidden bg-neutral-950 sm:h-auto sm:max-h-full sm:max-w-[1200px] sm:rounded-[20px] sm:border sm:border-neutral-800 sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/0.9)]"
       >
         <div className="flex items-start gap-2.5 border-b border-neutral-800 px-3.5 pt-3.5 pb-3 sm:px-5 sm:pt-[18px] sm:pb-3.5">
           <TagIcon className="mt-1 text-brand-400" />
           <div className="min-w-0 flex-1">
-            <h2 className="text-[17px] font-bold text-neutral-50 sm:text-[19px]">Edit prices</h2>
-            <p className="mt-0.5 text-[13px] text-neutral-400">Tick models, then set their price or compare price together. Sold models aren&apos;t listed.</p>
+            <h2 className="text-[17px] font-bold text-neutral-50 sm:text-[19px]">Edit prices and stats</h2>
+            <p className="mt-0.5 text-[13px] text-neutral-400">
+              Tick models, then set their price or compare price together, or type views and likes in a row. Real views and likes keep adding on top. Sold models aren&apos;t listed.
+            </p>
           </div>
           <button
             ref={closeRef}
@@ -379,6 +411,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                     <th className="px-3 py-2.5">Model</th>
                     <th className="px-3 py-2.5">Status</th>
                     <th className="px-3 py-2.5">Views</th>
+                    <th className="px-3 py-2.5">Likes</th>
                     <th className="px-3 py-2.5">Price</th>
                     <th className="px-3 py-2.5">Compare price</th>
                     <th className="px-3 py-2.5">Shoppers see</th>
@@ -407,16 +440,27 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                           </button>
                         </td>
                         <td className="px-3 py-2.5">{statusPill(r)}</td>
-                        <td className="px-3 py-2.5">{views(r)}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <CountInput icon="views" label={`${r.name} views`} value={v.e.views} onChange={(t) => setEdit(r.id, { views: t })} changed={v.viewsChanged} className="w-[92px]" />
+                            {v.viewsChanged && struck(r.views.toLocaleString("en-US"))}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <CountInput icon="likes" label={`${r.name} likes`} value={v.e.likes} onChange={(t) => setEdit(r.id, { likes: t })} changed={v.likesChanged} className="w-[80px]" />
+                            {v.likesChanged && struck(r.likes.toLocaleString("en-US"))}
+                          </div>
+                        </td>
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-2.5">
-                            <MoneyInput label={`${r.name} price`} value={v.e.price} onChange={(t) => setEdit(r.id, { price: t })} changed={v.priceChanged} className="w-[116px]" />
+                            <MoneyInput label={`${r.name} price`} value={v.e.price} onChange={(t) => setEdit(r.id, { price: t })} changed={v.priceChanged} className="w-[112px]" />
                             {v.priceChanged && struck(money(r.priceCents))}
                           </div>
                         </td>
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-2.5">
-                            <MoneyInput label={`${r.name} compare price`} value={v.e.compare} placeholder={`${DEFAULT_LABEL.slice(1)} default`} onChange={(t) => setEdit(r.id, { compare: t })} changed={v.compareChanged} className="w-[116px]" />
+                            <MoneyInput label={`${r.name} compare price`} value={v.e.compare} placeholder={`${DEFAULT_LABEL.slice(1)} default`} onChange={(t) => setEdit(r.id, { compare: t })} changed={v.compareChanged} className="w-[112px]" />
                             {v.compareChanged && struck(r.compareCents ? money(r.compareCents) : DEFAULT_LABEL)}
                           </div>
                         </td>
@@ -454,7 +498,6 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                         <div className="flex min-w-0 items-center gap-2">
                           <b className="truncate text-[15px] text-neutral-50">{r.name}</b>
                           {statusPill(r)}
-                          {views(r)}
                           <span className="flex-1" />
                           {dealTag(v.price, v.compare, false)}
                         </div>
@@ -468,6 +511,16 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                             <div className="text-[11px] font-semibold text-neutral-400">Compare price</div>
                             <MoneyInput label={`${r.name} compare price`} value={v.e.compare} placeholder={`${DEFAULT_LABEL.slice(1)} default`} onChange={(t) => setEdit(r.id, { compare: t })} changed={v.compareChanged} className="h-9" />
                             {v.compareChanged && <div className="mt-0.5">{struck(r.compareCents ? money(r.compareCents) : `Default ${DEFAULT_LABEL}`)}</div>}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-semibold text-neutral-400">Views</div>
+                            <CountInput icon="views" label={`${r.name} views`} value={v.e.views} onChange={(t) => setEdit(r.id, { views: t })} changed={v.viewsChanged} className="h-9" />
+                            {v.viewsChanged && <div className="mt-0.5">{struck(r.views.toLocaleString("en-US"))}</div>}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-semibold text-neutral-400">Likes</div>
+                            <CountInput icon="likes" label={`${r.name} likes`} value={v.e.likes} onChange={(t) => setEdit(r.id, { likes: t })} changed={v.likesChanged} className="h-9" />
+                            {v.likesChanged && <div className="mt-0.5">{struck(r.likes.toLocaleString("en-US"))}</div>}
                           </div>
                         </div>
                       </div>
@@ -505,7 +558,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
             <span className="max-sm:hidden">Undo changes</span>
           </Button>
           <Button type="button" className="h-10" disabled={!nChanges || saving} onClick={save}>
-            {saving ? "Saving..." : "Save prices"}
+            {saving ? "Saving..." : "Save changes"}
           </Button>
         </div>
       </div>
