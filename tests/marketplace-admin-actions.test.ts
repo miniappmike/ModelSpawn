@@ -60,6 +60,13 @@ vi.mock("@/lib/supabase/admin", () => ({
       return q;
     };
     return {
+      rpc: async (fn: string, args: Row) => {
+        if (fn === "set_listing_counts") {
+          (h.tables.listing_stat_adjust ??= []).push({ listing_id: args.p_listing, views: args.p_views, likes: args.p_likes });
+          return { data: [{ views: args.p_views, likes: args.p_likes }], error: null };
+        }
+        return { data: [], error: null };
+      },
       from: query,
       storage: {
         from: (bucket: string) => ({
@@ -262,5 +269,22 @@ describe("saveListingPrices (Edit prices pop-up)", () => {
     const r = await saveListingPrices([{ id: LISTING, priceCents: 10 }]);
     expect(r.ok && r.failed.length).toBe(1);
     expect(row().price_cents).toBe(2900);
+  });
+
+  it("saves views and likes on their own, with no price change", async () => {
+    seed();
+    const r = await saveListingPrices([{ id: LISTING, views: 180, likes: 24 }]);
+    expect(r).toEqual({ ok: true, saved: 1, failed: [] });
+    expect(h.tables.listing_stat_adjust).toEqual([{ listing_id: LISTING, views: 180, likes: 24 }]);
+    expect(row().price_cents).toBe(2900);
+    expect(h.revalidated).toEqual(expect.arrayContaining(["/marketplace"]));
+  });
+
+  it("refuses views or likes that aren't whole numbers, or one without the other", async () => {
+    for (const c of [{ views: -1, likes: 2 }, { views: 1.5, likes: 2 }, { views: 10 }]) {
+      const r = await saveListingPrices([{ id: LISTING, ...c }]);
+      expect(r.ok && r.failed[0]?.error).toBe("Enter views and likes as whole numbers, 0 or more.");
+    }
+    expect(h.tables.listing_stat_adjust).toBeUndefined();
   });
 });

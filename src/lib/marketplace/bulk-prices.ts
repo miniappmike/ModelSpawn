@@ -69,9 +69,25 @@ export function applyCompareMode(stored: number | null, priceCents: number, mode
   return inRange(out) ? out : undefined;
 }
 
-/** One model's change, as sent to the server. A field left out is unchanged; compareCents null means "use the default". */
+/** The most views or likes a listing can be set to show. */
+export const MAX_COUNT = 100_000_000;
+
+/** Reads a typed views or likes count: a whole number from 0 to MAX_COUNT (commas allowed), else null. */
+export function readCount(text: string): number | null {
+  const t = text.trim().replace(/,/g, "");
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n <= MAX_COUNT ? n : null;
+}
+
+/**
+ * One model's change, as sent to the server. A field left out is unchanged; compareCents null means "use the default".
+ * views and likes are the totals her page should show (real ones keep adding on top); they are sent together.
+ */
 export interface PriceChange {
   id: string;
   priceCents?: number;
   compareCents?: number | null;
+  views?: number;
+  likes?: number;
 }
