@@ -10,6 +10,8 @@
 // MOCK_LISTINGS=2 drops the third persona (Mila), leaving two. MOCK_ADMIN=1 makes the user an admin with three other people (one on the Beta Tester plan), for Admin → People;
 // plan changes are kept until the server stops. It also fills Admin → CRM (follow-ups, templates, rules, sent emails,
 // blasts); MOCK_PHOTOS=/dir/with/pictures serves real photos (.webp/.jpg/.png) as the persona's listing pictures.
+// MOCK_MORE=1 (with MOCK_PHOTOS=public/landing) lists four models with looks for More Models, one with a long name
+// (/marketplace/alexandria), and a sold one (/marketplace/zara).
 const http = require('http');
 let expired = false; // see /__expire
 // The persona's hearts and views, kept while the server runs (one heart per person, 5 views per person; admins add a heart per press).
@@ -104,6 +106,11 @@ if (process.env.MOCK_ADMIN) {
     tables.listing_views = [...tables.listing_views.map((v) => ({ listing_id: LID, ...v })), ...seen.flatMap(([i, ds]) => ds.map((d) => ({ listing_id: L2, viewer: `u:${more[i].id}`, day: day(d) }))), { listing_id: L3, viewer: `u:${more[0].id}`, day: day(9) }];
     tables.listing_likes = [{ listing_id: L2, liker: `u:${more[0].id}` }, { listing_id: L2, liker: `u:${more[1].id}` }];
   }
+}
+if (process.env.MOCK_MORE) {
+  const more = [['Nova Lane', 'nova', 'Black', 'Brown', 'Brown', 9, 'satin-dress'], ['Sienna Rossi', 'sienna', 'Brown', 'Light', 'Brown', 4, 'hotel'], ['Alexandria Montgomery', 'alexandria', 'Strawberry Blonde', 'Light', 'Green', 8, 'street'], ['Ivy Chen', 'ivy', 'Black', 'Brown', 'Green', 12, 'stadium'], ['Zara Bell', 'zara', 'Black', 'Tan', 'Brown', 30, 'dinner']];
+  tables.marketplace_listings = more.map(([name, slug, hair, skin, eyes, days], i) => ({ id: i ? `44444444-4444-4444-8444-44444444445${i}` : LID, name, slug, old_slugs: [], price_cents: 4999, currency: 'usd', status: slug === 'zara' ? 'sold' : 'available', reserved_until: null, published_at: ago(days * 24 * 60), sold_at: slug === 'zara' ? ago(60) : null, public_profile: { tagline: 'AI Lifestyle', bio: 'Coffee runs and a killer dress', tags: [], looks: { hair, skin, eyes } } }));
+  tables.listing_images = more.flatMap(([, , , , , , photo], i) => [photo, 'romper', 'robe'].map((n, k) => ({ id: `5555557${i}-5555-4555-8555-55555555555${k}`, listing_id: tables.marketplace_listings[i].id, storage_path: `x${i}/${n}.webp`, sort_order: k })));
 }
 const photoFile = (p) => { const d = process.env.MOCK_PHOTOS; if (!d) return null; const name = p.split('/').pop().split('?')[0]; const f = require('path').join(d, name); return require('fs').existsSync(f) ? require('fs').readFileSync(f) : null; };
 let authUsers = [user, ...people.map((x) => ({ ...user, id: x.id, email: x.email, last_sign_in_at: ago(90) }))];
