@@ -8,7 +8,7 @@ import { Logo } from "@/components/logo";
 import { Brush, ChevronRight, Coins, Gift, Images, KeyRound, LayoutDashboard, Package2, ReceiptText, Settings, Sparkles } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { useSheetDrag } from "@/lib/sheet-drag";
-import { CONTACT_EMAIL, DISCORD_URL, GET_KEY_PATH } from "@/lib/links";
+import { CONTACT_EMAIL, DISCORD_URL, GET_KEY_PATH, INSTAGRAM_URL } from "@/lib/links";
 import { INVITE_PATH, INVITES_LIVE, INVITES_SOON_TEXT } from "@/lib/invites";
 import { SoonBadge } from "@/components/soon-badge";
 import { BackIcon, CharactersIcon, CreateModelIcon, GridIcon, InjectIcon, LikenessIcon, SparkIcon, StoreIcon, VariantsIcon } from "@/components/icons";
@@ -187,6 +187,7 @@ export function MobileDock() {
               <Link href="/terms" className="py-1.5">Terms</Link>
               <Link href="/privacy" className="py-1.5">Privacy</Link>
               <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="py-1.5">Discord</a>
+              <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="py-1.5">Instagram</a>
               <a href={`mailto:${CONTACT_EMAIL}`} className="py-1.5">Contact</a>
             </p>
           </div>

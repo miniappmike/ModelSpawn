@@ -16,6 +16,7 @@ import { PersonaCheckout } from "@/components/marketplace/persona-checkout";
 import { splitName } from "@/lib/marketplace/slug";
 import { StatCards, type Stat } from "@/components/marketplace/stat-cards";
 import { ToolList } from "@/components/marketplace/tool-list";
+import { WhyBuilt } from "@/components/marketplace/why-built";
 import { looksBeside, type MoreModel } from "@/lib/marketplace/more-models";
 import { cn } from "@/lib/utils";
 import { liveStats, recordView, type LiveStats } from "@/lib/marketplace/view-actions";
@@ -376,6 +377,7 @@ export function PersonaDetail({
 
       {!sold && <ToolList />}
       {!sold && <MoreModels models={more.models} total={more.total} />}
+      <WhyBuilt inert={preview} />
     </div>
   );
 }
