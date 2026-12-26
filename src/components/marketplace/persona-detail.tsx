@@ -22,6 +22,7 @@ import { liveStats, recordView, type LiveStats } from "@/lib/marketplace/view-ac
 import {
   daysSince,
   formatPrice,
+  marketQuery,
   type ListingStat,
   type PublicListing,
 } from "@/lib/marketplace/view";
@@ -278,13 +279,18 @@ export function PersonaDetail({
               <ul
                 className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start"
                 aria-label="Tags"
+                inert={preview}
               >
                 {listing.tags.map((t) => (
                   <li
                     key={t}
-                    className="rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-1.5 text-[13px] font-medium text-neutral-200"
                   >
-                    {t}
+                    <Link
+                      href={`/marketplace${marketQuery({ filter: { looks: {}, q: t } })}`}
+                      className="block rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-1.5 text-[13px] font-medium text-neutral-200 transition hover:border-brand-500/60 hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                    >
+                      {t}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -306,7 +312,12 @@ export function PersonaDetail({
 
           {listing.bio && <Bio text={listing.bio} />}
 
-          <LookFacts looks={listing.looks} layout="row" className={rowUntil} />
+          {/* Tapping a look leaves the page, so not from the editor's preview. */}
+          {hasLooks(listing.looks) && (
+            <div inert={preview} className={rowUntil}>
+              <LookFacts looks={listing.looks} layout="row" />
+            </div>
+          )}
 
           <StatCards stats={stats} />
 
