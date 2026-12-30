@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareFor, dealPercent, previewFileName, previewSourceOf, publicProfileSchema } from "@/lib/marketplace/listing-input";
+import { compareFor, dealPercent, previewFileName, previewSourceOf, publicProfileSchema, VERIFIED_MODEL_BENCHMARK, verifiedDealPercent } from "@/lib/marketplace/listing-input";
 
 describe("dealPercent", () => {
   it("rounds down, so the tag never claims more than is true", () => {
@@ -42,11 +42,31 @@ describe("compareCents in the public profile", () => {
 });
 
 describe("the default comparison", () => {
-  it("is $197 (Famebase's lowest model price) unless the listing sets its own", () => {
+  it("retains the legacy $197 internal default unless the listing sets its own", () => {
     expect(compareFor(null)).toBe(19700);
     expect(compareFor(undefined)).toBe(19700);
     expect(compareFor(24900)).toBe(24900);
     expect(dealPercent(14900, compareFor(null))).toBe(24); // 24.37%
     expect(dealPercent(19700, compareFor(null))).toBeNull();
+  });
+});
+
+
+describe("verified customer-facing comparison", () => {
+  it("uses the sourced $79 offer and rounds $49.99 to 37%", () => {
+    expect(VERIFIED_MODEL_BENCHMARK.priceCents).toBe(7900);
+    expect(VERIFIED_MODEL_BENCHMARK.source).toBe("https://famebase.co/pricing");
+    expect(VERIFIED_MODEL_BENCHMARK.checkedOn).toBe("December 30, 2026");
+    expect(verifiedDealPercent(4999)).toBe(37);
+  });
+  it("never uses a legacy per-listing reference price as its public benchmark", () => {
+    expect(dealPercent(4999, compareFor(24900))).toBe(79);
+    expect(verifiedDealPercent(4999)).toBe(37);
+  });
+  it("hides invalid prices, prices near the benchmark and prices at or above it", () => {
+    for (const price of [0, -1, NaN, Infinity, 7506, 7899, 7900, 10000]) {
+      expect(verifiedDealPercent(price)).toBeNull();
+    }
+    expect(verifiedDealPercent(7505)).toBe(5);
   });
 });

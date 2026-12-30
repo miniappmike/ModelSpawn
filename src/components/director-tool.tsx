@@ -161,35 +161,46 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
   const tagCount = photos.length + (sheetsOn ? 2 : 0);
   // The @ menu and the "Type @ to reference" chips: one per uploaded photo (up to 8), none before the first upload.
   const tagRefs = photos.slice(0, 8).map((p) => ({ thumb: p.preview }));
+  const realismControl = (
+    <label className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 text-sm transition-colors hover:border-neutral-500 has-[:checked]:border-brand-500/70 has-[:checked]:bg-brand-500/15">
+      <input type="checkbox" checked={realism} onChange={(e) => toggleRealism(e.target.checked)} /> Inject realism
+      <InfoTip label="About Inject realism">
+        On: the prompt adds real skin texture, natural light, depth and shadows, so it looks like a real photo. Off: nothing is added, and fantastical things you ask for (a dragon, magic, another world) are left exactly as you imagine them.
+      </InfoTip>
+    </label>
+  );
+  const mobileGenerationSettings = { summary: `Realism ${realism ? "on" : "off"}`, extra: realismControl };
 
   return (
-    <div className="mt-5 grid gap-4 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
-      <section className="panel flex flex-col gap-2 p-4">
-        <Label htmlFor="director-character">Character</Label>
+    <div className="mt-5 grid gap-4 max-sm:mt-3 max-sm:gap-3 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+      <section className="panel flex min-w-0 flex-col gap-2 p-4 max-sm:p-2.5">
+        <Label htmlFor="director-character" className="max-sm:sr-only">Character</Label>
         <CharacterPicker
           id="director-character"
           value={characterId}
           onChange={setCharacterId}
-          characters={characters.map((c) => ({ id: c.id, name: c.name, photo: c.photo, note: c.ready ? undefined : "Needs both sheets" }))}
+          compactMobile
+          characters={characters.map((c) => ({ id: c.id, name: c.name, photo: c.photo, note: c.ready ? undefined : "Needs both sheets", mobileNote: c.ready ? "Face & body sheets ready" : undefined }))}
         />
         {!character.ready && !editing && (
           <p className="text-sm text-amber-400">
             Director always sends {character.name}&apos;s face sheet and body sheet. Make both on <Link href={`/characters/${character.id}`} className="underline">her character page</Link> first.
           </p>
         )}
-        {character.ready && !groupOn && !editing && <p className="text-xs text-neutral-500">Sent with every image: @image1 her face sheet, @image2 her body sheet, under her identity and body lock.</p>}
+        {character.ready && !groupOn && !editing && <p className="text-xs text-neutral-500 max-sm:sr-only">Sent with every image: @image1 her face sheet, @image2 her body sheet, under her identity and body lock.</p>}
         {generation && !editing && (
           <GroupAdd
             primaryId={characterId}
             value={groupIds}
             onChange={setGroupIds}
             characters={characters.map((c) => ({ id: c.id, name: c.name, photo: c.photo, sheet: c.ready }))}
+            compactMobile
           />
         )}
       </section>
 
-      <section className="panel flex flex-col gap-3 p-4">
-        <div role="tablist" aria-label="Director mode" className="flex w-fit gap-1 rounded-full border border-neutral-700 p-1 text-sm">
+      <section className="panel flex min-w-0 flex-col gap-3 p-4 max-sm:p-3">
+        <div role="tablist" aria-label="Director mode" className="flex w-fit gap-1 rounded-full border border-neutral-700 p-1 text-sm max-sm:w-full">
           {(
             [
               ["new", "New shot"],
@@ -202,7 +213,7 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
               role="tab"
               aria-selected={mode === id}
               onClick={() => setMode(id)}
-              className={`rounded-full px-3 py-1 transition-colors ${mode === id ? "bg-brand-500/20 text-neutral-50" : "text-neutral-400 hover:text-neutral-200"}`}
+              className={`rounded-full px-3 py-1 transition-colors max-sm:min-h-9 max-sm:flex-1 ${mode === id ? "bg-brand-500/20 text-neutral-50" : "text-neutral-400 hover:text-neutral-200"}`}
             >
               {label}
             </button>
@@ -278,6 +289,7 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
                   kind="edit"
                   meta={{ target: paths[0], extrasFirst: true, refs: sheetsOn ? ["face_sheet", "body_sheet"] : [] }}
                   actionLabel="Generate edit"
+                  compactMobileSettings={{}}
                 />
               ) : (
                 <p className="text-xs text-neutral-500">Add a photo and describe the changes to generate.</p>
@@ -304,12 +316,7 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
           }
         />
         <p className="text-xs text-neutral-500">Anything you leave out (the place, outfit, pose, light) is chosen to fit. Each press makes a fresh take.</p>
-        <label className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 text-sm transition-colors hover:border-neutral-500 has-[:checked]:border-brand-500/70 has-[:checked]:bg-brand-500/15">
-          <input type="checkbox" checked={realism} onChange={(e) => toggleRealism(e.target.checked)} /> Inject realism
-          <InfoTip label="About Inject realism">
-            On: the prompt adds real skin texture, natural light, depth and shadows, so it looks like a real photo. Off: nothing is added, and fantastical things you ask for (a dragon, magic, another world) are left exactly as you imagine them.
-          </InfoTip>
-        </label>
+        {generation && character.ready ? <div className="contents max-sm:hidden">{realismControl}</div> : realismControl}
         {generation ? (
           character.ready &&
           (groupOn ? (
@@ -321,9 +328,10 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
               meta={{ group: [characterId, ...extras], real: realism }}
               actionLabel="Create group photo"
               autoAspectRatio="3:2"
+              compactMobileSettings={mobileGenerationSettings}
             />
           ) : (
-            <GenerateImage key={characterId} prompt={direction} characterId={characterId} extraPaths={[]} kind="inject" meta={{ direct: true, real: realism }} actionLabel="Generate" />
+            <GenerateImage key={characterId} prompt={direction} characterId={characterId} extraPaths={[]} kind="inject" meta={{ direct: true, real: realism }} actionLabel="Generate" compactMobileSettings={mobileGenerationSettings} />
           ))
         ) : (
           <p className="text-sm text-amber-400">

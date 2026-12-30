@@ -27,7 +27,7 @@ import {
   type ListingStat,
   type PublicListing,
 } from "@/lib/marketplace/view";
-import { dealPercent } from "@/lib/marketplace/listing-input";
+import { verifiedDealPercent } from "@/lib/marketplace/listing-input";
 
 /** What the buyer gets. The reference photos line gives the real number when it's known ("10 Reference Photos"). */
 function youGet(references: number): string[] {
@@ -108,7 +108,7 @@ export function PersonaDetail({
   const showLocked = locked > 0 && !sold;
   const deal = sold
     ? null
-    : dealPercent(listing.priceCents, listing.compareCents);
+    : verifiedDealPercent(listing.priceCents);
   // Her looks sit beside her name where there's room for both, else in a row under her bio (always on phones and in the
   // preview, whose window is narrower than the screen).
   const beside = preview || !hasLooks(listing.looks) ? "never" : looksBeside(listing.name);
@@ -273,7 +273,7 @@ export function PersonaDetail({
             {(listing.tagline || deal !== null) && (
               <p className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-base text-neutral-300 lg:justify-start">
                 {listing.tagline && <span>{listing.tagline}</span>}
-                {deal !== null && <DealTag percent={deal} />}
+                {deal !== null && <DealTag priceCents={listing.priceCents} />}
               </p>
             )}
             {listing.tags.length > 0 && (

@@ -80,6 +80,7 @@ function GenerateImageInner({
   checkLikeness = true,
   historyId,
   xrefs = true,
+  compactMobileSettings,
 }: {
   prompt: string;
   characterId?: string | null;
@@ -118,6 +119,8 @@ function GenerateImageInner({
   historyId?: string | null;
   /** Show the "X references" checkbox (her X Reference photos are sent last). Off where the page has its own. */
   xrefs?: boolean;
+  /** Phone-only disclosure for secondary settings. Desktop controls keep their existing arrangement. */
+  compactMobileSettings?: { summary?: string; extra?: React.ReactNode };
 }) {
   const router = useRouter();
   const free = freeImagesLeft !== null;
@@ -127,6 +130,8 @@ function GenerateImageInner({
   const targetShape = matchTarget ? autoAspectRatio : undefined;
   const aspectRatio = lockedAspectRatio ?? targetShape ?? chosenAspectRatio;
   const [outputFormat, setOutputFormat] = useState<ImageOutputFormat>("jpeg");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsId = useId();
   // The size, shape and format last chosen anywhere on the site come back on every card, so images are made the same
   // way without choosing again. A sheet (fixed shape) keeps its own. Read after mounting, so the server render matches.
   const [loaded, setLoaded] = useState(false);
@@ -343,10 +348,34 @@ function GenerateImageInner({
   const cost =
     billing === "credits" ? <TokenCost n={imageTokens(resolution, sendsXrefs ? xrefCount : 0)} onPink /> : price ? ` · about $${Number(price).toFixed(3)}` : "";
   const label = free ? `Generate my free image (${freeImagesLeft} left)` : <>{result ? "Regenerate" : actionLabel}{cost}</>;
+  const settingsSummary = [
+    (free ? "1k" : resolution).toUpperCase(),
+    targetShape ? "Match photo" : aspectRatio,
+    outputFormat.toUpperCase(),
+    compactMobileSettings?.summary,
+    showXref && xref ? "X refs on" : null,
+  ].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex flex-col gap-3 border-t border-neutral-800 pt-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className={`flex flex-col gap-3 border-t border-neutral-800 pt-3 ${compactMobileSettings ? "max-sm:border-0 max-sm:pt-0" : ""}`}>
+      {compactMobileSettings && (
+        <button
+          type="button"
+          aria-expanded={settingsOpen}
+          aria-controls={settingsId}
+          onClick={() => setSettingsOpen((open) => !open)}
+          className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-neutral-700/80 bg-neutral-950/60 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:hidden"
+        >
+          <span className="min-w-0 flex-1 text-xs leading-snug">
+            <span className="mr-2 font-semibold text-neutral-200">Settings</span>
+            <span className="text-neutral-400">{settingsSummary}</span>
+          </span>
+          <svg viewBox="0 0 20 20" aria-hidden="true" className={`h-4 w-4 shrink-0 fill-none stroke-neutral-400 transition-transform ${settingsOpen ? "rotate-180" : ""}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m5 7.5 5 5 5-5" />
+          </svg>
+        </button>
+      )}
+      <div id={compactMobileSettings ? settingsId : undefined} className={`flex flex-wrap items-center gap-2 text-sm ${compactMobileSettings && !settingsOpen ? "max-sm:hidden" : ""}`}>
         <label className="flex items-center gap-1.5 text-neutral-400">
           Size
           <select className={select} value={free ? "1k" : resolution} disabled={free} onChange={(e) => {
@@ -387,6 +416,7 @@ function GenerateImageInner({
             {billing === "credits" && <span className="text-xs text-neutral-500">(+{XREF_CREDITS} tokens a photo)</span>}
           </label>
         )}
+        {compactMobileSettings?.extra && <div className="basis-full sm:hidden">{compactMobileSettings.extra}</div>}
       </div>
       {free && <p className="text-xs text-neutral-500">Your free image is made at 1k, and you can only make one.</p>}
 

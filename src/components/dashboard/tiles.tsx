@@ -97,11 +97,11 @@ const TOOLS = [
 /** What takes the next-step tile's place once the first steps are done. */
 function QuickTools({ className }: { className?: string }) {
   return (
-    <section aria-label="Quick tools" className={cn("panel flex flex-col gap-3 p-4 sm:p-5", className)}>
+    <section aria-label="Quick tools" className={cn("panel flex flex-col gap-2 p-3 sm:gap-3 sm:p-5", className)}>
       <p className={cn(LABEL, "text-neutral-500")}>Quick tools</p>
-      <div className="grid flex-1 grid-cols-2 gap-2">
+      <div className="grid flex-1 grid-cols-4 gap-1.5 sm:grid-cols-2 sm:gap-2">
         {TOOLS.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} className="flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-800/50 text-[13px] font-semibold text-neutral-100 transition-all hover:border-brand-500/50 hover:bg-neutral-800 active:scale-[0.97]">
+          <Link key={href} href={href} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-neutral-800 bg-neutral-800/50 text-center text-[10px] sm:min-h-[4.25rem] sm:gap-1.5 sm:text-[13px] font-semibold text-neutral-100 transition-all hover:border-brand-500/50 hover:bg-neutral-800 active:scale-[0.97]">
             <Icon className="h-5 w-5 text-brand-300" />
             {label}
           </Link>
@@ -147,7 +147,7 @@ export function RecentImages({ images, className }: { images: DashImage[]; class
       return next;
     });
   return (
-    <section aria-label="Recent images" className={cn("panel flex flex-col gap-3 p-4 sm:p-5", className)}>
+    <section aria-label="Recent images" className={cn("panel flex flex-col gap-2 p-3 sm:gap-3 sm:p-5", className)}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-base font-bold text-neutral-50">
           Recent images <span className="ml-1 text-xs font-normal text-neutral-500">save them before they expire</span>

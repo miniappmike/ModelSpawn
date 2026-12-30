@@ -43,8 +43,8 @@ export const publicProfileSchema = z.object({
   bio: z.string().trim().max(1200, "The bio can be up to 1,200 characters."),
   tags: z.array(z.string().trim().min(1).max(24, "Each tag can be up to 24 characters.")).max(8, "Use up to 8 tags."),
   /**
-   * What other model sites charge for a model like her, in cents. When her price is at least 5% under it, her page shows
-   * a small "-N% vs. other model sites" tag. null or left out: DEFAULT_COMPARE_CENTS ($197).
+   * Legacy internal comparison value, not a substantiated customer-facing benchmark.
+   * Preserved for existing listing and bulk price workflows.
    */
   compareCents: z.number().int().min(MIN_PRICE_CENTS).max(MAX_PRICE_CENTS, "The highest price is $100,000.").nullable().optional(),
   /** Her looks, one value per category (hair, skin, eyes), picked from the shared library. */
@@ -66,12 +66,11 @@ export const PREVIEW_SOURCES = ["profile_photo", "face_sheet", "body_sheet", ...
 export type PreviewSource = string;
 
 /**
- * What her price is compared with when her listing doesn't set its own: $197, the lowest price of a model on Famebase,
- * the biggest marketplace for ready-made AI models (owner, December 13). Change it here if their lowest price changes.
+ * Legacy default for internal stored comparison values. Public pricing uses VERIFIED_MODEL_BENCHMARK instead.
  */
 export const DEFAULT_COMPARE_CENTS = 19_700;
 
-/** The comparison her page uses: the listing's own, else the default. */
+/** Legacy internal compare value: the listing’s own, else the default. */
 export const compareFor = (stored: number | null | undefined): number => (stored && stored > 0 ? stored : DEFAULT_COMPARE_CENTS);
 
 /**
@@ -82,6 +81,20 @@ export function dealPercent(priceCents: number, compareCents: number | null | un
   if (!compareCents || !(priceCents > 0) || priceCents >= compareCents) return null;
   const pct = Math.floor(((compareCents - priceCents) / compareCents) * 100);
   return pct >= 5 ? pct : null;
+}
+
+/** One-time published 1-of-1 model offer. Not a market average or an equivalent package guarantee. */
+export const VERIFIED_MODEL_BENCHMARK = {
+  priceCents: 7900,
+  checkedOn: "December 30, 2026",
+  source: "https://famebase.co/pricing",
+} as const;
+
+/** Public tag uses the same source for every listing, irrespective of legacy internal comparison values. */
+export function verifiedDealPercent(priceCents: number): number | null {
+  const benchmark = VERIFIED_MODEL_BENCHMARK.priceCents;
+  if (!Number.isFinite(priceCents) || priceCents <= 0 || priceCents * 100 > benchmark * 95) return null;
+  return Math.round(((benchmark - priceCents) / benchmark) * 100);
 }
 
 /**

@@ -65,23 +65,24 @@ export function MarketProgress({ initial, avatars = [] }: { initial: MarketCount
   const pct = Math.round(soldShare(counts) * 100);
   return (
     <div
-      className="inline-flex max-w-full items-center gap-3 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 backdrop-blur max-sm:w-full max-sm:justify-center"
+      className="inline-flex max-w-full items-center gap-3 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 backdrop-blur max-sm:w-full max-sm:justify-center max-sm:gap-2 max-sm:px-2"
       role="group"
       aria-label="How many personas are left"
     >
       {avatars.length > 0 && (
-        <span className="flex shrink-0 -space-x-2" aria-hidden="true">
+        <span className="hidden shrink-0 -space-x-2 sm:flex" aria-hidden="true">
           {avatars.slice(0, 4).map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element -- signed storage link
             <img key={i} src={src} alt="" draggable={false} className="h-6 w-6 rounded-full object-cover ring-2 ring-neutral-950" />
           ))}
         </span>
       )}
-      <p className="text-[13px] font-semibold whitespace-nowrap text-neutral-50">
+      <p className="text-xs font-semibold whitespace-nowrap sm:text-[13px] text-neutral-50">
         <span className="tabular-nums">{counts.available}</span> available <span className="mx-0.5 text-neutral-600">·</span>{" "}
         <span className="tabular-nums text-neutral-300">{counts.sold}</span> <span className="text-neutral-300">sold</span>
       </p>
-      <div className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Share of personas sold">
+      <span className="text-xs text-neutral-400 sm:hidden">· One owner each</span>
+      <div className="sr-only shrink-0 sm:not-sr-only sm:h-1.5 sm:w-14 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Share of personas sold">
         <div
           className="h-full rounded-full bg-gradient-to-r from-brand-500 to-iris-500 transition-[width] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
           style={{ width: `${pct}%`, minWidth: pct > 0 ? "0.375rem" : 0 }}
