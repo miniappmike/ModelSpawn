@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { loadPriceTable, saveListingPrices } from "@/app/(app)/marketplace/admin-actions";
 import type { PriceRow } from "@/lib/marketplace/admin-data";
 import { applyCompareMode, applyPriceMode, COMPARE_MODES, PRICE_MODES, readAmount, readCount, type CompareMode, type PriceChange, type PriceMode } from "@/lib/marketplace/bulk-prices";
-import { centsToDollars, compareFor, DEFAULT_COMPARE_CENTS, dealPercent, dollarsToCents } from "@/lib/marketplace/listing-input";
+import { centsToDollars, DEFAULT_COMPARE_CENTS, verifiedDealPercent, dollarsToCents } from "@/lib/marketplace/listing-input";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60";
 const money = (cents: number) => "$" + centsToDollars(cents).replace(/\.00$/, "");
@@ -35,7 +35,7 @@ export function EditPricesButton() {
         onClick={() => setOpen(true)}
         className={cn(
           ring,
-          "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-brand-500/45 bg-brand-500/8 text-sm font-semibold text-brand-300 transition-colors duration-150 hover:border-brand-500 hover:bg-brand-500/15 max-sm:w-10 sm:px-4 motion-reduce:transition-none",
+          "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-brand-500/45 bg-brand-500/8 text-sm font-semibold text-brand-300 transition-colors duration-150 hover:border-brand-500 hover:bg-brand-500/15 max-sm:w-11 sm:h-10 sm:px-4 motion-reduce:transition-none",
         )}
       >
         <TagIcon />
@@ -323,11 +323,11 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
       likesChanged: v.likes !== null && v.likes !== r.likes,
     };
   };
-  const dealTag = (price: number, compare: number | null, long: boolean) => {
-    const pct = dealPercent(price, compareFor(compare));
+  const dealTag = (price: number, long: boolean) => {
+    const pct = verifiedDealPercent(price);
     return pct ? (
       <span className="inline-flex h-[22px] items-center rounded-md border border-emerald-500/35 px-1.5 text-[11px] font-bold whitespace-nowrap text-emerald-300">
-        -{pct}%{long && " vs. other model sites"}
+        -{pct}%{long && " vs. select models"}
       </span>
     ) : (
       <span className="text-[11px] text-neutral-500">{long ? "No deal tag" : "No tag"}</span>
@@ -352,7 +352,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
           <div className="min-w-0 flex-1">
             <h2 className="text-[17px] font-bold text-neutral-50 sm:text-[19px]">Edit prices and stats</h2>
             <p className="mt-0.5 text-[13px] text-neutral-400">
-              Tick models, then set their price or compare price together, or type views and likes in a row. Real views and likes keep adding on top. Sold models aren&apos;t listed.
+              Tick models to edit prices, internal reference prices, views and likes. Public deal tags compare against the verified $79 offer; internal references do not affect them. Real views and likes keep adding on top. Sold models aren&apos;t listed.
             </p>
           </div>
           <button
@@ -390,7 +390,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
           </div>
           <div className="grid gap-2.5 lg:flex lg:flex-nowrap lg:gap-7">
             <Picker label="Price" modes={PRICE_MODES} mode={priceMode} setMode={setPriceMode} amount={priceAmount} setAmount={setPriceAmount} onApply={applyPrice} count={picked.size} />
-            <Picker label="Compare price" modes={COMPARE_MODES} mode={compareMode} setMode={setCompareMode} amount={compareAmount} setAmount={setCompareAmount} onApply={applyCompare} count={picked.size} />
+            <Picker label="Internal reference" modes={COMPARE_MODES} mode={compareMode} setMode={setCompareMode} amount={compareAmount} setAmount={setCompareAmount} onApply={applyCompare} count={picked.size} />
           </div>
         </div>
 
@@ -413,7 +413,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                     <th className="px-3 py-2.5">Views</th>
                     <th className="px-3 py-2.5">Likes</th>
                     <th className="px-3 py-2.5">Price</th>
-                    <th className="px-3 py-2.5">Compare price</th>
+                    <th className="px-3 py-2.5">Internal reference</th>
                     <th className="px-3 py-2.5">Shoppers see</th>
                   </tr>
                 </thead>
@@ -467,7 +467,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                         <td className="px-3 py-2.5">
                           <span className="inline-flex items-center gap-2">
                             <b className="text-neutral-50">{money(v.price)}</b>
-                            {dealTag(v.price, v.compare, true)}
+                            {dealTag(v.price, true)}
                           </span>
                         </td>
                       </tr>
@@ -499,7 +499,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                           <b className="truncate text-[15px] text-neutral-50">{r.name}</b>
                           {statusPill(r)}
                           <span className="flex-1" />
-                          {dealTag(v.price, v.compare, false)}
+                          {dealTag(v.price, false)}
                         </div>
                         <div className="grid grid-cols-2 gap-1.5">
                           <div className="min-w-0">
@@ -508,7 +508,7 @@ function EditPricesDialog({ onClose }: { onClose: () => void }) {
                             {v.priceChanged && <div className="mt-0.5">{struck(money(r.priceCents))}</div>}
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] font-semibold text-neutral-400">Compare price</div>
+                            <div className="text-[11px] font-semibold text-neutral-400">Internal reference</div>
                             <MoneyInput label={`${r.name} compare price`} value={v.e.compare} placeholder={`${DEFAULT_LABEL.slice(1)} default`} onChange={(t) => setEdit(r.id, { compare: t })} changed={v.compareChanged} className="h-9" />
                             {v.compareChanged && <div className="mt-0.5">{struck(r.compareCents ? money(r.compareCents) : `Default ${DEFAULT_LABEL}`)}</div>}
                           </div>

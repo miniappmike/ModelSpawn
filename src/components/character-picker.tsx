@@ -10,6 +10,8 @@ export interface PickerCharacter {
   photo?: string | null;
   /** A short note under the name, e.g. "no images yet". */
   note?: string;
+  /** Optional status shown only in the compact phone menu. */
+  mobileNote?: string;
 }
 
 function Avatar({ c, size = "h-9 w-9" }: { c: { name: string; photo?: string | null }; size?: string }) {
@@ -34,6 +36,7 @@ export function CharacterPicker({
   characters,
   none,
   disabled,
+  compactMobile = false,
 }: {
   id: string;
   value: string;
@@ -41,6 +44,8 @@ export function CharacterPicker({
   characters: PickerCharacter[];
   none?: { label: string; note?: string; /** What the "none" circle shows (default ∅). */ symbol?: string };
   disabled?: boolean;
+  /** Phones use the same selected-character menu as desktop instead of the avatar strip. */
+  compactMobile?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -78,7 +83,7 @@ export function CharacterPicker({
   return (
     <>
     {/* Phones: her face, big and round, in a row to swipe through; tap to pick. */}
-    <div role="radiogroup" aria-label="Choose who" className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 pt-0.5 [contain:inline-size] [scrollbar-width:none] sm:hidden">
+    {!compactMobile && <div role="radiogroup" aria-label="Choose who" className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 pt-0.5 [contain:inline-size] [scrollbar-width:none] sm:hidden">
       {options.map((o) => {
         const selected = o.id === value;
         return (
@@ -108,8 +113,8 @@ export function CharacterPicker({
           </button>
         );
       })}
-    </div>
-    <div ref={root} className="relative max-sm:hidden">
+    </div>}
+    <div ref={root} className={cn("relative", !compactMobile && "max-sm:hidden")}>
       <button
         id={id}
         type="button"
@@ -155,6 +160,7 @@ export function CharacterPicker({
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold text-neutral-50">{chosen?.name ?? "No characters"}</span>
           {chosen?.note && <span className="block truncate text-xs text-neutral-500">{chosen.note}</span>}
+          {compactMobile && chosen?.mobileNote && !chosen.note && <span className="block truncate text-xs text-emerald-400 sm:hidden">{chosen.mobileNote}</span>}
         </span>
         <svg viewBox="0 0 20 20" aria-hidden="true" className={cn("h-4 w-4 shrink-0 fill-none stroke-neutral-400 transition-transform duration-200", open && "rotate-180")} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="m5 7.5 5 5 5-5" />
@@ -194,6 +200,7 @@ export function CharacterPicker({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-neutral-50">{o.name}</span>
                   {o.note && <span className="block truncate text-xs text-neutral-500">{o.note}</span>}
+                  {compactMobile && o.mobileNote && !o.note && <span className="block truncate text-xs text-emerald-400 sm:hidden">{o.mobileNote}</span>}
                 </span>
                 {selected && (
                   <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 shrink-0 fill-none stroke-brand-400" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">

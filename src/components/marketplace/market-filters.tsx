@@ -36,7 +36,7 @@ export function FiltersButton({ count, open, onClick, controls }: { count: numbe
       className={cn(
         ring,
         // Phones show only the icon (and the count), so the tabs and every control fit on one row.
-        "relative inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border text-sm font-semibold max-sm:w-10 sm:px-4 transition-colors duration-150 motion-reduce:transition-none",
+        "relative inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border text-sm font-semibold max-sm:w-11 sm:h-10 sm:px-4 transition-colors duration-150 motion-reduce:transition-none",
         count || open ? "border-brand-500 bg-brand-500/12 text-neutral-50" : "border-neutral-800 bg-neutral-900/70 text-neutral-100 hover:border-neutral-600",
       )}
     >

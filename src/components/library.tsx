@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { GridThumb } from "@/components/grid-thumb";
 import { Button } from "@/components/ui/button";
 import { ImageBulkBar, SelectBox, useSelection } from "@/components/image-bulk-bar";
@@ -26,6 +27,7 @@ export function Library() {
   // Filters: one character (or "none" for images without one) and any number of tools.
   const [character, setCharacter] = useState<LibraryCharacterFilter>(null);
   const [kinds, setKinds] = useState<string[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // Refresh: the newest image seen so far, the baseline while a refresh is loading, and the images it found.
   const newestSeen = useRef("");
   const refreshFrom = useRef<string | null>(null);
@@ -122,26 +124,38 @@ export function Library() {
   const withImages = data.characters.filter((c) => data.characterCounts[c.id]).sort((a, b) => a.name.localeCompare(b.name));
   const chip = (on: boolean) =>
     cn(
-      "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+      "inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors sm:h-8",
       on ? "border-brand-400 bg-brand-500/15 text-brand-100" : "border-neutral-700 bg-neutral-950/60 text-neutral-300 hover:border-neutral-500",
     );
 
+  const activeTools = kinds.map((kind) => data.tools.find((t) => t.kind === kind)?.label ?? kind.replaceAll("_", " "));
+  const filterSummary = [character === "none" ? "No character" : nameOf(character), ...activeTools].filter(Boolean).join(" · ");
   const shot = (x: (typeof images)[number]) => ({ url: x.url, downloadUrl: x.downloadUrl, prompt: x.prompt, title: `${nameOf(x.characterId) ? `${nameOf(x.characterId)}: ` : ""}${x.label}`, generated: true, generationId: x.id });
   return (
-    <div className="mt-5 flex flex-col gap-4">
-      <div className="panel flex flex-col gap-3 p-3 sm:p-4">
+    <div className="mt-3 flex flex-col gap-3 sm:mt-5 sm:gap-4">
+      <div className="panel flex flex-col gap-2 p-3 sm:gap-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={character ?? ""}
             onChange={(e) => filterBy(e.target.value || null, kinds)}
             aria-label="Filter by character"
-            className="h-9 min-w-0 rounded-lg border border-neutral-700/80 bg-neutral-950/60 px-3 text-sm text-neutral-200 max-sm:w-full"
+            className="h-11 min-w-0 rounded-lg border border-neutral-700/80 bg-neutral-950/60 px-3 text-base text-neutral-200 max-sm:flex-1 sm:h-9 sm:text-sm"
           >
             <option value="">All characters</option>
             {withImages.map((c) => <option key={c.id} value={c.id}>{c.name} ({data.characterCounts[c.id]})</option>)}
             {data.noCharacter > 0 && <option value="none">No character ({data.noCharacter})</option>}
           </select>
-          <div role="group" aria-label="Filter by tool (pick any number)" className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="library-tool-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className={cn("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors sm:hidden", kinds.length ? "border-brand-400 bg-brand-500/15 text-brand-100" : "border-neutral-700 bg-neutral-950/60 text-neutral-200")}
+          >
+            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
+            Filter{kinds.length > 0 && <span className="tabular-nums">({kinds.length})</span>}
+          </button>
+          <div id="library-tool-filters" role="group" aria-label="Filter by tool (pick any number)" className={cn("flex-wrap items-center gap-1.5 max-sm:basis-full sm:flex", filtersOpen ? "flex" : "hidden")}>
             <button type="button" aria-pressed={!kinds.length} onClick={() => filterBy(character, [])} className={chip(!kinds.length)}>All tools</button>
             {data.tools.map((t) => (
               <button key={t.kind} type="button" aria-pressed={kinds.includes(t.kind)} onClick={() => toggleKind(t.kind)} className={chip(kinds.includes(t.kind))}>
@@ -151,22 +165,32 @@ export function Library() {
             ))}
           </div>
           {filtered && (
-            <button type="button" onClick={() => filterBy(null, [])} className="text-xs font-semibold text-neutral-400 underline underline-offset-2 hover:text-neutral-200">Clear filters</button>
+            <button type="button" onClick={() => filterBy(null, [])} className="hidden text-xs font-semibold text-neutral-400 underline underline-offset-2 hover:text-neutral-200 sm:inline">Clear filters</button>
           )}
         </div>
-        <ImageBulkBar
-          floating
-          items={images.map((i) => ({ id: i.id, url: i.url, downloadUrl: i.downloadUrl, characterId: i.characterId, kind: i.kind }))}
-          picked={sel.picked}
-          onSelectAll={sel.selectAll}
-          onClear={sel.clear}
-          onDeleted={(ids) => {
-            sel.drop(ids);
-            void load(page, size, character, kinds);
-          }}
-          slots={freeSlots}
-          onPinned={(id, n) => setPinned((p) => ({ ...p, [id]: (p[id] ?? 0) + n }))}
-        />
+        {filtered && (
+          <div className="flex items-center justify-between gap-2 text-xs text-neutral-400 sm:hidden">
+            <p className="min-w-0 break-words">{filterSummary || "Active filters"}</p>
+            <button type="button" onClick={() => filterBy(null, [])} className="min-h-11 shrink-0 font-semibold text-neutral-300 underline underline-offset-2 hover:text-white">Clear filters</button>
+          </div>
+        )}
+        <div className="flex min-w-0 items-center justify-between gap-2 sm:contents">
+          <p className="text-xs tabular-nums text-neutral-400 sm:hidden" role="status">{data.total.toLocaleString()} {data.total === 1 ? "image" : "images"}</p>
+          <ImageBulkBar
+            className="max-sm:ml-auto max-sm:[&>button]:min-h-11 max-sm:[&>span]:hidden"
+            floating
+            items={images.map((i) => ({ id: i.id, url: i.url, downloadUrl: i.downloadUrl, characterId: i.characterId, kind: i.kind }))}
+            picked={sel.picked}
+            onSelectAll={sel.selectAll}
+            onClear={sel.clear}
+            onDeleted={(ids) => {
+              sel.drop(ids);
+              void load(page, size, character, kinds);
+            }}
+            slots={freeSlots}
+            onPinned={(id, n) => setPinned((p) => ({ ...p, [id]: (p[id] ?? 0) + n }))}
+          />
+        </div>
       </div>
 
       {data.total === 0 && <p className="panel p-6 text-center text-sm text-neutral-400">No images match these filters.</p>}

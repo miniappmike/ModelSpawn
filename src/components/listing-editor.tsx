@@ -52,7 +52,7 @@ import {
   DEFAULT_COMPARE_CENTS,
   centsToDollars,
   compareFor,
-  dealPercent,
+  verifiedDealPercent,
   isVideoType,
   dollarsToCents,
   publishBlockers,
@@ -201,7 +201,7 @@ function EditorBody({
   const [bio, setBio] = useState(pp.bio ?? "");
   const [tags, setTags] = useState<string[]>(pp.tags ?? []);
   const [tagDraft, setTagDraft] = useState("");
-  // What her price is compared with for the small "-N% vs. other model sites" tag on her page. Empty: the default ($197).
+  // Legacy internal comparison; does not control the public sourced badge.
   const [compare, setCompare] = useState(pp.compareCents ? centsToDollars(pp.compareCents) : "");
 
   const sold = listing.status === "sold";
@@ -209,7 +209,7 @@ function EditorBody({
   const locked = busy || sold;
   const priceCents = dollarsToCents(price);
   const compareCents = compare.trim() ? dollarsToCents(compare) : null;
-  const deal = priceCents !== null ? dealPercent(priceCents, compareFor(compareCents)) : null;
+  const deal = priceCents !== null ? verifiedDealPercent(priceCents) : null;
 
   const savedTags = pp.tags ?? [];
   const onShow = listing.status !== "draft";
@@ -289,7 +289,7 @@ function EditorBody({
 
   function saveDetails() {
     if (priceCents === null) return setError("Enter the price in dollars, like 29.00.");
-    if (compare.trim() && compareCents === null) return setError("Enter what other sites charge in dollars, like 249, or leave it empty.");
+    if (compare.trim() && compareCents === null) return setError("Enter an internal reference price in dollars, or leave it empty.");
     act(() => updateListingDetails(listing.id, { name, priceCents, publicProfile: { tagline, bio, tags, looks, compareCents } }), onShow ? "Draft saved. Shoppers still see her live page." : "Draft saved");
   }
 
@@ -423,19 +423,19 @@ function EditorBody({
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="listing-compare">Compare her price with</Label>
+          <Label htmlFor="listing-compare">Internal reference price (optional)</Label>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-32">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutral-400">$</span>
               <Input id="listing-compare" inputMode="decimal" className="h-11 pl-7" value={compare} placeholder={centsToDollars(DEFAULT_COMPARE_CENTS).replace(/\.00$/, "")} onChange={(e) => setCompare(e.target.value)} />
             </div>
-            {deal !== null ? (
-              <DealTag percent={deal} />
+            {deal !== null && priceCents !== null ? (
+              <DealTag priceCents={priceCents} />
             ) : (
-              <span className="text-xs text-neutral-500">No tag: her price needs to be at least 5% lower.</span>
+              <span className="text-xs text-neutral-500">No public tag: price must be at least 5% below $79.</span>
             )}
           </div>
-          <p className="text-xs text-neutral-500">Shown beside her tagline. Leave empty to compare with {"$" + centsToDollars(DEFAULT_COMPARE_CENTS).replace(/\.00$/, "")}, the lowest price of a model on Famebase.</p>
+          <p className="text-xs text-neutral-500">Internal value only. The public badge always compares against the verified $79 one-time 1-of-1 offer.</p>
         </div>
         <Button type="button" variant="secondary" className="h-11 max-sm:w-full sm:w-fit" disabled={!dirty || busy} onClick={saveDetails}>
           {busy ? "Saving..." : "Save draft"}

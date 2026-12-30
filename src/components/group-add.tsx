@@ -38,6 +38,7 @@ export function GroupAdd({
   characters,
   disabled,
   disabledNote,
+  compactMobile = false,
 }: {
   primaryId: string;
   value: string[];
@@ -45,6 +46,7 @@ export function GroupAdd({
   characters: GroupCharacter[];
   disabled?: boolean;
   disabledNote?: string;
+  compactMobile?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -64,7 +66,7 @@ export function GroupAdd({
   if (disabled) return disabledNote ? <p className="text-xs text-neutral-500">{disabledNote}</p> : null;
 
   return (
-    <div className={cn("flex flex-col gap-2 rounded-xl border p-2.5 transition-colors", on ? "border-iris-500/50 bg-iris-500/[0.07]" : "border-neutral-800")}>
+    <div className={cn("flex flex-col gap-2 rounded-xl border p-2.5 transition-colors", on ? "border-iris-500/50 bg-iris-500/[0.07]" : "border-neutral-800", compactMobile && !on && !open && "max-sm:border-0 max-sm:p-0")}>
       <div className="flex flex-wrap items-center gap-1.5">
         {on && <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-iris-200"><GroupIcon className="h-4 w-4" /> Group photo</span>}
         {added.map((c) => (
@@ -81,10 +83,10 @@ export function GroupAdd({
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((x) => !x)}
-            className="flex items-center gap-1.5 rounded-full border border-dashed border-neutral-700 px-2.5 py-1 text-xs text-neutral-300 transition-colors hover:border-iris-400/60 hover:text-neutral-50"
+            className={cn("flex items-center gap-1.5 rounded-full border border-dashed border-neutral-700 px-2.5 py-1 text-xs text-neutral-300 transition-colors hover:border-iris-400/60 hover:text-neutral-50", compactMobile && "max-sm:min-h-9")}
           >
             {!on && <GroupIcon className="h-4 w-4 text-iris-300" />}
-            {on ? "+ Add another" : "Add characters for a group photo"}
+            {on ? "+ Add another" : compactMobile ? <><span className="sm:hidden">+ Add to group</span><span className="max-sm:hidden">Add characters for a group photo</span></> : "Add characters for a group photo"}
           </button>
         )}
       </div>

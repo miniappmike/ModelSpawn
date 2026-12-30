@@ -6,8 +6,8 @@ import { CardsIcon, GridIcon } from "@/components/icons";
 import { SORTS, type SortKey, type ViewMode } from "@/lib/marketplace/view";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60";
-/** Every control in the toolbar row is a 40px pill with the same border. */
-const field = "inline-flex h-10 items-center rounded-full border border-neutral-800 transition-colors duration-150 motion-reduce:transition-none";
+/** Toolbar controls use 44px mobile touch targets and 40px desktop pills. */
+const field = "inline-flex h-11 items-center rounded-full sm:h-10 border border-neutral-800 transition-colors duration-150 motion-reduce:transition-none";
 
 /** Available / Sold: white pill when active, outlined when not, each with a small count badge. */
 export function TabPills<T extends string>({
@@ -35,12 +35,12 @@ export function TabPills<T extends string>({
             className={cn(
               field,
               ring,
-              "shrink-0 justify-center gap-1.5 px-2.5 text-[13px] font-semibold sm:gap-2 sm:px-4 sm:text-sm",
+              "shrink-0 justify-center gap-1 px-1.5 text-xs font-semibold sm:gap-2 sm:px-4 sm:text-sm",
               on ? "border-white bg-white text-neutral-950" : "text-neutral-300 hover:border-neutral-600 hover:text-neutral-50",
             )}
           >
             {t.label}
-            <span className={cn("rounded-full px-1.5 py-px text-xs font-semibold tabular-nums", t.accent && t.count ? "bg-brand-500 text-white" : on ? "bg-neutral-950/10 text-neutral-700" : "bg-neutral-800 text-neutral-400")}>{t.count}</span>
+            <span className={cn("rounded-full px-1 py-px text-xs font-semibold tabular-nums sm:px-1.5", t.accent && t.count ? "bg-brand-500 text-white" : on ? "bg-neutral-950/10 text-neutral-700" : "bg-neutral-800 text-neutral-400")}>{t.count}</span>
           </button>
         );
       })}
@@ -97,7 +97,7 @@ export function SortControl({ value, onChange }: { value: SortKey; onChange: (s:
         aria-controls={open ? listId : undefined}
         aria-label={`Sort: ${current.label}`}
         onClick={() => (open ? setOpen(false) : show())}
-        className={cn(field, ring, "justify-center gap-2 bg-neutral-900/70 text-sm font-semibold text-neutral-100 hover:border-neutral-600 max-sm:w-10 sm:justify-between sm:pr-3 sm:pl-4")}
+        className={cn(field, ring, "justify-center gap-2 bg-neutral-900/70 text-sm font-semibold text-neutral-100 hover:border-neutral-600 max-sm:w-11 sm:justify-between sm:pr-3 sm:pl-4")}
       >
         {/* Phones show only an up/down arrows icon, so the tabs and every control fit on one row. */}
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px] fill-none stroke-current sm:hidden" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -152,7 +152,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v:
     { key: "grid" as const, label: "Grid", Icon: GridIcon },
   ];
   return (
-    <div role="group" aria-label="View" className={cn(field, "shrink-0 gap-0.5 bg-neutral-900/70 p-0.5")}>
+    <div role="group" aria-label="View" className={cn(field, "shrink-0 bg-neutral-900/70 max-sm:h-auto sm:gap-0.5 sm:p-0.5")}>
       {items.map(({ key, label, Icon }) => {
         const on = value === key;
         return (
@@ -163,7 +163,7 @@ export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v:
             aria-label={`${label} view`}
             title={`${label} view`}
             onClick={() => onChange(key)}
-            className={cn(ring, "inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 duration-150 motion-reduce:transition-none", on ? "bg-neutral-700 text-neutral-50" : "text-neutral-400 hover:text-neutral-100")}
+            className={cn(ring, "inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 duration-150 motion-reduce:transition-none", on ? "bg-neutral-700 text-neutral-50" : "text-neutral-400 hover:text-neutral-100")}
           >
             <Icon className="h-4 w-4" />
           </button>

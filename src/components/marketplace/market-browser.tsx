@@ -135,9 +135,9 @@ export function MarketBrowser({
         <h1 className="hidden text-center font-poster text-[2.6rem] leading-none tracking-wide text-neutral-50 uppercase sm:block lg:col-start-2 lg:row-start-1">Marketplace</h1>
         <div className="flex flex-col items-center justify-center gap-2 text-center sm:mt-2.5 sm:flex-row sm:gap-3.5 lg:col-span-3 lg:row-start-2 lg:mt-2">
           <MarketProgress initial={counts} avatars={listings.filter((l) => l.state === "available" && (l.avatar || l.images[0])).slice(0, 4).map((l) => l.avatar ?? l.images[0].url)} />
-          <p className="text-sm leading-relaxed text-neutral-400 [text-wrap:balance] sm:text-[15px]">One-of-a-kind fictional personas, each sold to exactly one owner.</p>
+          <p className="hidden text-sm leading-relaxed text-neutral-400 [text-wrap:balance] sm:block sm:text-[15px]">One-of-a-kind fictional personas, each sold to exactly one owner.</p>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:mt-4 sm:gap-3 lg:contents">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:mt-4 sm:gap-3 lg:contents">
           <TabPills
             className="lg:col-start-1 lg:row-start-1 lg:justify-self-start"
             tabs={[
@@ -149,7 +149,7 @@ export function MarketBrowser({
             onChange={pick}
           />
           {tab !== "drafts" && (
-            <div className="ml-auto flex items-center gap-1.5 sm:gap-3 lg:col-start-3 lg:row-start-1 lg:justify-self-end">
+            <div className="ml-auto flex items-center gap-1 sm:gap-3 lg:col-start-3 lg:row-start-1 lg:justify-self-end">
               {isAdmin && <EditPricesButton />}
               <FiltersButton count={nFilters} open={filtersOpen} onClick={() => setFiltersOpen((o) => !o)} controls="market-filters" />
               <SortControl value={sort} onChange={pickSort} />
@@ -207,7 +207,7 @@ export function MarketBrowser({
           <ul
             key={`stories-${tab}`}
             aria-label="Jump to a persona"
-            className="no-scrollbar -mx-4 mt-5 flex gap-3 overflow-x-auto px-4 py-1 sm:mt-5 sm:-mx-6 sm:gap-4 sm:px-6 [&>:first-child]:ml-auto [&>:last-child]:mr-auto"
+            className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 sm:mt-5 sm:-mx-6 sm:gap-4 sm:px-6 [&>:first-child]:ml-auto [&>:last-child]:mr-auto"
           >
             {shown.map((l, i) => (
               <li key={l.id} className="shrink-0">
@@ -216,10 +216,10 @@ export function MarketBrowser({
                   onClick={() => api.current?.scrollToIndex(i)}
                   aria-label={`Show ${l.name}`}
                   aria-current={i === active ? "true" : undefined}
-                  className="group flex w-[4rem] flex-col items-center gap-1.5 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                  className="group flex min-h-11 w-14 flex-col items-center gap-1 rounded-2xl sm:w-[4rem] sm:gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
                 >
                   <span className={cn("relative rounded-full p-[3px] transition-all duration-300", i === active ? "bg-gradient-to-tr from-brand-500 via-brand-300 to-iris-400 scale-105" : "bg-neutral-700 group-hover:bg-neutral-500")}>
-                    <span className="block h-[3.25rem] w-[3.25rem] overflow-hidden rounded-full border-2 border-neutral-950 bg-neutral-800">
+                    <span className="block h-11 w-11 overflow-hidden sm:h-[3.25rem] sm:w-[3.25rem] rounded-full border-2 border-neutral-950 bg-neutral-800">
                       {(l.avatar || l.images[0]) && (
                         // eslint-disable-next-line @next/next/no-img-element -- signed storage link
                         <img src={l.avatar ?? l.images[0].url} alt="" loading="lazy" draggable={false} onError={linkFailed} className={cn("h-full w-full object-cover", l.state === "sold" && "saturate-50")} />
