@@ -113,7 +113,7 @@ describe("reference sheet jobs", () => {
     expect(body.paths).toEqual([`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]);
     expect(body.prompt).toContain("This is the face @image1. This is the body @image2 @image3. Her skin is plain and natural in every view.");
     expect(body.prompt).not.toMatch(/tattoo/i);
-    expect(body.prompt).toContain("a plain black bikini");
+    expect(body.prompt).toContain("a plain black microbikini");
   });
 
   it("step 2 can use a sheet just made in step 1, straight from Generated images", async () => {

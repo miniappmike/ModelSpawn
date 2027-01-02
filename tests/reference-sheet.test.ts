@@ -47,7 +47,7 @@ describe("reference sheet prompts (A13b)", () => {
   it("is always the black bikini, even for requests with the retired outfit choice", () => {
     const old = { kind: "body", outfit: "covered", outfitText: "a red dress", tattoos: false };
     expect(injectMetaSchema.parse({ sheet: old }).sheet).toEqual({ kind: "body", tattoos: false });
-    expect(sheetPrompts(true, 2).body).toContain("Outfit in all four views: a plain black bikini with a triangle top, and bare feet.");
+    expect(sheetPrompts(true, 2).body).toContain("She is an adult woman. Outfit in all four views: a plain black microbikini with thin string ties, and bare feet.");
     expect(sheetPrompts(true, 2, old).body).toBe(sheetPrompts(true, 2, { tattoos: false }).body);
   });
 

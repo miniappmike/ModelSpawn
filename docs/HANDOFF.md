@@ -12,7 +12,7 @@ This is the one file every session reads first and updates last. It is the proje
 
 
 **Body sheet: always a black bikini, 16:9, wording that keeps her size (Jan 1; types clean; all 990 tests pass with placeholder env vars; screen checked on the stand-in backend at 1100 wide and an emulated phone; NOT tried on a real generation).** Owner: the Covered wording made her body smaller. The Covered / Bikini choice is gone from step 4 (older requests that carry it get the bikini) and the sheet is 16:9, so each of the four views has more width. Mockup and built shots in project files `mockups/bikini-only/`. Replaces PR 134, which was never merged.
-- Owner rule: nothing in the sheet prompt may make her smaller than the body photos. The bikini line is "a plain black bikini with a triangle top, and bare feet" (no "fitted") and the pose says "feet slightly apart" (no "hip-width"). A test guards this.
+- Owner rule: nothing in the sheet prompt may make her smaller than the body photos. The outfit line is "a plain black microbikini with thin string ties, and bare feet" (no "fitted"; owner asked for a microbikini on Jan 1 because the bikini top still reduced her bust), after "She is an adult woman." and the pose says "feet slightly apart" (no "hip-width"). A test guards this.
 - Saved square sheets are unchanged. Next: make one real sheet and compare it with the body photo.
 
 **Mobile compact pass (Dec 30; owner approved the five phone mockups and badge option A).** Desktop layout and actions are preserved; no migration, listing-price change, checkout change or customer-data change.
