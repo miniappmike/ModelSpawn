@@ -52,7 +52,11 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, false).body).toContain(covered);
     expect(sheetPrompts(true, false, { outfit: "covered" }).body).toContain(covered);
     expect(sheetPrompts(true, false, { outfit: "default" }).body).toContain(covered); // older saved runs
-    expect(sheetPrompts(true, false, { outfit: "bikini" }).body).toContain("Outfit in all four views: a plain black bikini, a fitted triangle top and a matching bikini bottom, with bare feet.");
+    expect(sheetPrompts(true, false, { outfit: "bikini" }).body).toContain("Outfit in all four views: a plain black bikini with a triangle top, and bare feet.");
+  });
+
+  it("the bikini sheet has no fit or size words that could shrink her body", () => {
+    for (const n of [1, 2, 3]) expect(sheetPrompts(true, n, { outfit: "bikini", tattoos: false }).body).not.toMatch(/fitted|tight|hip-width|slim|small|petite|toned|athletic|average/i);
   });
 
   it("blends multiple photos only when requested", () => {

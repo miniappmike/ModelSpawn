@@ -11,6 +11,9 @@ This is the one file every session reads first and updates last. It is the proje
 ## Current state (December 2026)
 
 
+**Body sheet: bikini wording no longer shrinks her (Jan 1; prompt only; types clean; sheet tests pass; NOT tried on a real generation).** Owner asked to remove anything that could make her body smaller than the body photos. The bikini line is now "a plain black bikini with a triangle top, and bare feet" (was "a fitted triangle top and a matching bikini bottom") and the pose says "feet slightly apart" (was "feet hip-width apart").
+- Owner expected the Covered / Bikini choice on step 4 to be gone. PR 134 (Dec 19, never merged) removed it and made the sheet 16:9; main still has the choice, with Covered as the default. Mockup in project files `mockups/bikini-only/`, waiting for the owner's yes before the screen changes. PR 134 now conflicts with main, so redo it on this branch and close it.
+
 **Mobile compact pass (Dec 30; owner approved the five phone mockups and badge option A).** Desktop layout and actions are preserved; no migration, listing-price change, checkout change or customer-data change.
 - Marketplace listing: four 76px stat cards in one phone row (desktop staggered cards unchanged). A compact `-N% vs. select models` badge uses a verified $79 one-time 1-of-1 offer (checked Dec 30, 2026; Famebase pricing source only in the on-demand, accessible disclosure). $49.99 rounds to 37% less; hide when less than 5% below the benchmark. The legacy stored compare price is preserved as an internal value and no longer backs a public claim; editor/bulk previews match the public badge. Recheck the benchmark before it becomes stale. Packages differ; this is not a market-wide average.
 - Marketplace browse: compact availability/one-owner line, closer story bubbles and controls, preserving the full-size coverflow, optional grid, admin controls and signed-in/guest behavior.
