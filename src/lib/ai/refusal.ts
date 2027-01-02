@@ -12,6 +12,13 @@ const GOES_ON = /\b(?:but|so|instead|however)\b[^.!?]{0,100}?\b(?:I['’]ll|I wi
 const HERE_IT_IS = /\b(?:here(?:['’]s| is| are)|below (?:is|are))\b[^.!?\n]{0,40}\bprompts?\b/i;
 
 /**
+ * A provider's filter that stops a reply partway writes its error into the text ("...turns toward the lens,Inappropriate
+ * input/output rejected for security reasons"). What came before it is half a prompt, so the whole reply is a decline.
+ */
+const FILTER_CUT = /\binappropriate (?:input|output|content)(?:\s*\/\s*(?:input|output))? rejected\b|\brejected for security reasons\b/i;
+export const cutByFilter = (text: string) => FILTER_CUT.test(text);
+
+/**
  * Whether the text model declined instead of doing the task ("I'm not able to write this prompt..."). A refusal must
  * never be used as a result: the app would wrap it in her identity and realism lines and the image model would invent an
  * unrelated picture. Looks only at the opening, where a refusal always sits; a JSON or list answer is never one.
@@ -23,6 +30,7 @@ const HERE_IT_IS = /\b(?:here(?:['’]s| is| are)|below (?:is|are))\b[^.!?\n]{0,
  */
 export function looksLikeRefusal(text: string, opts: { partial?: boolean } = {}): boolean {
   const t = String(text).trim();
+  if (cutByFilter(t)) return true;
   if (/^[{[]/.test(t)) return false;
   const head = t.slice(0, 600);
   if (HERE_IT_IS.test(head)) return false;

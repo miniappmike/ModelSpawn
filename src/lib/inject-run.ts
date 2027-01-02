@@ -12,7 +12,7 @@ import { recentPoses, rememberPoses, RECENT_SEND } from "@/lib/recent-poses";
 import { getUserTextClient } from "@/lib/ai/text-client";
 import { harness } from "@/lib/ai/prompts/harness";
 import { sheetLines } from "@/lib/ai/prompts/identity";
-import { DECLINED_MESSAGE, ModelDeclinedError } from "@/lib/ai/refusal";
+import { cutByFilter, DECLINED_MESSAGE, ModelDeclinedError } from "@/lib/ai/refusal";
 import { describeOnly } from "@/lib/ai/prompts/facts";
 import { SHEET_OPENER } from "@/lib/ai/prompts/identity";
 import { buildInjectPrompt, looksLikeRefusal, parseVersions, TWO_SHEET_OPENER, type InjectOptions, type VersionPlan } from "@/lib/ai/prompts/inject";
@@ -154,12 +154,13 @@ export async function runInject(
   };
   const reply = await ask(client, { onDelta, stopOnRefusal: true });
 
-  const readReply = (text: string) => parseVersions(text).map((v) => (looksLikeRefusal(v.text) ? { ...v, text: "" } : v));
+  const readReply = (text: string) => (cutByFilter(text) ? [] : parseVersions(text)).map((v) => (looksLikeRefusal(v.text) ? { ...v, text: "" } : v));
   let parsedVersions = readReply(reply.text);
   let truncated = reply.truncated;
   let declined = looksLikeRefusal(reply.text);
-  if (!parsedVersions.some((v) => v.text)) {
-    // Nothing usable (a refusal or an empty answer): the same model gets one more go first. Its wording changes from
+  // One refusal is enough for the failsafe, when there is one (owner, January 2).
+  if (!parsedVersions.some((v) => v.text) && !(declined && failsafe)) {
+    // Nothing usable (an empty answer, or a refusal with no failsafe set): the same model gets one more go first. Its wording changes from
     // run to run, and a second try usually works (owner, December 12). Not streamed: the card shows the result when done.
     try {
       const again = await ask(client, { stopOnRefusal: true });
@@ -188,7 +189,7 @@ export async function runInject(
   if (!parsedVersions.some((v) => v.text) && declined && failsafe) {
     // The admin's failsafe model (Admin → AI models) writes it from the same photo and instructions.
     try {
-      console.info(`[ai] main model declined twice; the failsafe model ${failsafe.model} takes over`);
+      console.info(`[ai] main model declined; the failsafe model ${failsafe.model} takes over`);
       const third = (await ask(failsafe.client)).text;
       parsedVersions = readReply(third);
       truncated = false;

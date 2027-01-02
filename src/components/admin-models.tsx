@@ -60,8 +60,8 @@ export function ModelsForm({ config }: { config: Config }) {
           <Field
             id="model-failsafe"
             label="Failsafe text model"
-            tip="Used only when the main model declines a job, and a second try declines too. It gets the same photos and instructions, so pick one that reads images. Leave empty for no failsafe."
-            hint={same ? <span className="text-amber-300">Same as the main model, so it would never help. Pick a different one.</span> : failsafe.trim() ? "Takes over when the main model declines twice." : "Off. Leave empty for no failsafe."}
+            tip="Used only when the main model declines a job. It gets the same photos and instructions, so pick one that reads images. Leave empty for no failsafe."
+            hint={same ? <span className="text-amber-300">Same as the main model, so it would never help. Pick a different one.</span> : failsafe.trim() ? "Takes over when the main model declines." : "Off. Leave empty for no failsafe."}
           >
             <div className="flex gap-2">
               <Input

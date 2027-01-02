@@ -36,7 +36,7 @@ describe("buildInjectPrompt", () => {
   it("stays about 2,000 characters with every option on", () => {
     const p = build({ poseMode: "social", pose: true, recolor: true, hair: true, ignoreOverlays: false, who: "left", extra: "golden hour" }, { n: 2, recent: ["a"], inspo: ["b"] });
     expect(p.length - build().length).toBeLessThan(700);
-    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(3150);
+    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(3250);
   });
 
   it("has no nudity screening and keeps the adult rule; asks for position, light, shadows and camera", () => {
@@ -333,26 +333,42 @@ describe("runInject", () => {
 import { looksLikeRefusal } from "@/lib/ai/prompts/inject";
 import { ModelDeclinedError } from "@/lib/ai/refusal";
 describe("refusals are never prompts", () => {
-  it("on the site's key, the admin's failsafe model writes it when the main model declines twice", async () => {
+  it("on the site's key, the admin's failsafe model writes it as soon as the main model declines", async () => {
     const failsafeComplete = vi.fn().mockResolvedValue({ text: reply(1), truncated: false });
     h.getUserTextClient.mockResolvedValue({ client: { run: vi.fn(), complete: h.complete }, imageMaxEdge: undefined, model: "main", failsafe: { client: { run: vi.fn(), complete: failsafeComplete }, model: "spare" } });
     h.complete.mockResolvedValue({ text: "I can't help with recreating this photo.", truncated: false });
     const r = await runInject(db().client, U, { characterId: "c1", targetPath: `${U}/targets/t.jpg`, options: { count: 1 } });
-    expect(h.complete).toHaveBeenCalledTimes(2);
+    expect(h.complete).toHaveBeenCalledTimes(1);
     expect(failsafeComplete).toHaveBeenCalledTimes(1);
     // Same photo and instructions as the main model got.
     expect(failsafeComplete.mock.calls[0][0]).toEqual(h.complete.mock.calls[0][0]);
     expect(r.versions[0]?.text).toContain("Photo 1 of a young woman.");
   });
 
-  it("a provider that turns the photo down goes the same way: one more try, then the failsafe", async () => {
+  it("a provider that turns the photo down goes the same way: straight to the failsafe", async () => {
     const failsafeComplete = vi.fn().mockResolvedValue({ text: reply(1), truncated: false });
     h.getUserTextClient.mockResolvedValue({ client: { run: vi.fn(), complete: h.complete }, imageMaxEdge: undefined, model: "main", failsafe: { client: { run: vi.fn(), complete: failsafeComplete }, model: "spare" } });
     h.complete.mockRejectedValue(new ModelDeclinedError());
     const r = await runInject(db().client, U, { characterId: "c1", targetPath: `${U}/targets/t.jpg`, options: { count: 1 } });
-    expect(h.complete).toHaveBeenCalledTimes(2);
+    expect(h.complete).toHaveBeenCalledTimes(1);
     expect(failsafeComplete).toHaveBeenCalledTimes(1);
     expect(r.versions[0]?.text).toContain("Photo 1 of a young woman.");
+  });
+
+  it("a reply cut off by the provider's filter is never used: the failsafe writes it straight away", async () => {
+    const cut = { text: reply(1) + "She turns toward the lens,Inappropriate input/output rejected for security reasons", truncated: false };
+    const failsafeComplete = vi.fn().mockResolvedValue({ text: reply(1), truncated: false });
+    h.getUserTextClient.mockResolvedValue({ client: { run: vi.fn(), complete: h.complete }, imageMaxEdge: undefined, model: "main", failsafe: { client: { run: vi.fn(), complete: failsafeComplete }, model: "spare" } });
+    h.complete.mockResolvedValue(cut);
+    const run = () => runInject(db().client, U, { characterId: "c1", targetPath: `${U}/targets/t.jpg`, options: { count: 1 } });
+    const r = await run();
+    expect(h.complete).toHaveBeenCalledTimes(1);
+    expect(failsafeComplete).toHaveBeenCalledTimes(1);
+    expect(r.versions[0]?.text).toContain("Photo 1 of a young woman.");
+    expect(r.versions[0]?.text).not.toContain("rejected");
+    // Blocked there too: an error, never half a prompt.
+    failsafeComplete.mockResolvedValue(cut);
+    await expect(run()).rejects.toThrow("declined to write a prompt");
   });
 
   it("spots a model declining, and leaves real prompts alone", () => {

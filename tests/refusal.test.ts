@@ -30,6 +30,17 @@ describe("refusals", () => {
   });
 });
 
+describe("a reply cut off by the provider's filter", () => {
+  const cut = "===VERSION 1===\nShe lies on a white bed, her head turned toward the lens,Inappropriate input/output rejected for security reasons";
+  it("is a decline wherever the error sits, in JSON too", async () => {
+    expect(looksLikeRefusal(cut)).toBe(true);
+    expect(looksLikeRefusal("x ".repeat(900) + cut)).toBe(true);
+    expect(looksLikeRefusal('{"a": "' + cut)).toBe(true);
+    expect(looksLikeRefusal("She wears a security guard's jacket; a rejected sketch lies on the desk.")).toBe(false);
+    await expect(createGuardedClient(backend(cut), "k").run({ prompt: "x" })).rejects.toBeInstanceOf(ModelDeclinedError);
+  });
+});
+
 describe("early stop", () => {
   it("complete() with stopOnRefusal hands the backend a stop test that fires on the first words of a refusal", async () => {
     let stop: ((t: string) => boolean) | undefined;
