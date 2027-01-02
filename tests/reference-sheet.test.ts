@@ -61,6 +61,24 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, 1, { blend: true }).body).toBe(sheetPrompts(true, 1).body);
   });
 
+  it("turns each fine-tune stop into words, and takes that part out of the same-size line", () => {
+    const plain = sheetPrompts(true, 1).body;
+    expect(sheetPrompts(true, 1, { tune: {} }).body).toBe(plain);
+    expect(sheetPrompts(true, 1, { tune: { bust: 0, shape: "photo" } }).body).toBe(plain);
+    const body = sheetPrompts(true, 1, { tune: { bust: 2, waist: -1, butt: 3, shape: "heart" } }).body;
+    expect(body).toContain(
+      "In every view her hips and thighs are the same size, fullness and width as in @image2. Her bust is noticeably fuller than in @image2. Her waist is slightly slimmer than in @image2. Her butt is much fuller than in @image2. Her butt is heart-shaped, fuller at the lower curve.",
+    );
+    expect(sheetPrompts(true, 1, { tune: { bust: -3, waist: 2 } }).body).toContain("Her bust is much smaller than in @image2. Her waist is noticeably wider than in @image2.");
+    expect(sheetPrompts(true, 2, { blend: true, tune: { bust: 1 } }).body).toContain("her hips, glutes and thighs are as full and as wide as the fullest of @image2 @image3. Her bust is slightly fuller than in @image2 @image3.");
+  });
+
+  it("only accepts real fine-tune stops", () => {
+    const tune = { bust: 2, shape: "lifted" };
+    expect(injectMetaSchema.parse({ sheet: { kind: "body", tune } }).sheet).toEqual({ kind: "body", tune });
+    for (const bad of [{ bust: 4 }, { waist: 0.5 }, { shape: "anything" }]) expect(injectMetaSchema.safeParse({ sheet: { kind: "body", tune: bad } }).success).toBe(false);
+  });
+
   it("makes each sheet in a shape the image model accepts", () => {
     expect(SHEET_ASPECT_RATIO).toEqual({ face: "3:2", body: "16:9" });
     for (const shape of Object.values(SHEET_ASPECT_RATIO)) expect(IMAGE_ASPECT_RATIOS).toContain(shape);

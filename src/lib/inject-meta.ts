@@ -1,3 +1,4 @@
+import { bodyTuneSchema } from "@/lib/body-tune";
 import { SHEET_DIRECTION_MAX } from "@/lib/sheet-options";
 import { z } from "zod";
 import { UGC_CAMERAS } from "@/lib/ugc-meta";
@@ -77,6 +78,8 @@ export const injectMetaSchema = z.object({
       blend: z.boolean().optional(),
       direction: z.string().trim().max(SHEET_DIRECTION_MAX).optional(),
       tattoos: z.boolean().optional(),
+      /** The body sheet's optional fine-tuning (bust, waist, butt size and shape). */
+      tune: bodyTuneSchema.optional(),
     })
     .optional(),
 });

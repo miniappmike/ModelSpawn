@@ -1,4 +1,5 @@
 /** Reference sheet prompts. The face sheet is deliberately short and plain: a 2 by 3 grid, no accessories. */
+import { tuneSentences, type BodyTune } from "@/lib/body-tune";
 import { fence } from "./rules";
 
 export interface SheetOptions {
@@ -7,6 +8,8 @@ export interface SheetOptions {
   blend?: boolean;
   /** False asks for plain skin, without the word "tattoo" (owner's rule: naming tattoos adds some). Otherwise the references speak for themselves. */
   tattoos?: boolean;
+  /** Optional fine-tuning from the sliders; only what was moved is set. */
+  tune?: BodyTune;
 }
 
 /**
@@ -20,10 +23,16 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
   const BIKINI = 'a plain black microbikini with thin string ties, and bare feet';
   const bodyTags = ['@image2', '@image3', '@image4'].slice(0, n);
   const bodyRole = blend ? "Blend these bodies into one" : "This is the body";
-  // Said right after the images' roles, as a fact (owner, Jan 1: her bust and hips came out a little smaller). "Same" so a slim body isn't enlarged.
-  const size = blend
-    ? `In every view her bust, hips, glutes and thighs are as full and as wide as the fullest of ${bodyTags.join(" ")}.`
-    : `In every view her bust, waist, hips, glutes and thighs are the same size, fullness and width as in ${bodyTags.join(" ")}.`;
+  // Said right after the images' roles, as a fact (owner, Jan 1: her bust and hips came out a little smaller). "Same" so a
+  // slim body isn't enlarged. A part moved on a fine-tune slider leaves this line, so the two never disagree.
+  const tags = bodyTags.join(" ");
+  const tune = o.tune ?? {};
+  const parts = [!tune.bust && "bust", !blend && !tune.waist && "waist", "hips", !tune.butt && "glutes", "thighs"].filter(Boolean) as string[];
+  const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  const size = [
+    `In every view her ${list} are ${blend ? "as full and as wide as the fullest of" : "the same size, fullness and width as in"} ${tags}.`,
+    ...tuneSentences(tune, tags),
+  ].join(" ");
   const note = fence(o.direction).trim();
   const direction = note ? `\nExtra direction for this sheet only (keep the required views, layout and identity): <<<${note}>>>` : "";
   return {
