@@ -45,7 +45,7 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
       `This is the face @image1. ${bodyRole} ${bodyTags.join(" ")}.`,
       size,
       o.tattoos === false ? "Her skin is plain and natural in every view." : "",
-      "Create a body reference sheet. Four uncropped full-body views side by side in one row, separated by thin white vertical gutters, on one plain seamless mid-grey studio background, borderless with no boxes, frames or outlines, and nothing cut off at the edges. All four at exactly the same scale and standing on the same floor line, head to feet fully visible with a little space above and below: front view, three-quarter view turned to her left, left side profile, and back view. Pose in all four: standing straight and relaxed, arms slightly away from the body, feet slightly apart, neutral friendly expression. No text, earrings or necklaces.",
+      "Create a body reference sheet. Four uncropped full-body views side by side in one row, separated by thin white vertical gutters, on one plain seamless mid-grey studio background, borderless with no boxes, frames or outlines, and nothing cut off at the edges. All four at exactly the same scale and standing on the same floor line, head to feet fully visible with a little space above and below: front view, three-quarter view turned to her left, left side profile, and back view. Pose in all four: standing straight and relaxed, arms slightly away from the body, feet slightly apart. Her face is calm and neutral in all four, with relaxed, closed lips. No text, earrings or necklaces.",
       `She is an adult woman. Outfit in all four views: ${BIKINI}.`,
     ].filter(Boolean).join(" ") + direction,
   };
