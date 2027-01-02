@@ -28,7 +28,7 @@ export const appConfigSchema = z.object({
   /** The model the platform's key uses for prompt writing, sheets and likeness checks. */
   serverModel: z.string().trim().min(3).max(200).optional(),
   /**
-   * The failsafe: when the main model above declines (and a second try declines too), this model does the same job on the
+   * The failsafe: when the main model above declines, this model does the same job on the
    * platform's key. null or left out: no failsafe.
    */
   serverFailsafeModel: z.string().trim().min(3).max(200).nullable().optional(),

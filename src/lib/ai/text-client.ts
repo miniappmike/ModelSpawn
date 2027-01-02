@@ -47,7 +47,7 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
     : { key: env.SPICY_API_KEY as string, source: "server" as const };
   const made = makeClient(cfg, key, source, userId, role, feature);
   const base = { imageMaxEdge: made.imageMaxEdge, ownKey: !!chosen, model: cfg.model };
-  // The admin's failsafe model (Admin → AI models) takes over when the main one declines twice: on the platform's key,
+  // The admin's failsafe model (Admin → AI models) takes over when the main one declines: on the platform's key,
   // and on an admin's own SpicyAPI key when they have no second model of their own to ask.
   const failsafeModel = server ? server.serverFailsafeModel : await ownFailsafe(userId, cfg, feature, effectiveRole(readRoles(data?.prefs), role === "vision" ? "llm" : "vision")?.cfg.model);
   if (!failsafeModel || failsafeModel === cfg.model) return { ...base, client: made.client, failsafe: null, handlesDecline: false };
@@ -98,8 +98,8 @@ function makeClient(cfg: OwnRoleConfig, key: string, source: KeySource, userId: 
 }
 
 /**
- * run() with a failsafe: when the main model declines, it gets one more go (its wording changes from run to run), then the
- * failsafe model does the job. complete() is left as it is: it hands back raw text and its callers (Inject) check it and
+ * run() with a failsafe: the first time the main model declines, the failsafe model does the job (owner, January 2; the
+ * main model used to get a second go first). complete() is left as it is: it hands back raw text and its callers (Inject) check it and
  * ask the failsafe themselves.
  */
 export function withFailsafe(main: GuardedTextClient, failsafe: GuardedTextClient): GuardedTextClient {
@@ -111,12 +111,7 @@ export function withFailsafe(main: GuardedTextClient, failsafe: GuardedTextClien
       } catch (e) {
         if (!(e instanceof ModelDeclinedError)) throw e;
       }
-      try {
-        return await main.run(task);
-      } catch (e) {
-        if (!(e instanceof ModelDeclinedError)) throw e;
-      }
-      console.info("[ai] main model declined twice; the failsafe model takes over");
+      console.info("[ai] main model declined; the failsafe model takes over");
       return failsafe.run(task);
     },
   };
@@ -139,7 +134,7 @@ export async function withDeclineFallback<T>(
     return await work(primary.client);
   } catch (e) {
     if (!(e instanceof ModelDeclinedError)) throw e;
-    // The platform key's client already retried and asked the failsafe model; the other job is the same model there.
+    // The platform key's client already asked the failsafe model; the other job is the same model there.
     if (primary.handlesDecline) throw e;
     // A model's wording changes from run to run, so the same model gets one more go before the other one is asked.
     try {

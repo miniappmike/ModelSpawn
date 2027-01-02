@@ -39,13 +39,13 @@ describe("the failsafe model on an admin's own key", () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
-  it("is asked after the main model is declined twice, by the provider or in words", async () => {
+  it("is asked after the main model declines once, by the provider or in words", async () => {
     for (const no of [turnedDown, () => "I can't help with this request."]) {
       h.asked = [];
       h.replies["main/model/chat"] = no;
       const { client } = await getUserTextClient(own({ vision }), "u", "vision", "prompt");
       await expect(client.run({ prompt: "p" })).resolves.toBe("done");
-      expect(h.asked).toEqual(["main/model/chat (own)", "main/model/chat (own)", "spare/model/chat (own)"]);
+      expect(h.asked).toEqual(["main/model/chat (own)", "spare/model/chat (own)"]);
     }
   });
 

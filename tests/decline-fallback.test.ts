@@ -24,11 +24,11 @@ describe("withDeclineFallback", () => {
 });
 
 describe("failsafe text model (platform key)", () => {
-  it("gives the main model one more try, then the failsafe does the job", async () => {
+  it("asks the failsafe after one decline", async () => {
     const main = { run: vi.fn().mockRejectedValue(new ModelDeclinedError()) };
     const failsafe = { run: vi.fn().mockResolvedValue("from failsafe") };
     await expect(textClient.withFailsafe(main, failsafe).run({ prompt: "p" })).resolves.toBe("from failsafe");
-    expect(main.run).toHaveBeenCalledTimes(2);
+    expect(main.run).toHaveBeenCalledTimes(1);
     expect(failsafe.run).toHaveBeenCalledTimes(1);
   });
 
