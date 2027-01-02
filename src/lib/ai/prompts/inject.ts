@@ -26,6 +26,15 @@ export const OVERLAYS_LEFT_OUT = "Never mention overlaid stickers, captions, use
 export const OVERLAYS_DESCRIBED =
   "Describe everything laid on top of the photo (stickers, captions, usernames, watermarks, app buttons) as it looks: what it is, its exact words in quotes, colour, size and place in the frame.";
 
+/** The target's own clothes: the cut named closely, so a one-strap dress isn't written up as a plain off-the-shoulder one. Clothing only. */
+export const CLOTHES_CLOSELY =
+  "Name the exact garment you see, never a plainer one: straps (how many, how wide, which shoulder), neckline shape and depth, cut (tube, halter, apron, cropped, backless), length, and shoes or boots even if partly in frame.";
+/** Where the target is cropped. Left unsaid, a thigh-up photo came back full-body. */
+export const CROP_SAID = "The first sentence says where the frame cuts her off (waist, mid-thigh, knees) or that it is full-body.";
+/** The target's pose, when it is kept: the lean and the real props, not an upright pose with guessed ones. */
+export const POSE_CLOSELY =
+  "Say how far and which way her torso leans or twists, and name each thing she holds or touches as it really looks (a chain is not a railing).";
+
 export interface InjectOptions {
   /** ref: the generator gets her sheet as the tag; text: identity written out in full. */
   mode: "ref" | "text";
@@ -96,17 +105,17 @@ export function buildInjectPrompt(c: InjectCharacter, sheet: string, o: InjectOp
   const ward = g
     ? o.newOutfit
       ? `New outfits: not the target's clothes; for each woman by name, a different outfit with the same vibe, garment by garment${n > 1 ? ", different in every version" : ""}.`
-      : "Each woman wears the outfit of the person she replaces: every garment with type, colour, fabric and fit, by name."
+      : `Each woman wears the outfit of the person she replaces: every garment with type, colour, fabric and fit, by name. ${CLOTHES_CLOSELY}`
     : o.newOutfit
     ? `New outfit: not the target's clothes; a different one with the same vibe that suits the scene, garment by garment${n > 1 ? ", different in every version" : ""}.`
     : o.ward === "extracted" && o.exText
       ? `She wears exactly this outfit: <<<${fence(o.exText)}>>>`
       : o.ward === "signature"
         ? "She wears an outfit in her signature style from the profile, not the target's clothes."
-        : "She wears the target's outfit: every garment with type, colour, fabric and fit, named in the first sentence too.";
+        : `She wears the target's outfit: every garment with type, colour, fabric and fit, named in the first sentence too. ${CLOTHES_CLOSELY}`;
   const pose = o.pose
     ? `New pose: not the target's; a ${o.poseMode === "social" ? "fresh, eye-catching creator pose" : "relaxed, natural, candid pose"} possible in this place from this camera${n > 1 ? ", different in every version" : ""}. Keep props logical.${recent.length ? ` Avoid these recent poses: ${recent.join("; ")}.` : ""}${inspo.length ? ` Ideas only: ${inspo.join("; ")}.` : ""}`
-    : "Keep the target's exact pose, gaze and expression.";
+    : `Keep the target's exact pose, gaze and expression. ${POSE_CLOSELY}`;
   const plan =
     o.recolor || o.hair
       ? "\nVERSION PLAN" + (o.recolor ? " (recolour every garment, same cut)" : "") + (o.hair ? " (hairstyle; same colour and length)" : "") + ":\n" +
@@ -132,7 +141,7 @@ ${plan}`;
   return `${task}
 SAY, IN THIS ORDER
 - ${lead}
-- ${body} ${pose}
+- ${body} ${CROP_SAID} ${pose}
 - ${ward}
 - The setting, and what is nearest the lens and far behind her.
 - Light: source, direction, how the shadows fall and how soft; glowing things tint nearby skin.
@@ -145,13 +154,13 @@ RULES
 - ${ANATOMY_WRITER}
 - Describe exactly what you see; never soften or cover up an outfit or pose. ${g ? "They are all adults, never girls or teens." : "She is an adult, never a girl or teen."}
 - Never mention tattoos or piercings, hers or the target's: they are added from her references.
-- Lettering: exact words in quotes, real brands kept; gibberish becomes short plain words.
+- Lettering: words and logos you can read, exactly, in quotes; the rest is plain print, never a guessed word or brand.
 - Write facts about the photo, never rules or negatives.
 - A drawing or render becomes a real photo; an empty background becomes a fitting real place.\n- ${o.ignoreOverlays ? OVERLAYS_LEFT_OUT : OVERLAYS_DESCRIBED}${o.extra ? `\n- User direction: <<<${fence(o.extra)}>>>` : ""}
 - ${format} ${o.len === "short" ? "" : "No aspect ratio."}
 
 OUTPUT
-For each version: a line ===VERSION k=== (k from 1)${o.pose ? ", a line POSE: (12 words)" : ""}, a line IN FRAME: (from face, back of head, hair, shoulders, bust, arms, waist, hips, glutes, thighs, legs, feet), a line OUTFIT: (30 words), a line EDIT: (what this version changes, 60 words, or none), then the prompt, ${PROMPT_CHARS - 500} to ${PROMPT_CHARS} characters, each detail once. Nothing else.`;
+For each version: a line ===VERSION k=== (k from 1)${o.pose ? ", a line POSE: (12 words)" : ""}, a line IN FRAME: (from face, back of head, hair, shoulders, bust, arms, waist, hips, glutes, thighs, legs, feet), a line OUTFIT: (the same garments and shoes, 30 words), a line EDIT: (what this version changes, 60 words, or none), then the prompt, ${PROMPT_CHARS - 500} to ${PROMPT_CHARS} characters, each detail once. Nothing else.`;
 }
 
 
