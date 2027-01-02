@@ -2,7 +2,7 @@ import "server-only";
 import { createGuardedClient } from "./guarded-client";
 import { getTextBackend } from "./providers/text";
 import { onPlatformKey } from "./platform-key";
-import { effectiveRole, readRoles, type OwnRoleConfig } from "./roles";
+import { effectiveRole, providerSupports, readRoles, type OwnRoleConfig } from "./roles";
 import type { GuardedTextClient } from "./providers/types";
 import { resolveApiKey, type KeySource } from "@/lib/keys";
 import { adminClient } from "@/lib/supabase/admin";
@@ -13,6 +13,7 @@ import { keyResolverDeps } from "@/lib/key-store";
 import { ApiKeyRequiredError } from "@/lib/errors";
 import { env } from "@/env";
 import { getAppConfig } from "@/lib/app-config";
+import { entitlements } from "@/lib/entitlements";
 import { canUseOwnKeys } from "@/lib/daily-limits";
 import { readQuickModels, switchOptions, TEXT_MODEL_COOKIE, textModelForRequest } from "@/lib/quick-models";
 import { cookies, headers } from "next/headers";
@@ -46,11 +47,20 @@ export async function getUserTextClient(supabase: SupabaseClient, userId: string
     : { key: env.SPICY_API_KEY as string, source: "server" as const };
   const made = makeClient(cfg, key, source, userId, role, feature);
   const base = { imageMaxEdge: made.imageMaxEdge, ownKey: !!chosen, model: cfg.model };
-  // On the platform's key, the admin's failsafe model takes over when the main one declines twice (Admin → AI models).
-  const failsafeModel = source === "server" && server ? server.serverFailsafeModel : null;
+  // The admin's failsafe model (Admin → AI models) takes over when the main one declines twice: on the platform's key,
+  // and on an admin's own SpicyAPI key when they have no second model of their own to ask.
+  const failsafeModel = server ? server.serverFailsafeModel : await ownFailsafe(userId, cfg, feature, effectiveRole(readRoles(data?.prefs), role === "vision" ? "llm" : "vision")?.cfg.model);
   if (!failsafeModel || failsafeModel === cfg.model) return { ...base, client: made.client, failsafe: null, handlesDecline: false };
-  const failsafe = makeClient({ provider: "spicyapi", model: failsafeModel }, key, source, userId, role, feature).client;
+  const failsafe = makeClient({ provider: cfg.provider, baseUrl: cfg.baseUrl, model: failsafeModel }, key, source, userId, role, feature).client;
   return { ...base, client: withFailsafe(made.client, failsafe), failsafe: { client: failsafe, model: failsafeModel }, handlesDecline: true };
+}
+
+/** The failsafe for a person's own key: admins only (it is their setting, and it spends their key), on SpicyAPI. */
+async function ownFailsafe(userId: string, cfg: OwnRoleConfig, feature: TextFeature, otherModel: string | undefined): Promise<string | null> {
+  // "image" is the job only SpicyAPI keys can do, and the failsafe is a SpicyAPI model.
+  if (feature === "test" || !providerSupports(cfg, "image") || (otherModel && otherModel !== cfg.model)) return null;
+  if ((await entitlements.planOf(userId)) !== "admin") return null;
+  return (await getAppConfig()).serverFailsafeModel;
 }
 
 /**
