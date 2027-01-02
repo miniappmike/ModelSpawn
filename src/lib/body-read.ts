@@ -3,7 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getUserTextClient } from "@/lib/ai/text-client";
 import { askJson } from "@/lib/ai/json";
 import { ModelDeclinedError } from "@/lib/ai/refusal";
-import { ProviderError } from "@/lib/ai/providers/text";
 import { BODY_READ_PROMPT, parseBodyRead, type BodyRead } from "@/lib/ai/prompts/body-read";
 import { MEDIA_BUCKET, shrinkForVision, toDataUri } from "@/lib/images";
 
@@ -45,8 +44,8 @@ async function read(supabase: SupabaseClient, userId: string, paths: string[], b
   try {
     reply = await askJson(client, task);
   } catch (e) {
-    if (!declined(e)) throw e;
-    const other = await otherModel(supabase, userId, made, e);
+    if (!(e instanceof ModelDeclinedError)) throw e;
+    const other = await otherModel(supabase, userId, made);
     if (!other) throw new Error(`${e instanceof Error ? e.message : "declined"} (no other model to ask)`);
     by = "second model";
     reply = await askJson(other, task);
@@ -56,18 +55,12 @@ async function read(supabase: SupabaseClient, userId: string, paths: string[], b
   return found;
 }
 
-/** The model said no in words, or its provider turned the photos down ("The selected model declined this content"). */
-const declined = (e: unknown) => e instanceof ModelDeclinedError || (e instanceof ProviderError && /\bdeclined this (?:content|request)\b/i.test(e.message));
-
 /**
- * Who reads the photos when the vision model won't: the admin's failsafe model on the platform's key, or the person's
- * own Text model. The client already goes to the failsafe when the model says no in words, but not when the provider
- * turns the photos down. Null when there is nobody else to ask.
+ * Who reads the photos when the vision model won't: the person's own Text model. Null when it is the same model, or when
+ * the client already asked the failsafe model itself.
  */
-async function otherModel(supabase: SupabaseClient, userId: string, made: Awaited<ReturnType<typeof getUserTextClient>>, e: unknown) {
-  if (made.handlesDecline && e instanceof ModelDeclinedError) return null;
-  if (made.failsafe) return made.failsafe.client;
-  if (!made.ownKey) return null;
+async function otherModel(supabase: SupabaseClient, userId: string, made: Awaited<ReturnType<typeof getUserTextClient>>) {
+  if (made.handlesDecline || !made.ownKey) return null;
   const alt = await getUserTextClient(supabase, userId, "llm", "sheet");
   return alt.model === made.model ? null : alt.client;
 }

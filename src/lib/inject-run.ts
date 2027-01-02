@@ -12,7 +12,7 @@ import { recentPoses, rememberPoses, RECENT_SEND } from "@/lib/recent-poses";
 import { getUserTextClient } from "@/lib/ai/text-client";
 import { harness } from "@/lib/ai/prompts/harness";
 import { sheetLines } from "@/lib/ai/prompts/identity";
-import { DECLINED_MESSAGE } from "@/lib/ai/refusal";
+import { DECLINED_MESSAGE, ModelDeclinedError } from "@/lib/ai/refusal";
 import { describeOnly } from "@/lib/ai/prompts/facts";
 import { SHEET_OPENER } from "@/lib/ai/prompts/identity";
 import { buildInjectPrompt, looksLikeRefusal, parseVersions, TWO_SHEET_OPENER, type InjectOptions, type VersionPlan } from "@/lib/ai/prompts/inject";
@@ -143,7 +143,16 @@ export async function runInject(
     ? buildSwapBriefPrompt(o, plans.length)
     : buildInjectPrompt({ ...c, profile: c.profile ?? {} }, sheetLines(pack), o, plans, refs.length, recent, inspo);
   const task = { prompt: phoneRule ? `${prompt}\n\n${phoneRule}` : prompt, images: [target, ...refs, ...phoneImg].map((x) => x.dataUri) };
-  const reply = client.complete ? await client.complete(task, { onDelta, stopOnRefusal: true }) : { text: await client.run(task), truncated: false };
+  // A provider that turns the photo down counts as the model saying no, so the next model gets its turn.
+  const ask = async (c: typeof client, opts?: { onDelta?: (t: string) => void; stopOnRefusal?: boolean }) => {
+    try {
+      return c.complete ? await c.complete(task, opts) : { text: await c.run(task), truncated: false };
+    } catch (e) {
+      if (e instanceof ModelDeclinedError) return { text: "I can't help with this request.", truncated: false };
+      throw e;
+    }
+  };
+  const reply = await ask(client, { onDelta, stopOnRefusal: true });
 
   const readReply = (text: string) => parseVersions(text).map((v) => (looksLikeRefusal(v.text) ? { ...v, text: "" } : v));
   let parsedVersions = readReply(reply.text);
@@ -153,7 +162,7 @@ export async function runInject(
     // Nothing usable (a refusal or an empty answer): the same model gets one more go first. Its wording changes from
     // run to run, and a second try usually works (owner, December 12). Not streamed: the card shows the result when done.
     try {
-      const again = client.complete ? await client.complete(task, { stopOnRefusal: true }) : { text: await client.run(task), truncated: false };
+      const again = await ask(client, { stopOnRefusal: true });
       parsedVersions = readReply(again.text);
       truncated = again.truncated;
       declined = !parsedVersions.some((v) => v.text) && looksLikeRefusal(again.text);
@@ -177,9 +186,10 @@ export async function runInject(
     }
   }
   if (!parsedVersions.some((v) => v.text) && declined && failsafe) {
-    // On the site's key: the admin's failsafe model (Admin → AI models) writes it from the same photo and instructions.
+    // The admin's failsafe model (Admin → AI models) writes it from the same photo and instructions.
     try {
-      const third = failsafe.client.complete ? (await failsafe.client.complete(task)).text : await failsafe.client.run(task);
+      console.info(`[ai] main model declined twice; the failsafe model ${failsafe.model} takes over`);
+      const third = (await ask(failsafe.client)).text;
       parsedVersions = readReply(third);
       truncated = false;
       declined = !parsedVersions.some((v) => v.text) && looksLikeRefusal(third);
