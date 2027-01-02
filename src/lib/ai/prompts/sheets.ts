@@ -1,5 +1,6 @@
 /** Reference sheet prompts. The face sheet is deliberately short and plain: a 2 by 3 grid, no accessories. */
 import { tuneSentences, type BodyTune } from "@/lib/body-tune";
+import { bodyReadSentence, type BodyRead } from "./body-read";
 import { fence } from "./rules";
 
 export interface SheetOptions {
@@ -10,6 +11,8 @@ export interface SheetOptions {
   tattoos?: boolean;
   /** Optional fine-tuning from the sliders; only what was moved is set. */
   tune?: BodyTune;
+  /** Her build read from the body photos. Set on the server only (src/lib/body-read.ts); missing = the size line alone. */
+  read?: BodyRead | null;
 }
 
 /**
@@ -31,8 +34,9 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
   const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
   const size = [
     `In every view her ${list} are ${blend ? "as full and as wide as the fullest of" : "the same size, fullness and width as in"} ${tags}${blend ? "" : ", with the same ab definition and muscle tone"}.`,
+    o.read ? bodyReadSentence(o.read, tune, tags, blend) : null,
     ...tuneSentences(tune, tags),
-  ].join(" ");
+  ].filter(Boolean).join(" ");
   const note = fence(o.direction).trim();
   const direction = note ? `\nExtra direction for this sheet only (keep the required views, layout and identity): <<<${note}>>>` : "";
   return {

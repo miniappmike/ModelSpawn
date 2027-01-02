@@ -17,6 +17,7 @@ import { type FixRefs } from "@/lib/ai/prompts/likeness";
 import { carouselSlidePrompt } from "@/lib/ai/prompts/variants";
 import { leanSwap, swapPrompt, type LeanSwapOptions } from "@/lib/ai/prompts/swap";
 import { sheetPrompts } from "@/lib/ai/prompts/sheets";
+import { readBody } from "@/lib/body-read";
 import { buildDirectorPrompt, MAX_DIRECTION } from "@/lib/ai/prompts/director";
 import { parseVersions } from "@/lib/ai/prompts/inject";
 import { harness } from "@/lib/ai/prompts/harness";
@@ -398,7 +399,9 @@ async function buildJobBase(
     if (!bodies.length) throw new UserFacingError("Step 2 needs at least one body photo.");
     if (bodies.length > MAX_BODY_PHOTOS) throw new UserFacingError(`Use at most ${MAX_BODY_PHOTOS} body photos.`);
     const paths = [face, ...bodies];
-    return { prompt: sheetPrompts(!!sh.hasSheet, bodies.length, sh).body, paths, photoEdit: false };
+    // Her build in words, read from the body photos (a price check or an exact rerun skips it).
+    const read = opts.forQuote ? null : await readBody(supabase, userId, bodies, bodies.length > 1 && !!sh.blend);
+    return { prompt: sheetPrompts(!!sh.hasSheet, bodies.length, { ...sh, read }).body, paths, photoEdit: false };
   }
 
   if (request.kind === "direct_swap" && request.meta?.target) {
