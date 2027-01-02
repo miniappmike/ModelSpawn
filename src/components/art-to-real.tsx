@@ -1,9 +1,11 @@
 "use client";
 
+import { ViewPhoto } from "@/components/view-photo";
 import { useEffect, useRef, useState } from "react";
 import { getDraftFiles, putDraftFiles, readDraft, useDraftState, writeDraft } from "@/lib/drafts";
 import { useApp, useGeneration } from "@/components/app-context";
 import { CharacterPicker } from "@/components/character-picker";
+import { ClearTargets } from "@/components/clear-targets";
 import { CopyOpen } from "@/components/copy-open";
 import { BatchCost, BatchSizeToggle, BatchStartButton, batchConfirmText, GenerateImage } from "@/components/generate-image";
 import { ImageDrop, RemoveButton } from "@/components/image-drop";
@@ -17,7 +19,9 @@ import { staggerDelay } from "@/lib/stagger";
 
 type Photo = { id: string; preview: string; path?: string; error?: string; busy?: boolean };
 /** How many artworks can be imported (and made real) at once. */
-export const MAX_ARTWORKS = 5;
+export const MAX_ARTWORKS = 10;
+/** An artwork as the full-screen viewer shows it. */
+const artShot = (a: Photo, i: number) => ({ url: a.preview, title: `Artwork ${i + 1}` });
 export interface ArtCharacter {
   id: string;
   name: string;
@@ -100,6 +104,15 @@ export function ArtToReal({ characters, initialCharacterId }: { characters: ArtC
     commit(artsRef.current.filter((a) => a.id !== id));
   }
 
+  /** Clear targets: every artwork goes, with its Make Real card. */
+  function clearAll() {
+    for (const a of artsRef.current) URL.revokeObjectURL(a.preview);
+    files.current.clear();
+    setNotice(undefined);
+    setWritten({});
+    commit([]);
+  }
+
   async function write() {
     setWritten({ busy: true });
     const r = await artToRealText({ characterId: characterId || null, direction });
@@ -112,28 +125,34 @@ export function ArtToReal({ characters, initialCharacterId }: { characters: ArtC
     <div className="mt-5 flex flex-col gap-4">
       <div className="panel grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-sm:p-4">
         <section className="flex flex-col gap-2">
-          <Label className="font-display text-base font-bold text-neutral-50">
-            1. Your artwork <span className="text-sm font-normal text-neutral-500">(up to {MAX_ARTWORKS})</span>
-          </Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label className="font-display text-base font-bold text-neutral-50">
+              1. Your artwork <span className="text-sm font-normal text-neutral-500">(up to {MAX_ARTWORKS})</span>
+            </Label>
+            <ClearTargets count={arts.length} results={ready.length > 0} disabled={written.busy} onClear={clearAll} />
+          </div>
           <ImageDrop
             layout="tile"
             multiple
             full={arts.length >= MAX_ARTWORKS}
             title={arts.length >= MAX_ARTWORKS ? `${MAX_ARTWORKS}/${MAX_ARTWORKS} artworks` : arts.length ? `Add more (${arts.length}/${MAX_ARTWORKS})` : "Artwork"}
-            hint={arts.length >= MAX_ARTWORKS ? "Remove one to add another." : "Anime, a drawing, a render, any non-photo image. Pick up to 5 at once, drop, or paste."}
+            hint={arts.length >= MAX_ARTWORKS ? "Remove one to add another." : "Anime, a drawing, a render, any non-photo image. Pick several at once, drop, or paste."}
             onPick={(f) => void pick(f)}
             gallery={
               <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {arts.map((a, i) => (
                   <li key={a.id} className="relative aspect-square overflow-hidden rounded-lg ring-1 ring-white/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={a.preview} alt={`Artwork ${i + 1}`} className={`h-full w-full object-cover ${a.busy ? "opacity-50" : ""}`} />
+                    <ViewPhoto {...artShot(a, i)} gallery={arts.map(artShot)} className="h-full w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={a.preview} alt={`Artwork ${i + 1}`} className={`h-full w-full object-cover ${a.busy ? "opacity-50" : ""}`} />
+                    </ViewPhoto>
                     {a.busy && <span className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold text-white">Uploading...</span>}
                     {a.error && <span className="absolute inset-x-0 bottom-0 bg-red-950/90 px-1 py-0.5 text-center text-[10px] text-red-200">{a.error}</span>}
                     <RemoveButton label={`Remove artwork ${i + 1}`} onClick={() => remove(a.id)} />
                   </li>
                 ))}
-                {Array.from({ length: MAX_ARTWORKS - arts.length }, (_, i) => (
+                {/* One row of five to start with; the second row opens once it is full. */}
+                {Array.from({ length: (arts.length < 5 ? 5 : MAX_ARTWORKS) - arts.length }, (_, i) => (
                   <li key={`empty-${i}`} className="flex aspect-square items-center justify-center rounded-lg bg-neutral-950/50 text-neutral-600 transition-colors group-hover:text-brand-400">
                     <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 fill-none stroke-current" strokeWidth="1.6" strokeLinecap="round">
                       <path d="M12 6v12M6 12h12" />
@@ -207,8 +226,10 @@ export function ArtToReal({ characters, initialCharacterId }: { characters: ArtC
                 {ready.map((a, i) => (
                   <div key={a.id} className="flex flex-col gap-1 border-t border-neutral-800 pt-3 first:border-t-0 first:pt-0">
                     <div className="flex items-center gap-2 text-sm text-neutral-300">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={a.preview} alt="" className="h-10 w-10 rounded-md object-cover ring-1 ring-white/10" />
+                      <ViewPhoto {...artShot(a, arts.indexOf(a))} gallery={arts.map(artShot)} className="rounded-md">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={a.preview} alt="" className="h-10 w-10 rounded-md object-cover ring-1 ring-white/10" />
+                      </ViewPhoto>
                       Artwork {arts.indexOf(a) + 1}
                     </div>
                     <GenerateImage
@@ -233,8 +254,10 @@ export function ArtToReal({ characters, initialCharacterId }: { characters: ArtC
               <p className="text-xs font-semibold uppercase tracking-wide text-neutral-300">Attach these in your generator, in this order</p>
               <ol className="flex flex-wrap items-start gap-3">
                 <li className="flex w-24 flex-col items-center gap-1 text-center text-[11px] text-neutral-400">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ready[0].preview} alt="" className="h-24 w-24 rounded-lg object-cover ring-1 ring-white/10" />
+                  <ViewPhoto {...artShot(ready[0], arts.indexOf(ready[0]))} gallery={arts.map(artShot)} className="rounded-lg">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ready[0].preview} alt="" className="h-24 w-24 rounded-lg object-cover ring-1 ring-white/10" />
+                  </ViewPhoto>
                   @image1 · your artwork
                 </li>
                 {written.attach?.map((a, i) => (

@@ -596,7 +596,8 @@ export function ImageViewer() {
         if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.viewerBar !== undefined) close();
       }}
       // Solid backdrop: blurring the page behind a picture that is being zoomed left stale strips of it on phones.
-      className="fixed inset-0 z-50 flex animate-fade-in flex-col overscroll-contain bg-black text-neutral-100 sm:bg-black/95"
+      // Above pop-ups (z-60, 65) it can be opened from, such as the Vibes shoot; below Out of Tokens (z-70).
+      className="fixed inset-0 z-[66] flex animate-fade-in flex-col overscroll-contain bg-black text-neutral-100 sm:bg-black/95"
     >
       <div data-viewer-bar className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex flex-wrap justify-end gap-2">
         <Button type="button" size="sm" variant="secondary" className="max-sm:hidden" onClick={() => fit(true)}>Fit to screen</Button>

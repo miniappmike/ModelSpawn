@@ -14,6 +14,7 @@ import { swapPromptFor } from "@/app/(app)/inject/actions";
 import { useGeneration } from "@/components/app-context";
 import { chipItem } from "@/components/ui/segmented";
 import { CharacterPicker } from "@/components/character-picker";
+import { ClearTargets } from "@/components/clear-targets";
 import { tokenGate } from "@/components/out-of-tokens";
 
 export interface QuickCharacter {
@@ -145,6 +146,18 @@ export function QuickGenerate({ mode, characters }: { mode: "edit"; characters: 
       {toast}
       {characterSelect}
 
+      {(photo || extras.some(Boolean)) && (
+        <div className="flex justify-end py-1.5">
+          <ClearTargets
+            count={[photo, ...extras].filter(Boolean).length}
+            disabled={[photo, ...extras].some((x) => x?.busy)}
+            onClear={() => {
+              setPhoto(null);
+              setExtras(Array(MAX_EDIT_EXTRAS).fill(null));
+            }}
+          />
+        </div>
+      )}
       <ImageDrop
         title={mode === "edit" || !generation ? "Target photo (optional)" : "Target photo"}
         preview={photo?.preview}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewPhoto } from "@/components/view-photo";
 import { SEND_TO_VARIANTS_EVENT, SEND_TO_VARIANTS_KEY, usageChanged } from "@/lib/panel-events";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -44,6 +45,7 @@ import {
 } from "@/lib/variants-meta";
 import { chipItem, segItem, segTrack } from "@/components/ui/segmented";
 import { CharacterPicker } from "@/components/character-picker";
+import { ClearTargets } from "@/components/clear-targets";
 import { tokenGate } from "@/components/out-of-tokens";
 import { getDraftFiles, oneOf, putDraftFiles, readDraft, setDraft, useDraftState, writeDraft } from "@/lib/drafts";
 
@@ -251,6 +253,15 @@ export function VariantsTool({
       return next;
     });
 
+  /** Clear targets: the main image and the extras go, with the prompts written from them. */
+  const clearImages = () => {
+    for (const x of [image, ...extras]) if (x?.file) URL.revokeObjectURL(x.preview);
+    setImage(null);
+    setExtras(Array(MAX_EXTRA_IMAGES).fill(null));
+    setResult(null);
+    setStatus(undefined);
+  };
+
   const copy = async (text: string) => {
     await navigator.clipboard.writeText(text);
     show("Copied");
@@ -413,7 +424,12 @@ export function VariantsTool({
       </div>
 
       <section className="panel flex flex-col gap-3 p-4">
-        <Step n={1} title="Add your images" hint={`Your main image, plus up to ${MAX_EXTRA_IMAGES} extras for the vibe or an outfit.`} aside={<InfoTip label="About your image">Best with an image already made of your character. Any image works: she is added either way.</InfoTip>} />
+        <Step n={1} title="Add your images" hint={`Your main image, plus up to ${MAX_EXTRA_IMAGES} extras for the vibe or an outfit.`} aside={
+          <div className="flex shrink-0 items-center gap-2">
+            <ClearTargets count={[image, ...extras].filter(Boolean).length} results={!!result} disabled={busy} onClear={clearImages} />
+            <InfoTip label="About your image">Best with an image already made of your character. Any image works: she is added either way.</InfoTip>
+          </div>
+        } />
         <div className="grid grid-cols-3 gap-2 sm:gap-3 [&>*]:min-w-0">
           <ImageDrop
             layout="tile"
@@ -578,8 +594,10 @@ export function VariantsTool({
           {result.mode === "carousel" && (
             <Card>
               <CardContent className="flex items-center gap-3 pt-5 text-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={result.preview} alt="Cover" className="h-14 w-14 rounded object-cover" />
+                <ViewPhoto url={result.preview} title="Your image" className="shrink-0 rounded">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={result.preview} alt="Cover" className="h-14 w-14 rounded object-cover" />
+                </ViewPhoto>
                 <div>
                   <span className="font-medium">1 · Your image</span>
                   <p className="text-xs text-neutral-500">The first moment, posted as is</p>

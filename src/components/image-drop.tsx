@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewPhoto } from "@/components/view-photo";
 import { useRef, useState } from "react";
 import { clipboardImages, usePasteTarget } from "@/components/paste-router";
 import { readClipboardImages } from "@/lib/clipboard";
@@ -108,8 +109,10 @@ export function ImageDrop({
   };
   const picture = preview ? (
     <div className={`relative ${tile ? "h-full w-full" : "h-20 w-20"}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={preview} alt="" className="h-full w-full animate-pop-in rounded-lg object-cover ring-1 ring-white/10" />
+      <ViewPhoto url={preview} title={title} className="h-full w-full rounded-lg">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={preview} alt="" className="h-full w-full animate-pop-in rounded-lg object-cover ring-1 ring-white/10" />
+      </ViewPhoto>
       {clearable && (
         <RemoveButton
           label={`Remove ${title.toLowerCase()}`}

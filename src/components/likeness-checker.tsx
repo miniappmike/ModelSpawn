@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewPhoto } from "@/components/view-photo";
 import { usageChanged } from "@/lib/panel-events";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,6 +24,7 @@ import { checkLikeness } from "@/app/(app)/likeness/actions";
 import { fixInstruction, type LikenessReport } from "@/lib/ai/prompts/likeness";
 import { SEND_TO_LIKENESS_KEY } from "@/lib/likeness-link";
 import { CharacterPicker } from "@/components/character-picker";
+import { ClearTargets } from "@/components/clear-targets";
 import { tokenGate } from "@/components/out-of-tokens";
 
 
@@ -174,8 +176,10 @@ export function LikenessChecker({
           <div className={`w-full ${picked ? "aspect-[4/3] max-sm:aspect-[4/5] max-sm:max-h-[55dvh]" : "aspect-[4/3] max-sm:aspect-[2/1]"}`}>
             {picked ? (
               <div className="relative h-full w-full">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={picked.preview} alt="Image to check" className="h-full w-full animate-pop-in rounded-lg object-cover ring-1 ring-white/10" />
+                <ViewPhoto url={picked.preview} title="Image to check" className="h-full w-full rounded-lg">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={picked.preview} alt="Image to check" className="h-full w-full animate-pop-in rounded-lg object-cover ring-1 ring-white/10" />
+                </ViewPhoto>
                 {!busy && <RemoveButton label="Remove the image to check" onClick={() => setPicked(null)} />}
               </div>
             ) : (
@@ -191,7 +195,8 @@ export function LikenessChecker({
               <p className="text-xs text-neutral-500"><span className="max-sm:hidden">Drag & drop, click, or paste with Ctrl+V. </span>After each check, add your next attempt to see the score change.</p>
               {pasteError && <p role="alert" className="mt-1 text-xs text-amber-300">{pasteError}</p>}
             </div>
-            <div className="flex shrink-0 gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <ClearTargets iconOnly count={picked ? 1 : 0} disabled={busy} onClear={() => { setPicked(null); setStatus(undefined); }} />
               <button
                 type="button"
                 aria-label="Paste the image from the clipboard"
@@ -259,8 +264,10 @@ export function LikenessChecker({
 
           <Card className="overflow-hidden bg-[radial-gradient(120%_140%_at_100%_0%,rgb(232_38_94/0.12),transparent_55%),rgb(29_29_34/0.8)]">
             <CardContent className="flex flex-wrap items-center gap-5 pt-5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={latest.preview} alt="" className="thumb h-28 w-28 shrink-0 object-cover ring-1 ring-white/10" />
+              <ViewPhoto url={latest.preview} title="Image checked" className="shrink-0 rounded-xl">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={latest.preview} alt="" className="thumb h-28 w-28 shrink-0 object-cover ring-1 ring-white/10" />
+              </ViewPhoto>
               <ScoreRing score={latest.report.overall} />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Likeness <span className="normal-case tracking-normal">/ 100</span></p>
