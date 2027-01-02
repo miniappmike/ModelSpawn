@@ -36,11 +36,11 @@ export function tuneWords(part: TunePart, value = 0): string {
   return `${how} ${way}`;
 }
 
-/** One sentence for each thing that was changed. `photo` is how the body photos are named: "the photo", or their tags. */
-export function tuneSentences(t: BodyTune, photo: string): string[] {
+/** One sentence for each thing that was changed. `photos` is their tags ("@image2 @image3"), in the prompt and in the panel alike. */
+export function tuneSentences(t: BodyTune, photos: string): string[] {
   const sizes = (["bust", "waist", "butt"] as const).flatMap((p) => {
     const words = tuneWords(p, t[p]);
-    return words ? [`Her ${p} is ${words} than in ${photo}.`] : [];
+    return words ? [`Her ${p} is ${words} than in ${photos}.`] : [];
   });
   const shape = BUTT_SHAPES.find((s) => s.id === t.shape)?.words;
   return shape ? [...sizes, `Her butt is ${shape}.`] : sizes;

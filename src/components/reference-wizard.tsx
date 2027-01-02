@@ -587,7 +587,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               <span className="block text-xs text-neutral-500">Also turns off tattoos for this character in future generations.</span>
             </span>
           </label>
-          <BodyTunePanel value={tune} onChange={setTune} />
+          <BodyTunePanel value={tune} photos={bodies.map((_, i) => `@image${i + 2}`).join(" ") || "@image2"} onChange={setTune} />
           <SheetDirection kind="body" value={bodyDirection} onChange={setBodyDirection} />
           {generation ? (
             face && bodies.length ? (

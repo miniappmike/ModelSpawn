@@ -111,7 +111,7 @@ describe("reference sheet jobs", () => {
     expect(face.prompt.startsWith("Give me a no text, borderless face reference sheet")).toBe(true);
     const body = await buildJob(client(), U, req({ sheet: { kind: "body", hasSheet: true, tattoos: false } }, [`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]), { model: "x", max: 10 });
     expect(body.paths).toEqual([`${U}/fs.jpg`, `${U}/b1.jpg`, `${U}/b2.jpg`]);
-    expect(body.prompt).toContain("This is the face @image1. This is the body @image2 @image3. In every view her bust, waist, hips, glutes and thighs are the same size, fullness and width as in @image2 @image3. Her skin is plain and natural in every view.");
+    expect(body.prompt).toContain("This is the face @image1. This is the body @image2 @image3. In every view her bust, waist, hips, glutes and thighs are the same size, fullness and width as in @image2 @image3, with the same ab definition and muscle tone. Her skin is plain and natural in every view.");
     expect(body.prompt).not.toMatch(/tattoo/i);
     expect(body.prompt).toContain("a plain black microbikini");
   });

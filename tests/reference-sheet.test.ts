@@ -26,7 +26,7 @@ describe("reference sheet prompts (A13b)", () => {
 
   it.each([1, 2, 3])("labels %i body photos once and only asks for plain skin when requested, without the word tattoo", (n) => {
     const tags = ["@image2", "@image3", "@image4"].slice(0, n).join(" ");
-    const intro = `This is the face @image1. This is the body ${tags}. In every view her bust, waist, hips, glutes and thighs are the same size, fullness and width as in ${tags}.`;
+    const intro = `This is the face @image1. This is the body ${tags}. In every view her bust, waist, hips, glutes and thighs are the same size, fullness and width as in ${tags}, with the same ab definition and muscle tone.`;
     const plain = sheetPrompts(true, n, { tattoos: true }).body;
     expect(plain.startsWith(intro)).toBe(true);
     expect(plain.match(/@image/g)).toHaveLength(2 * n + 1);
@@ -67,7 +67,7 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, 1, { tune: { bust: 0, shape: "photo" } }).body).toBe(plain);
     const body = sheetPrompts(true, 1, { tune: { bust: 2, waist: -1, butt: 3, shape: "heart" } }).body;
     expect(body).toContain(
-      "In every view her hips and thighs are the same size, fullness and width as in @image2. Her bust is noticeably fuller than in @image2. Her waist is slightly slimmer than in @image2. Her butt is much fuller than in @image2. Her butt is heart-shaped, fuller at the lower curve.",
+      "In every view her hips and thighs are the same size, fullness and width as in @image2, with the same ab definition and muscle tone. Her bust is noticeably fuller than in @image2. Her waist is slightly slimmer than in @image2. Her butt is much fuller than in @image2. Her butt is heart-shaped, fuller at the lower curve.",
     );
     expect(sheetPrompts(true, 1, { tune: { bust: -3, waist: 2 } }).body).toContain("Her bust is much smaller than in @image2. Her waist is noticeably wider than in @image2.");
     expect(sheetPrompts(true, 2, { blend: true, tune: { bust: 1 } }).body).toContain("her hips, glutes and thighs are as full and as wide as the fullest of @image2 @image3. Her bust is slightly fuller than in @image2 @image3.");

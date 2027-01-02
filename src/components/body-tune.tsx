@@ -53,11 +53,11 @@ function TuneSlider({ id, value, text, onChange }: { id: string; value: number; 
 }
 
 /** "Fine-tune her body (optional)": folded until opened. Folded with changes on, it names them, so they aren't forgotten. */
-export function BodyTunePanel({ value, onChange }: { value: BodyTune; onChange: (v: BodyTune) => void }) {
+export function BodyTunePanel({ value, photos, onChange }: { value: BodyTune; /** The body photos' tags, as the prompt names them. */ photos: string; onChange: (v: BodyTune) => void }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const shape = BUTT_SHAPES.find((s) => s.id === value.shape) ?? BUTT_SHAPES[0];
-  const added = tuneSentences(value, "the photo");
+  const added = tuneSentences(value, photos);
   const summary = [
     ...PARTS.flatMap((p) => (value[p.id] ? [`${p.label.replace(" size", "")} ${tuneWords(p.id, value[p.id])}`] : [])),
     ...(shape.words ? [`${shape.label} butt shape`] : []),
