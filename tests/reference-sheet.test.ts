@@ -33,6 +33,8 @@ describe("reference sheet prompts (A13b)", () => {
     expect(plain).toContain("Four uncropped full-body views side by side in one row");
     expect(plain).toContain("front view, three-quarter view turned to her left, left side profile, and back view");
     expect(plain).toContain("same floor line, head to feet fully visible");
+    // Her arms spread and a hand was cut off at the edge of the front view (owner's sheet, Jan 2).
+    expect(plain).toContain("arms hanging down at her sides with a little space between arms and waist, both hands fully inside each view");
     // "Friendly" made her half-smile (owner, Jan 2).
     expect(plain).toContain("Her face is calm and neutral in all four, with relaxed, closed lips.");
     expect(plain).not.toMatch(/friendly|smil/i);
