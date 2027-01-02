@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildInjectPrompt, OVERLAYS_DESCRIBED, OVERLAYS_LEFT_OUT, parseVersions, type InjectOptions } from "@/lib/ai/prompts/inject";
+import { buildInjectPrompt, CLOTHES_CLOSELY, CROP_SAID, POSE_CLOSELY, OVERLAYS_DESCRIBED, OVERLAYS_LEFT_OUT, parseVersions, type InjectOptions } from "@/lib/ai/prompts/inject";
 import { sceneText } from "@/lib/ai/prompts/identity";
 import { HAIRSTYLES, PALETTES, SOCIAL_POSES, shuffleArr } from "@/lib/ai/prompts/pools";
 import { metaForRun, injectOptionsSchema } from "@/lib/inject-meta";
@@ -36,7 +36,7 @@ describe("buildInjectPrompt", () => {
   it("stays about 2,000 characters with every option on", () => {
     const p = build({ poseMode: "social", pose: true, recolor: true, hair: true, ignoreOverlays: false, who: "left", extra: "golden hour" }, { n: 2, recent: ["a"], inspo: ["b"] });
     expect(p.length - build().length).toBeLessThan(700);
-    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(2600);
+    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(3150);
   });
 
   it("has no nudity screening and keeps the adult rule; asks for position, light, shadows and camera", () => {
@@ -61,6 +61,21 @@ describe("buildInjectPrompt", () => {
     expect(build({ ward: "extracted", exText: "a red <<<dress>>>" })).toContain("She wears exactly this outfit: <<<a red dress>>>");
     expect(build({ ward: "extracted", exText: "" })).toContain("She wears the target's outfit");
     expect(build({ newOutfit: true }, { n: 2 })).toContain("New outfit: not the target's clothes; a different one with the same vibe that suits the scene, garment by garment, different in every version.");
+  });
+
+  it("asks for the target's clothes closely, only when she wears them", () => {
+    expect(build()).toContain(CLOTHES_CLOSELY);
+    expect(build({ group: ["Juno", "Mara"] })).toContain(CLOTHES_CLOSELY);
+    for (const o of [{ newOutfit: true }, { ward: "signature" }, { ward: "extracted", exText: "a red dress" }] as Partial<InjectOptions>[]) expect(build(o)).not.toContain(CLOTHES_CLOSELY);
+  });
+
+  it("asks for the crop always, and for the target's lean and props only when its pose is kept", () => {
+    expect(build()).toContain(CROP_SAID);
+    expect(build()).toContain(POSE_CLOSELY);
+    const posed = build({ poseMode: "social", pose: true });
+    expect(posed).toContain(CROP_SAID);
+    expect(posed).not.toContain(POSE_CLOSELY);
+    expect(build()).toContain("never a guessed word or brand");
   });
 
   it("writes the pose rules, recent poses, inspiration and the version plan", () => {
