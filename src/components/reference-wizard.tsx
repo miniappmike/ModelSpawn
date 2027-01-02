@@ -18,6 +18,8 @@ import { sheetPrompts } from "@/lib/ai/prompts/sheets";
 import type { SheetSlot } from "@/lib/reference-sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { SHEET_DIRECTION_MAX, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO } from "@/lib/sheet-options";
+import { BodyTunePanel } from "@/components/body-tune";
+import { tuneSentences, type BodyTune } from "@/lib/body-tune";
 import type { UploadSlot } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { tokenGate } from "@/components/out-of-tokens";
@@ -301,6 +303,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const [madeFace, setMadeFace] = useState<{ id: string; url: string } | null>(null);
   const [faceDirection, setFaceDirection] = useState("");
   const [bodyDirection, setBodyDirection] = useState("");
+  const [tune, setTune] = useState<BodyTune>({});
   const [opts, setOpts] = useState({ blend: false, noTattoos: true });
 
   const character = list.find((c) => c.id === characterId) ?? null;
@@ -341,6 +344,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
     ...(bodyDirection.trim() ? { direction: bodyDirection.trim() } : {}),
     ...(opts.blend && bodies.length > 1 ? { blend: true } : {}),
     tattoos: !opts.noTattoos,
+    ...(tuneSentences(tune, "").length ? { tune } : {}),
   };
 
   // Step 1 -> 2: a new persona is created now (just her name), so sheets can be made for her and saved.
@@ -546,6 +550,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               <span className="block text-xs text-neutral-500">Also turns off tattoos for this character in future generations.</span>
             </span>
           </label>
+          <BodyTunePanel value={tune} onChange={setTune} />
           <SheetDirection kind="body" value={bodyDirection} onChange={setBodyDirection} />
           {generation ? (
             face && bodies.length ? (
