@@ -24,13 +24,13 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
   const bodyTags = ['@image2', '@image3', '@image4'].slice(0, n);
   const bodyRole = blend ? "Blend these bodies into one" : "This is the body";
   // Said right after the images' roles, as a fact (owner, Jan 1: her bust and hips came out a little smaller). "Same" so a
-  // slim body isn't enlarged. A part moved on a fine-tune slider leaves this line, so the two never disagree.
+  // slim body isn't enlarged. Her abs are named because they came out flat on a real sheet (owner, Jan 2). A part moved on a fine-tune slider leaves this line, so the two never disagree.
   const tags = bodyTags.join(" ");
   const tune = o.tune ?? {};
   const parts = [!tune.bust && "bust", !blend && !tune.waist && "waist", "hips", !tune.butt && "glutes", "thighs"].filter(Boolean) as string[];
   const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
   const size = [
-    `In every view her ${list} are ${blend ? "as full and as wide as the fullest of" : "the same size, fullness and width as in"} ${tags}.`,
+    `In every view her ${list} are ${blend ? "as full and as wide as the fullest of" : "the same size, fullness and width as in"} ${tags}${blend ? "" : ", with the same ab definition and muscle tone"}.`,
     ...tuneSentences(tune, tags),
   ].join(" ");
   const note = fence(o.direction).trim();
