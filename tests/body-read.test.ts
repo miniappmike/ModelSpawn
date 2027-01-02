@@ -9,6 +9,8 @@ vi.mock("@/lib/ai/text-client", () => ({ getUserTextClient: h.getUserTextClient 
 import { BODY_READ_PROMPT, parseBodyRead, type BodyRead } from "@/lib/ai/prompts/body-read";
 import { sheetPrompts } from "@/lib/ai/prompts/sheets";
 import { buildJob } from "@/lib/generation-job";
+import { ModelDeclinedError } from "@/lib/ai/refusal";
+import { ProviderError } from "@/lib/ai/providers/text";
 
 const U = "u1";
 const full: BodyRead = { bust: "very_large", waist: "narrow", abs: "visible", hips: "very_wide", thighs: "thick" };
@@ -77,6 +79,38 @@ describe("reading the body photos for a sheet", () => {
     expect((await build()).prompt).toBe(usual);
     h.getUserTextClient.mockRejectedValue(new Error("no key"));
     expect((await build()).prompt).toBe(usual);
+  });
+
+  it("asks the other model when the provider turns the photo down", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const no = new ProviderError("spicyapi", 400, "spicyapi error (400). Provider message: The selected model declined this content; the charge has been refunded");
+    const main = { client: { run: h.run }, model: "a", failsafe: null, handlesDecline: false };
+    const second = vi.fn(async () => reply);
+    h.run.mockRejectedValue(no);
+
+    // The platform's key: the admin's failsafe model.
+    h.getUserTextClient.mockResolvedValue({ ...main, ownKey: false, handlesDecline: true, failsafe: { client: { run: second }, model: "b" } });
+    expect((await build()).prompt).toContain(SAID);
+    // A refusal in words was already taken to the failsafe by the client itself.
+    h.run.mockRejectedValue(new ModelDeclinedError());
+    expect((await build()).prompt).toBe(usual);
+    expect(second).toHaveBeenCalledTimes(1);
+
+    // Their own keys: their Text model, unless it is the same one.
+    h.run.mockRejectedValue(no);
+    h.getUserTextClient.mockImplementation(async (_s, _u, role) => (role === "llm" ? { ...main, ownKey: true, model: "b", client: { run: second } } : { ...main, ownKey: true }));
+    expect((await build()).prompt).toContain(SAID);
+    h.getUserTextClient.mockResolvedValue({ ...main, ownKey: true });
+    expect((await build()).prompt).toBe(usual);
+
+    // No failsafe set.
+    h.getUserTextClient.mockResolvedValue({ ...main, ownKey: false });
+    expect((await build()).prompt).toBe(usual);
+    // Any other failure doesn't cost a second call.
+    h.run.mockRejectedValue(new ProviderError("spicyapi", 500, "down"));
+    h.getUserTextClient.mockResolvedValue({ ...main, ownKey: false, failsafe: { client: { run: second }, model: "b" } });
+    expect((await build()).prompt).toBe(usual);
+    expect(second).toHaveBeenCalledTimes(2);
   });
 
   it("gives up after a minute", async () => {
