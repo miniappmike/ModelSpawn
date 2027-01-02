@@ -28,7 +28,7 @@ export const OVERLAYS_DESCRIBED =
 
 /** The target's own clothes: the cut named closely, so a one-strap dress isn't written up as a plain off-the-shoulder one. Clothing only. */
 export const CLOTHES_CLOSELY =
-  "Name the exact garment you see, never a plainer one: straps (how many, how wide, which shoulder), neckline shape and depth, cut (tube, halter, apron, cropped, backless), length, and shoes or boots even if partly in frame. Glasses, jewellery and makeup (lip colour, eyeliner) are part of the outfit.";
+  "Name the exact garment you see, never a plainer one: straps (how many, how wide, which shoulder), neckline shape and depth, cut (tube, halter, apron, cropped, backless), sleeve length, how it closes (buttoned, tied, open), print colours, length, and shoes or boots even if partly in frame. Glasses, jewellery and makeup (lip colour, eyeliner) are part of the outfit.";
 /** Where the target is cropped. Left unsaid, a thigh-up photo came back full-body. */
 export const CROP_SAID = "The first sentence says where the frame cuts her off (waist, mid-thigh, knees) or that it is full-body.";
 /** The target's pose, when it is kept: the lean and the real props, not an upright pose with guessed ones. */

@@ -36,7 +36,7 @@ describe("buildInjectPrompt", () => {
   it("stays about 2,000 characters with every option on", () => {
     const p = build({ poseMode: "social", pose: true, recolor: true, hair: true, ignoreOverlays: false, who: "left", extra: "golden hour" }, { n: 2, recent: ["a"], inspo: ["b"] });
     expect(p.length - build().length).toBeLessThan(700);
-    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(3250);
+    expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(3330);
   });
 
   it("has no nudity screening and keeps the adult rule; asks for position, light, shadows and camera", () => {
