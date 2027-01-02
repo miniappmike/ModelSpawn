@@ -20,12 +20,17 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
   const BIKINI = 'a plain black microbikini with thin string ties, and bare feet';
   const bodyTags = ['@image2', '@image3', '@image4'].slice(0, n);
   const bodyRole = blend ? "Blend these bodies into one" : "This is the body";
+  // Said right after the images' roles, as a fact (owner, Jan 1: her bust and hips came out a little smaller). "Same" so a slim body isn't enlarged.
+  const size = blend
+    ? `In every view her bust, hips, glutes and thighs are as full and as wide as the fullest of ${bodyTags.join(" ")}.`
+    : `In every view her bust, waist, hips, glutes and thighs are the same size, fullness and width as in ${bodyTags.join(" ")}.`;
   const note = fence(o.direction).trim();
   const direction = note ? `\nExtra direction for this sheet only (keep the required views, layout and identity): <<<${note}>>>` : "";
   return {
     face: 'Give me a no text, borderless face reference sheet of the woman in @image1 on a plain, clean white background, with no boxes, frames or borders around the portraits. One row she makes a straight, neutral face looking forward, then at 45 degrees, then in side profile. Next row she is smiling with realistic, non-perfect human teeth, forward, then at 45 degrees, then in side profile. She is bare shoulders and up, with her whole hair fully in frame and uncropped in every portrait, including the top of her head and the full length of her hair, and no accessories and no earrings.' + direction,
     body: [
       `This is the face @image1. ${bodyRole} ${bodyTags.join(" ")}.`,
+      size,
       o.tattoos === false ? "Her skin is plain and natural in every view." : "",
       "Create a body reference sheet. Four uncropped full-body views side by side in one row, separated by thin white vertical gutters, on one plain seamless mid-grey studio background, borderless with no boxes, frames or outlines, and nothing cut off at the edges. All four at exactly the same scale and standing on the same floor line, head to feet fully visible with a little space above and below: front view, three-quarter view turned to her left, left side profile, and back view. Pose in all four: standing straight and relaxed, arms slightly away from the body, feet slightly apart, neutral friendly expression. No text, earrings or necklaces.",
       `She is an adult woman. Outfit in all four views: ${BIKINI}.`,

@@ -26,14 +26,14 @@ describe("reference sheet prompts (A13b)", () => {
 
   it.each([1, 2, 3])("labels %i body photos once and only asks for plain skin when requested, without the word tattoo", (n) => {
     const tags = ["@image2", "@image3", "@image4"].slice(0, n).join(" ");
-    const intro = `This is the face @image1. This is the body ${tags}.`;
+    const intro = `This is the face @image1. This is the body ${tags}. In every view her bust, waist, hips, glutes and thighs are the same size, fullness and width as in ${tags}.`;
     const plain = sheetPrompts(true, n, { tattoos: true }).body;
     expect(plain.startsWith(intro)).toBe(true);
-    expect(plain.match(/@image/g)).toHaveLength(n + 1);
+    expect(plain.match(/@image/g)).toHaveLength(2 * n + 1);
     expect(plain).toContain("Four uncropped full-body views side by side in one row");
     expect(plain).toContain("front view, three-quarter view turned to her left, left side profile, and back view");
     expect(plain).toContain("same floor line, head to feet fully visible");
-    expect(plain).not.toMatch(/tattoo|bust|glutes|shrink|waist|exaggerated|wrapped tightly|fashion-catalogue/i);
+    expect(plain).not.toMatch(/tattoo|shrink|exaggerated|wrapped tightly|fashion-catalogue/i);
     expect(sheetPrompts(false, n).body).toBe(plain);
     expect(sheetPrompts(true, n, { tattoos: false }).body).toBe(plain.replace(intro, intro + " Her skin is plain and natural in every view."));
   });
@@ -56,7 +56,7 @@ describe("reference sheet prompts (A13b)", () => {
   });
 
   it("blends multiple photos only when requested", () => {
-    expect(sheetPrompts(true, 3, { blend: true }).body).toContain("Blend these bodies into one @image2 @image3 @image4.");
+    expect(sheetPrompts(true, 3, { blend: true }).body).toContain("Blend these bodies into one @image2 @image3 @image4. In every view her bust, hips, glutes and thighs are as full and as wide as the fullest of @image2 @image3 @image4.");
     // One photo has nothing to blend.
     expect(sheetPrompts(true, 1, { blend: true }).body).toBe(sheetPrompts(true, 1).body);
   });
