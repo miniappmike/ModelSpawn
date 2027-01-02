@@ -16,8 +16,8 @@ export interface SheetOptions {
 export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: SheetOptions = {}): { face: string; body: string } {
   const n = typeof bodies === 'number' ? Math.max(1, Math.min(3, Math.floor(bodies))) : bodies ? 2 : 1;
   const blend = n > 1 && !!o.blend;
-  // No fit or size words (fitted, tight, hip-width) in the bikini or pose: they can pull her body smaller than the body photos.
-  const BIKINI = 'a plain black bikini with a triangle top, and bare feet';
+  // A microbikini so the fabric doesn't flatten her bust (owner, Jan 1). No fit or size words (fitted, tight, hip-width) in the bikini or pose: they can pull her body smaller than the body photos.
+  const BIKINI = 'a plain black microbikini with thin string ties, and bare feet';
   const bodyTags = ['@image2', '@image3', '@image4'].slice(0, n);
   const bodyRole = blend ? "Blend these bodies into one" : "This is the body";
   const note = fence(o.direction).trim();
@@ -28,7 +28,7 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
       `This is the face @image1. ${bodyRole} ${bodyTags.join(" ")}.`,
       o.tattoos === false ? "Her skin is plain and natural in every view." : "",
       "Create a body reference sheet. Four uncropped full-body views side by side in one row, separated by thin white vertical gutters, on one plain seamless mid-grey studio background, borderless with no boxes, frames or outlines, and nothing cut off at the edges. All four at exactly the same scale and standing on the same floor line, head to feet fully visible with a little space above and below: front view, three-quarter view turned to her left, left side profile, and back view. Pose in all four: standing straight and relaxed, arms slightly away from the body, feet slightly apart, neutral friendly expression. No text, earrings or necklaces.",
-      `Outfit in all four views: ${BIKINI}.`,
+      `She is an adult woman. Outfit in all four views: ${BIKINI}.`,
     ].filter(Boolean).join(" ") + direction,
   };
 }
