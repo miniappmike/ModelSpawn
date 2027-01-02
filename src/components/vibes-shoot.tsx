@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ViewPhoto } from "@/components/view-photo";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -319,8 +320,10 @@ export function VibesShootDialog({ characterId, name, hasSheets, refCount }: { c
             <>
               <div className="flex gap-3.5 rounded-2xl border border-brand-500/40 bg-gradient-to-br from-brand-500/12 to-iris-500/10 p-3.5 max-sm:flex-col">
                 {photo && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo.preview} alt="Your vibe photo" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                  <ViewPhoto url={photo.preview} title="Your vibe photo" className="shrink-0 self-start rounded-xl">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.preview} alt="Your vibe photo" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                  </ViewPhoto>
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 font-display text-[15px] font-bold text-neutral-50">

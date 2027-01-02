@@ -1,9 +1,11 @@
 "use client";
 
+import { ViewPhoto } from "@/components/view-photo";
 import { useEffect, useRef, useState } from "react";
 import { getDraftFiles, putDraftFiles, readDraft, useDraftState, writeDraft } from "@/lib/drafts";
 import { useGeneration } from "@/components/app-context";
 import { CharacterPicker } from "@/components/character-picker";
+import { ClearTargets } from "@/components/clear-targets";
 import { CopyOpen } from "@/components/copy-open";
 import { GenerateImage } from "@/components/generate-image";
 import { ImageDrop, RemoveButton } from "@/components/image-drop";
@@ -26,6 +28,9 @@ export interface UgcCharacter {
   photo: string | null;
   ready: boolean;
 }
+
+/** A product photo as the full-screen viewer shows it. */
+const productShot = (p: Photo, i: number) => ({ url: p.preview, title: `Product photo ${i + 1}` });
 
 /**
  * UGC: product photos and a character in, photos of her showing the product off out. One press reads the product,
@@ -109,6 +114,16 @@ export function UgcTool({ characters, initialCharacterId }: { characters: UgcCha
     commit(productsRef.current.filter((p) => p.id !== id));
   }
 
+  /** Clear targets: every product photo goes, with the shots planned from them. */
+  function clearAll() {
+    for (const p of productsRef.current) URL.revokeObjectURL(p.preview);
+    files.current.clear();
+    setNotice(undefined);
+    setError(undefined);
+    setPlan(null);
+    commit([]);
+  }
+
   /** Reads the product and plans the shots. `fresh` asks for scenes unlike the ones already shown. */
   async function run(fresh = false) {
     const paths = uploaded.map((p) => p.path!);
@@ -134,9 +149,12 @@ export function UgcTool({ characters, initialCharacterId }: { characters: UgcCha
     <div className="mt-5 flex flex-col gap-4">
       <div className="panel grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-sm:p-4">
         <section className="flex flex-col gap-2">
-          <Label className="font-display text-base font-bold text-neutral-50">
-            1. Your product <span className="text-sm font-normal text-neutral-500">(up to {MAX_PRODUCT_PHOTOS} photos)</span>
-          </Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label className="font-display text-base font-bold text-neutral-50">
+              1. Your product <span className="text-sm font-normal text-neutral-500">(up to {MAX_PRODUCT_PHOTOS} photos)</span>
+            </Label>
+            <ClearTargets count={products.length} results={!!plan} disabled={planning} onClear={clearAll} />
+          </div>
           <ImageDrop
             layout="tile"
             multiple
@@ -148,8 +166,10 @@ export function UgcTool({ characters, initialCharacterId }: { characters: UgcCha
               <ul className="grid grid-cols-4 gap-2">
                 {products.map((p, i) => (
                   <li key={p.id} className="relative aspect-square overflow-hidden rounded-lg ring-1 ring-white/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.preview} alt={`Product photo ${i + 1}`} className={`h-full w-full object-cover ${p.busy ? "opacity-50" : ""}`} />
+                    <ViewPhoto {...productShot(p, i)} gallery={products.map(productShot)} className="h-full w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.preview} alt={`Product photo ${i + 1}`} className={`h-full w-full object-cover ${p.busy ? "opacity-50" : ""}`} />
+                    </ViewPhoto>
                     {p.busy && <span className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold text-white">Uploading...</span>}
                     {p.error && <span className="absolute inset-x-0 bottom-0 bg-red-950/90 px-1 py-0.5 text-center text-[10px] text-red-200">{p.error}</span>}
                     <RemoveButton label={`Remove product photo ${i + 1}`} onClick={() => remove(p.id)} />

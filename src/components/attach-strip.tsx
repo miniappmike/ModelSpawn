@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewPhoto } from "@/components/view-photo";
 import { DownloadLink } from "@/components/download-link";
 /** One image to attach, as the Write only prompts list them (see AttachItem in variants-run). */
 export interface AttachTile {
@@ -39,8 +40,10 @@ export function AttachStrip({ items, photo, extras = [] }: { items: AttachTile[]
               <figure className="flex w-24 flex-col items-center gap-1.5 text-center max-sm:w-[4.75rem]">
                 <div className="relative">
                   {src ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={src} alt={x.label} className={`h-20 w-20 rounded-lg object-cover ring-2 max-sm:h-16 max-sm:w-16 ${t.ring}`} />
+                    <ViewPhoto url={src} title={x.label} className="rounded-lg">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={x.label} className={`h-20 w-20 rounded-lg object-cover ring-2 max-sm:h-16 max-sm:w-16 ${t.ring}`} />
+                    </ViewPhoto>
                   ) : (
                     <div className={`flex h-20 w-20 items-center justify-center rounded-lg bg-neutral-800 px-1 text-[11px] text-neutral-400 ring-2 max-sm:h-16 max-sm:w-16 max-sm:text-[10px] ${t.ring}`}>{x.label}</div>
                   )}

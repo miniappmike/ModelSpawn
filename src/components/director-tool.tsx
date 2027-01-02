@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { ViewPhoto } from "@/components/view-photo";
 import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/info-tip";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CharacterPicker } from "@/components/character-picker";
+import { ClearTargets } from "@/components/clear-targets";
 import { GenerateImage } from "@/components/generate-image";
 import { GroupAdd } from "@/components/group-add";
 import { useGeneration } from "@/components/app-context";
@@ -26,6 +28,9 @@ const MAX_IMAGES = 10;
 
 const REALISM_KEY = "ms.directorRealism";
 const GROUP_DEFAULT = "A candid photo of them together, like friends posing for a photo on a night out, each in a stylish outfit that suits the setting.";
+
+/** An uploaded photo as the full-screen viewer shows it. */
+const photoShot = (p: { preview: string }, i: number) => ({ url: p.preview, title: `@image${i + 1}` });
 
 interface DirectorCharacter {
   id: string;
@@ -147,6 +152,15 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
     setSentNote(null);
     setPhotos((list) => list.filter((p) => p.preview !== preview));
   };
+  /** Clear targets: every photo goes, with the prompt the AI wrote from them. What you typed stays. */
+  const clearPhotos = () => {
+    for (const p of photos) if (p.preview.startsWith("blob:")) URL.revokeObjectURL(p.preview);
+    count.current = 0;
+    setSentNote(null);
+    setWritten("");
+    setWriting({});
+    setPhotos([]);
+  };
   const ready = photos.length > 0 && photos.every((p) => p.path);
   const paths = photos.flatMap((p) => (p.path ? [p.path] : []));
   const photo = photos[0];
@@ -222,7 +236,10 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
         {editing ? (
           <>
             {sentNote && <p className={`text-xs ${sentNote.good ? "text-brand-200" : "text-red-400"}`}>{sentNote.text}</p>}
-            <Label>Photos ({photos.length}/{maxPhotos})</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label>Photos ({photos.length}/{maxPhotos})</Label>
+              <ClearTargets count={photos.length} results={!!written || (ready && !!changes.trim())} disabled={writing.busy} onClear={clearPhotos} />
+            </div>
             <ImageDrop
               title={photos.length ? "Add more photos" : "Photos"}
               hint={`The photo to edit is @image1; add up to ${maxPhotos} in all and refer to them by tag.${sheetsOn ? " Her sheets take 2 of the 10 slots." : ""}`}
@@ -234,8 +251,10 @@ export function DirectorTool({ characters, initialCharacterId }: { characters: D
                   <div className="flex flex-wrap gap-2">
                     {photos.map((p, i) => (
                       <div key={p.preview} className="relative">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={p.preview} alt="" className={`h-20 w-16 rounded-lg object-cover ring-1 ${p.error ? "ring-red-500" : "ring-white/10"} ${p.busy ? "opacity-50" : ""}`} />
+                        <ViewPhoto {...photoShot(p, i)} gallery={photos.map(photoShot)} className="rounded-lg">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={p.preview} alt="" className={`h-20 w-16 rounded-lg object-cover ring-1 ${p.error ? "ring-red-500" : "ring-white/10"} ${p.busy ? "opacity-50" : ""}`} />
+                        </ViewPhoto>
                         <span className="absolute bottom-1 left-1 rounded bg-brand-500/90 px-1 font-mono text-[10px] text-white">@image{i + 1}</span>
                         <RemoveButton label={`Remove @image${i + 1}`} onClick={() => removePhoto(p.preview)} small />
                       </div>

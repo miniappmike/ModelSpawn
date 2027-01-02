@@ -23,7 +23,7 @@ export default async function ArtToRealPage({ searchParams }: { searchParams: Pr
         Import one of your characters to put her in it instead.
       </PageIntro>
       <HowItWorks steps={[
-        { title: "Add your artwork", body: "Anime, a drawing or a render. Up to 5 at once." },
+        { title: "Add your artwork", body: "Anime, a drawing or a render. Up to 10 at once." },
         { title: "Pick a character", body: "Optional. Leave it empty to make the drawn woman real as she is." },
         { title: "Make Real", body: "Each artwork becomes a realistic photo." },
       ]} />
