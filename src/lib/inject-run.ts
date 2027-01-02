@@ -109,7 +109,7 @@ export async function runInject(
     recolor: opt.recolor && !opt.newOutfit,
     hair: opt.hair,
     newOutfit: opt.newOutfit,
-    clean: opt.clean,
+    ignoreOverlays: opt.ignoreOverlays,
   };
 
   const { client, imageMaxEdge, model, failsafe } = await getUserTextClient(supabase, userId, "vision", "prompt");
@@ -199,7 +199,7 @@ export async function runInject(
       // Swap into photo: the prompt is the lean recipe itself, exactly what Generate sends with the target as the last image.
       // The reader's short paragraph goes in as written; outfit, colour and hair options are the app's own Change line.
       const scene = describeOnly([v.camera, v.pose, v.text].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim().slice(0, 900);
-      const meta: InjectMeta = { brief: true, scene, edit: swapChange(o, plan), chg, ...(o.clean ? { clean: true } : {}) };
+      const meta: InjectMeta = { brief: true, scene, edit: swapChange(o, plan), chg };
       const tags = [o.pose && "New pose", o.newOutfit && "New outfit", o.recolor && "Colours: " + plan.palette, o.hair && "Hair: " + plan.hair].filter((x): x is string => !!x);
       return { text: leanSwap(sheetRefs(c, pack, 2, 3).R, leanSwapOptions(meta)), fixed: [], tags, meta };
     }
@@ -214,7 +214,7 @@ export async function runInject(
     const tags = [v.pose ? "Pose: " + v.pose : o.pose && "New pose", o.newOutfit && "New outfit", o.recolor && "Colours: " + plan.palette, o.hair && "Hair: " + plan.hair].filter(
       (x): x is string => !!x,
     );
-    return { text: h.text, fixed: h.fixed, tags, meta: { edit: v.edit, frame: v.frame, outfit: v.outfit, chg, ...(o.clean ? { clean: true } : {}) } };
+    return { text: h.text, fixed: h.fixed, tags, meta: { edit: v.edit, frame: v.frame, outfit: v.outfit, chg } };
   });
 
   const historyIds = await saveHistory(

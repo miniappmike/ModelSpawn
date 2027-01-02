@@ -105,10 +105,9 @@ describe("injectJob", () => {
 
   it("without sheets falls back to up to 3 reference photos", () => {
     expect(injectJob(c, null, "Photo.", {}, SEEDREAM, 10)).toMatchObject({ paths: [`${U}/face.jpg`, `${U}/body.jpg`], photoEdit: false });
-    const photos = injectJob({ ...c, face_sheet_path: null, body_sheet_path: null }, null, "Photo.", { clean: true }, SEEDREAM, 10);
+    const photos = injectJob({ ...c, face_sheet_path: null, body_sheet_path: null }, null, "Photo.", {}, SEEDREAM, 10);
     expect(photos.paths).toEqual(c.reference_paths);
     expect(photos.prompt).toMatch(/^@image1 is a reference photo of her: take her exact face.*@image3 is a reference photo of her/);
-    expect(photos.prompt).toContain("only the photographed scene itself is in the frame");
     expect(() => injectJob({ ...c, face_sheet_path: null, body_sheet_path: null, reference_paths: [] }, null, "Photo.", {}, SEEDREAM, 10)).toThrow(UserFacingError);
   });
 });

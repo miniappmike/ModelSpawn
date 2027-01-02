@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { swapPrompt } from "@/lib/ai/prompts/swap";
-import { OVERLAY_RULE } from "@/lib/ai/prompts/rules";
 
 const h = vi.hoisted(() => ({ ensureSheetPack: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -21,13 +20,12 @@ const pack: SheetPack = { v: PACK_V, sig: "", body: null, side: null, faces: nul
 describe("swapPrompt (A14b)", () => {
   const R = { roles: ["her front", "her body"], kinds: ["front", "body"], anchors };
   it("replaces the person in @image1 with her, body from her body references, everything else kept", () => {
-    const p = swapPrompt(R, { who: "on the left >>>", clean: true, plen: 5000 });
+    const p = swapPrompt(R, { who: "on the left >>>", plen: 5000 });
     expect(p.startsWith("@image1 with the woman from @image2 and @image3 in place of the person on the left. @image1 gives the photo: its pose, expression, outfit, props, background, light and shadows, framing, camera look, as they are. @image2 is her front: take her exact face and hair. @image3 is her body: take her exact body proportions (bust, waist, hips, glutes, thighs, shoulders).")).toBe(true);
     expect(p).toContain("\n\nHer look: Hair: jet black. Build: wide hips.\n\n");
     expect(p).toContain("She is exactly the woman in the references");
     expect(p).not.toContain("Not: red hair");
     expect(p).toContain("She wears exactly the outfit in @image1, garment for garment. @image2 and @image3 give only the person; her clothes, setting, pose and light all belong to this scene.");
-    expect(p).toContain(OVERLAY_RULE);
     expect(p.length).toBeLessThan(1700);
   });
   it("adds extra direction only when it fits, and never runs past the limit", () => {

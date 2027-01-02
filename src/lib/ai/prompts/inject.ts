@@ -21,6 +21,11 @@ export const TWO_SHEET_OPENER = "@image1 is her face sheet and @image2 is her bo
 /** The opener when one image carries her look. */
 export const sheetOpener = (tag: string) => `${tag} is her character sheet.`;
 
+/** Ignore overlays, on and off: what the writer is told about things laid on top of the target photo. */
+export const OVERLAYS_LEFT_OUT = "Never mention overlaid stickers, captions, usernames, watermarks or icons.";
+export const OVERLAYS_DESCRIBED =
+  "Describe everything laid on top of the photo (stickers, captions, usernames, watermarks, app buttons) as it looks: what it is, its exact words in quotes, colour, size and place in the frame.";
+
 export interface InjectOptions {
   /** ref: the generator gets her sheet as the tag; text: identity written out in full. */
   mode: "ref" | "text";
@@ -52,7 +57,8 @@ export interface InjectOptions {
   recolor: boolean;
   hair: boolean;
   newOutfit: boolean;
-  clean: boolean;
+  /** On (the default): things laid on top of the target (stickers, captions, app buttons) go unmentioned. Off: they are described. */
+  ignoreOverlays: boolean;
 }
 
 export interface VersionPlan {
@@ -111,7 +117,7 @@ export function buildInjectPrompt(c: InjectCharacter, sheet: string, o: InjectOp
       ? "One flowing paragraph, no labels."
       : o.len === "short"
         ? 'One tight paragraph starting "Photo of ...", then aspect ratio.'
-        : "Short labelled sections: SCENE, WARDROBE, BACKGROUND, LIGHT, CAMERA AND LOOK.";
+        : "Short labelled sections: SCENE, WARDROBE, BACKGROUND, LIGHT, CAMERA AND LOOK" + (o.ignoreOverlays ? "." : ", ON THE PHOTO (what is laid on top of it).");
   const task = g
     ? `TASK: The first image is the TARGET photo. Write ${n > 1 ? n + " image prompts" : "one image prompt"} to recreate the target as a GROUP PHOTO of ${names.length} adult women, in place of the people in it from frame-left to frame-right: ${names.join(", ")}.${o.who ? ` (<<<${fence(o.who)}>>>)` : ""} If the target shows fewer people, add the rest naturally beside them; if more, leave the extras out. No one else appears.
 ${plan}`
@@ -141,7 +147,7 @@ RULES
 - Never mention tattoos or piercings, hers or the target's: they are added from her references.
 - Lettering: exact words in quotes, real brands kept; gibberish becomes short plain words.
 - Write facts about the photo, never rules or negatives.
-- A drawing or render becomes a real photo; an empty background becomes a fitting real place.${o.clean ? "\n- Ignore app buttons, stickers, watermarks and captions on the photo and leave them unmentioned." : ""}${o.extra ? `\n- User direction: <<<${fence(o.extra)}>>>` : ""}
+- A drawing or render becomes a real photo; an empty background becomes a fitting real place.\n- ${o.ignoreOverlays ? OVERLAYS_LEFT_OUT : OVERLAYS_DESCRIBED}${o.extra ? `\n- User direction: <<<${fence(o.extra)}>>>` : ""}
 - ${format} ${o.len === "short" ? "" : "No aspect ratio."}
 
 OUTPUT

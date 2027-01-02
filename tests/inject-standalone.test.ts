@@ -20,7 +20,7 @@ describe("Inject Write only", () => {
   const refs = standaloneRefs(holly);
 
   it("with the target: the photo edit, her sheets first (face @image1, body @image2) then the target, changing only the EDIT line", () => {
-    const p = injectStandalone(refs, anchors, "Photo of her on a red sofa.", meta, {});
+    const p = injectStandalone(refs, anchors, "Photo of her on a red sofa.", meta, true);
     expect(p.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet", "@image3: your target photo"]);
     expect(p.copy.startsWith("Replace the person in @image3 (target photo) with the exact face and hair of @image1 (face reference) and the entire body likeness")).toBe(true);
     expect(p.copy).toContain("Everything else is @image3 as it is:");
@@ -30,9 +30,8 @@ describe("Inject Write only", () => {
     expect(p.attachItems[2]).toMatchObject({ source: "target", tag: "@image3" });
   });
 
-  it("a cleaned target gets a link to save it; without the target, the written prompt from her sheets alone", () => {
-    expect(injectStandalone(refs, anchors, "x", meta, { cleanedPath: `${U}/clean.jpg` }).attachItems[2]).toMatchObject({ label: "your target photo (cleaned copy)", path: `${U}/clean.jpg` });
-    const p = injectStandalone(refs, anchors, "Photo of her on a red sofa, black pinstripe shirt.", meta, null);
+  it("without the target, the written prompt from her sheets alone", () => {
+    const p = injectStandalone(refs, anchors, "Photo of her on a red sofa, black pinstripe shirt.", meta, false);
     expect(p.attach).toEqual(["@image1: Holly's face sheet", "@image2: Holly's body sheet"]);
     // Each sheet's role first, then her fixed block in its own paragraph.
     expect(p.copy.startsWith("@image1 is her face reference sheet: take her exact face and hair.")).toBe(true);
@@ -44,10 +43,10 @@ describe("Inject Write only", () => {
 
   it("with only reference photos, her first photo is the reference; with nothing, it says so", () => {
     const photo = standaloneRefs({ ...holly, face_sheet_path: null, body_sheet_path: null });
-    const p = injectStandalone(photo, null, "Photo of her.", meta, null);
+    const p = injectStandalone(photo, null, "Photo of her.", meta, false);
     expect(p.attach).toEqual(["@image1: Holly's reference photo 1"]);
     expect(p.copy.startsWith("@image1 is a reference photo of her: take her exact face, hair and body proportions")).toBe(true);
-    expect(() => injectStandalone([], null, "x", meta, null)).toThrow(/needs a reference/);
+    expect(() => injectStandalone([], null, "x", meta, false)).toThrow(/needs a reference/);
   });
 
   it("runs for a target's versions with links, and refuses someone else's photo", async () => {

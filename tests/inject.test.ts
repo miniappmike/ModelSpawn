@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildInjectPrompt, parseVersions, type InjectOptions } from "@/lib/ai/prompts/inject";
+import { buildInjectPrompt, OVERLAYS_DESCRIBED, OVERLAYS_LEFT_OUT, parseVersions, type InjectOptions } from "@/lib/ai/prompts/inject";
+import { sceneText } from "@/lib/ai/prompts/identity";
 import { HAIRSTYLES, PALETTES, SOCIAL_POSES, shuffleArr } from "@/lib/ai/prompts/pools";
 import { metaForRun, injectOptionsSchema } from "@/lib/inject-meta";
 import { closestAspectRatio } from "@/lib/aspect";
@@ -18,7 +19,7 @@ const base: InjectOptions = {
   recolor: false,
   hair: false,
   newOutfit: false,
-  clean: false,
+  ignoreOverlays: true,
 };
 const juno = { profile: { identity_line: "Juno, oval face", hair: "jet black" }, always_keep: "gold chain", height: "5'6\"", weight: "125 lb" };
 const plans = [{ palette: "sage green and oatmeal", hair: "a sleek high ponytail" }, { palette: "lavender and white", hair: "two low loose braids" }];
@@ -33,7 +34,7 @@ describe("buildInjectPrompt", () => {
   });
 
   it("stays about 2,000 characters with every option on", () => {
-    const p = build({ poseMode: "social", pose: true, recolor: true, hair: true, clean: true, who: "left", extra: "golden hour" }, { n: 2, recent: ["a"], inspo: ["b"] });
+    const p = build({ poseMode: "social", pose: true, recolor: true, hair: true, ignoreOverlays: false, who: "left", extra: "golden hour" }, { n: 2, recent: ["a"], inspo: ["b"] });
     expect(p.length - build().length).toBeLessThan(700);
     expect(buildInjectPrompt({ profile: {} } as never, "", base, plans.slice(0, 1), 0, [], []).length).toBeLessThan(2600);
   });
@@ -278,15 +279,32 @@ describe("runInject", () => {
     expect(v.text).not.toContain("@image1");
   });
 
-  it("with cleaned targets, the prompt leaves overlays out and Generate adds the overlay rule", async () => {
+  it("Ignore overlays: on by default and the writer leaves them unmentioned; off, it describes them as they look", async () => {
     h.complete.mockResolvedValue({ text: reply(1), truncated: false });
     const { client } = db();
-    const r = await runInject(client, U, { characterId: "c1", targetPath: `${U}/t.jpg`, options: { clean: true } });
-    expect(h.complete.mock.calls[0][0].prompt).toContain("Ignore app buttons, stickers, watermarks and captions");
-    expect(r.versions[0]!.meta.clean).toBe(true);
-    h.complete.mockClear();
-    const plain = await runInject(client, U, { characterId: "c1", targetPath: `${U}/t.jpg`, options: {} });
-    expect(plain.versions[0]!.meta).not.toHaveProperty("clean");
+    const ask = async (options: object) => {
+      h.complete.mockClear();
+      await runInject(client, U, { characterId: "c1", targetPath: `${U}/t.jpg`, options });
+      return h.complete.mock.calls[0][0].prompt as string;
+    };
+    // `clean: false` is what browsers saved for the old option: it must not turn the new one off.
+    for (const o of [{}, { clean: false }]) {
+      const on = await ask(o);
+      expect(on).toContain(OVERLAYS_LEFT_OUT);
+      expect(on).not.toContain("ON THE PHOTO");
+    }
+    const off = await ask({ ignoreOverlays: false });
+    expect(off).toContain(OVERLAYS_DESCRIBED);
+    expect(off).toContain("ON THE PHOTO");
+    expect(off).not.toContain(OVERLAYS_LEFT_OUT);
+    expect(await ask({ swap: true })).toContain("body shape, stickers, captions, app icons.");
+    expect(await ask({ swap: true, ignoreOverlays: false })).toContain("the scene (place, light, stickers, text, icons)");
+  });
+
+  it("described overlays reach the image model as written, usernames included", () => {
+    const t = 'ON THE PHOTO: A white sticker reads "date night". "@sample.user" sits in bold white at the bottom left.';
+    expect(sceneText(t, 2)).toBe(t);
+    expect(sceneText("The woman from @juno stands.", 1)).toBe("The woman from @image1 stands.");
   });
 
   it("refuses someone else's photo and bad options", async () => {
@@ -347,12 +365,12 @@ describe("prompt length", () => {
   describe("swap brief", () => {
     it("the reader's instruction stays under 500 characters, with every option on", async () => {
       const { buildSwapBriefPrompt, swapChange, BRIEF_LIMIT } = await import("@/lib/ai/prompts/swap-brief");
-      const plain = buildSwapBriefPrompt({ who: "", extra: "", pose: false });
+      const plain = buildSwapBriefPrompt({ who: "", extra: "", pose: false, ignoreOverlays: true });
       expect(plain).toContain("concretely describe: the scene");
       expect(plain).toContain("full body");
       expect(plain).toContain("aesthetic");
       expect(plain.length).toBeLessThanOrEqual(400);
-      expect(buildSwapBriefPrompt({ who: "w".repeat(200), extra: "e".repeat(2000), pose: true }, 4).length).toBeLessThanOrEqual(BRIEF_LIMIT);
+      expect(buildSwapBriefPrompt({ who: "w".repeat(200), extra: "e".repeat(2000), pose: true, ignoreOverlays: false }, 4).length).toBeLessThanOrEqual(BRIEF_LIMIT);
       expect(swapChange({ newOutfit: false, ward: "match", exText: "", recolor: true, hair: true }, { palette: "navy and cream", hair: "a high ponytail" })).toBe(
         "the same garments recoloured in navy and cream; her hair styled as a high ponytail, keeping its colour and length",
       );

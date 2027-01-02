@@ -10,7 +10,6 @@ import { currentPack, ensureSheetPack, selectCharacter, type PackCharacter } fro
 import { PROMPT_LIMIT, refOptions, type JobCharacter } from "@/lib/generation-job";
 import { swapPrompt } from "@/lib/ai/prompts/swap";
 import { addOutfit, type SavedOutfit } from "@/lib/outfits";
-import { cleanTarget, type CleanResult } from "@/lib/overlay-cleanup";
 import type { InjectMeta, InjectOptionsInput } from "@/lib/inject-meta";
 import { isOwnPath } from "@/lib/uploads";
 import { loadForVision } from "@/lib/character-images";
@@ -36,7 +35,6 @@ export async function writeInjectPrompts(input: { characterId: string; targetPat
 export async function writeInjectStandalone(input: {
   characterId: string;
   targetPath?: string | null;
-  cleaned?: boolean;
   versions: { text: string; meta: unknown }[];
 }): Promise<{ ok: true; prompts: StandalonePrompt[] } | AiFailure> {
   try {
@@ -103,17 +101,6 @@ export async function saveOutfit(input: { name: string; text: string }): Promise
 export async function deleteOutfit(id: string): Promise<void> {
   const { supabase } = await requireUser();
   await supabase.from("outfits").delete().eq("id", id);
-}
-
-/** "Clean up overlays": a cleaned copy of a target photo, without app UI, watermarks or stickers (artifact A3). */
-export async function cleanOverlays(path: string): Promise<({ ok: true } & CleanResult) | AiFailure> {
-  try {
-    const { supabase, user } = await requireUser();
-    await enforceRateLimit(user.id, "llm", 20, 60);
-    return { ok: true, ...(await cleanTarget(supabase, user.id, path)) };
-  } catch (e) {
-    return toFailure(e);
-  }
 }
 
 /**
