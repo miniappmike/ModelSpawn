@@ -451,7 +451,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
               isNew
                 ? "A clear, front-facing photo. Drag & drop, click, or paste."
                 : showSavedFace
-                  ? `From ${character?.name}'s profile. Continue with it, or add a face photo to make a new one.`
+                  ? "From her profile. Add a face photo to make a new one."
                   : savedFace
                     ? "Make a new face sheet from this photo in the next step."
                     : `${character?.name} has no face sheet yet. Add a clear, front-facing photo to make one.`
