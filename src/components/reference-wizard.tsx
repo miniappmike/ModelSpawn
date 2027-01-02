@@ -17,7 +17,7 @@ import { createPersona, saveReferenceSheet } from "@/app/(app)/reference-sheet/a
 import { sheetPrompts } from "@/lib/ai/prompts/sheets";
 import type { SheetSlot } from "@/lib/reference-sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { SHEET_DIRECTION_MAX, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO, SHEET_LOOKS } from "@/lib/sheet-options";
+import { SHEET_DIRECTION_MAX, MAX_BODY_PHOTOS, SHEET_ASPECT_RATIO } from "@/lib/sheet-options";
 import type { UploadSlot } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { tokenGate } from "@/components/out-of-tokens";
@@ -301,7 +301,7 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const [madeFace, setMadeFace] = useState<{ id: string; url: string } | null>(null);
   const [faceDirection, setFaceDirection] = useState("");
   const [bodyDirection, setBodyDirection] = useState("");
-  const [opts, setOpts] = useState({ outfit: "covered" as "covered" | "bikini", blend: false, noTattoos: true });
+  const [opts, setOpts] = useState({ blend: false, noTattoos: true });
 
   const character = list.find((c) => c.id === characterId) ?? null;
   const isNew = !character;
@@ -339,7 +339,6 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
   const faceOpts = faceDirection.trim() ? { direction: faceDirection.trim() } : {};
   const sheetOpts = {
     ...(bodyDirection.trim() ? { direction: bodyDirection.trim() } : {}),
-    outfit: opts.outfit,
     ...(opts.blend && bodies.length > 1 ? { blend: true } : {}),
     tattoos: !opts.noTattoos,
   };
@@ -538,27 +537,8 @@ export function ReferenceWizard({ characters, initialCharacterId, atLimit = fals
         <StepCard
           n={4}
           title={generation ? "Make the reference sheet" : "Your reference sheet prompt"}
-          intro={`${character.name}'s face from ${face?.isSheet ? "her face sheet" : "her photo"} goes onto the body in your photos, shown in four views: front, three-quarter, side and back.`}
+          intro={`${character.name}'s face from ${face?.isSheet ? "her face sheet" : "her photo"} goes onto the body in your photos, shown in a black bikini from four views: front, three-quarter, side and back.`}
         >
-          <div className="flex flex-col gap-2" role="group" aria-label="Outfit for the sheet">
-            <span className="text-sm text-neutral-300">Outfit in the sheet</span>
-            <div className={segTrack}>
-              {SHEET_LOOKS.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  aria-pressed={opts.outfit === l.id}
-                  onClick={() => setOpts((o) => ({ ...o, outfit: l.id }))}
-                  className={segItem(opts.outfit === l.id)}
-                >
-                  {l.label}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-neutral-500">
-              {SHEET_LOOKS.find((l) => l.id === opts.outfit)?.hint}
-            </p>
-          </div>
           <label className="flex items-start gap-2.5 text-sm text-neutral-300">
             <input type="checkbox" className="mt-1" checked={opts.noTattoos} onChange={(e) => setOpts((o) => ({ ...o, noTattoos: e.target.checked }))} />
             <span>

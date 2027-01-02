@@ -248,7 +248,7 @@ export const OUTFIT_LOCK =
   "Every garment, shoe and accessory is exactly as in @image1, with the same type, length, coverage, colour and fabric.";
 
 /**
- * The sheets show her in a plain white tube top and shorts (or a black bikini). That clothing was leaking into fixed
+ * The sheets show her in a black bikini (older ones in a plain white tube top and shorts). That clothing was leaking into fixed
  * photos even when the pack had no outfit note, so it is always named, whatever the pack says.
  */
 export const SHEET_CLOTHES_RULE =
