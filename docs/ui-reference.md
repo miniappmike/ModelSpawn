@@ -4,7 +4,7 @@
 Screenshots 1-5 in this folder.
 Top nav: Inject | Variants | Likeness | Reference Sheet | Characters; generator credits ($0.526), Top up, history, theme toggle.
 Characters sidebar: Audra, Juno, Lula.
-1. Inject > Write prompts: 01 Target images (upload/batch up to 10, Ctrl+V paste), Clean up overlays toggle, 02 Outfit (optional), 03 Prompt setup (Sectioned, Match the target; "Write replacement prompt"). Right: Replacement prompts, model tabs SD 5 Pro $0.041 / GPT 2.5 $0.039 / Nano Banana 2.1 $0.038 / SD 4.5 $0.040; aspect 2:3, 1k, PNG, "Preview here"; "Edit the target photo" toggle.
+1. Inject > Write prompts: 01 Target images (upload/batch up to 10, Ctrl+V paste), Ignore overlays checkbox (on by default), 02 Outfit (optional), 03 Prompt setup (Sectioned, Match the target; "Write replacement prompt"). Right: Replacement prompts, model tabs SD 5 Pro $0.041 / GPT 2.5 $0.039 / Nano Banana 2.1 $0.038 / SD 4.5 $0.040; aspect 2:3, 1k, PNG, "Preview here"; "Edit the target photo" toggle.
 2. Inject > Direct swap: sends target + character reference sheet straight to the image generator (no prompt step); button "Direct swap".
 3. Inject > Edit: user-written prompt sent as-is with target + chosen references; "Generate 1 image $0.043".
 4. Variants > Edits: upload generated image, optional character, toggles (pose, camera angle, hairstyle...), "Write variant edits"; Copy all.

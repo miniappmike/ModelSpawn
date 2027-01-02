@@ -61,9 +61,6 @@ export const hasQualityLine = (t: string) =>
   /beauty filter|untouched photo|\bIMAGE QUALITY:/i.test(t) ||
   (/\bpores?\b/i.test(t) && /\b(?:noise|grain|compression)\b/i.test(t) && /\b(?:retouch\w*|unretouched|CGI|render|matte|peach fuzz)\b/i.test(t));
 
-export const OVERLAY_RULE =
-  "A clean camera photo: only the photographed scene itself is in the frame.";
-
 /**
  * Some characters have deliberately exaggerated figures. Image models drift toward an average body, so every body
  * instruction says to keep extreme proportions at full scale.

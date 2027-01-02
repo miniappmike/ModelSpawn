@@ -37,7 +37,6 @@ export const injectMetaSchema = z.object({
   pose: z.string().max(700).optional(),
   frame: z.string().max(200).optional(),
   outfit: z.string().max(300).optional(),
-  clean: z.boolean().optional(),
   chg: z
     .object({ pose: z.boolean().optional(), outfit: z.boolean().optional(), hair: z.boolean().optional(), who: z.string().max(200).optional() })
     .optional(),
@@ -103,8 +102,8 @@ export const injectOptionsSchema = z.object({
   newOutfit: z.boolean().default(false),
   /** Also send her reference photos to the prompt writer (costs more). */
   withRefs: z.boolean().default(false),
-  /** The targets were cleaned of overlays: the prompt and the image job leave them out. */
-  clean: z.boolean().default(false),
+  /** Leave anything laid on top of the target (stickers, captions, app buttons) out of the prompt; off: describe it. */
+  ignoreOverlays: z.boolean().default(true),
   /** Swap into photo: write only the short brief (camera and pose) for the lean swap recipe, not a whole scene. */
   swap: z.boolean().default(false),
 });

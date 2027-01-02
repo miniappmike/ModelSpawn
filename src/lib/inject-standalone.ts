@@ -6,7 +6,6 @@ import { isOwnPath } from "@/lib/uploads";
 import { ensureSheetPack, selectCharacter } from "@/lib/sheet-pack";
 import { injectMetaSchema, type InjectMeta } from "@/lib/inject-meta";
 import { framePrompt, lockRefs, outfitLock, type Anchors } from "@/lib/ai/prompts/identity";
-import { OVERLAY_RULE } from "@/lib/ai/prompts/rules";
 import { leanSwap } from "@/lib/ai/prompts/swap";
 import { BRIEF_ONLY_MESSAGE, leanSwapOptions } from "@/lib/generation-job";
 import { attachText, linkAttachItems, standaloneRefs, tagItems, type AttachItem, type StandaloneRef } from "@/lib/standalone";
@@ -29,25 +28,23 @@ export function injectStandalone(
   anchors: Anchors | null,
   text: string,
   meta: InjectMeta,
-  target: { cleanedPath?: string } | null,
+  withTarget: boolean,
 ): StandalonePrompt {
   if (!refs.length) throw new UserFacingError("This character needs a reference sheet or photo first.");
   const R = { roles: refs.map((r) => r.role), kinds: refs.map((r) => r.kind), anchors };
   const refItems = refs.map((r) => ({ label: r.label, source: "ref" as const, path: r.path }));
   let copy: string;
   let items: Omit<AttachItem, "tag">[];
-  if (target) {
+  if (withTarget) {
     // The lean swap recipe: her references lead and the target photo is the last image, as Generate sends it.
     copy = leanSwap(R, leanSwapOptions(meta));
-    // A cleaned target is a copy only the app has, so it gets a link to save it.
-    const t = target.cleanedPath ? { label: "your target photo (cleaned copy)", path: target.cleanedPath } : { label: "your target photo" };
-    items = [...refItems, { ...t, source: "target" }];
+    items = [...refItems, { label: "your target photo", source: "target" }];
   } else {
     if (meta.brief) throw new UserFacingError(BRIEF_ONLY_MESSAGE);
     const sheets = refs.some((r) => r.kind !== "photo");
     copy = sheets
-      ? framePrompt("pro", text, R, meta.frame, { outfit: meta.outfit, clean: meta.clean })
-      : lockRefs(text, refs.length, false, outfitLock(refs.length > 1 ? "the reference images" : "@image1", meta.outfit, "", "prompt") + (meta.clean ? " " + OVERLAY_RULE : ""));
+      ? framePrompt("pro", text, R, meta.frame, { outfit: meta.outfit })
+      : lockRefs(text, refs.length, false, outfitLock(refs.length > 1 ? "the reference images" : "@image1", meta.outfit, "", "prompt"));
     items = refItems;
   }
   const attachItems = tagItems(items);
@@ -58,8 +55,6 @@ const inputSchema = z.object({
   characterId: z.string().uuid(),
   /** The photo the versions were written for; left out in Recreate (Edit this photo is off). */
   targetPath: z.string().max(400).nullish(),
-  /** True when targetPath is the app's cleaned copy. */
-  cleaned: z.boolean().optional(),
   versions: z.array(z.object({ text: z.string().max(20000), meta: injectMetaSchema })).min(1).max(MAX_VERSIONS),
 });
 
@@ -78,8 +73,7 @@ export async function runInjectStandalone(supabase: SupabaseClient, userId: stri
   // Her sheet's words (hair, body, "not ..." guards) go in, as Generate adds them; read once and saved.
   const anchors = c.face_sheet_path || c.body_sheet_path ? ((await ensureSheetPack(supabase, userId, c))?.anchors ?? null) : null;
   const refs = standaloneRefs(c);
-  const target = input.targetPath ? (input.cleaned ? { cleanedPath: input.targetPath } : {}) : null;
-  const out = input.versions.map((v) => injectStandalone(refs, anchors, v.text, v.meta, target));
+  const out = input.versions.map((v) => injectStandalone(refs, anchors, v.text, v.meta, !!input.targetPath));
   await linkAttachItems(supabase, out.flatMap((x) => x.attachItems));
   return out;
 }

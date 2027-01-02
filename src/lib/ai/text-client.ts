@@ -20,10 +20,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Jobs that write (prompts, variants, slides, outfits) skip the model's thinking step, which made a prompt that takes
- * seconds to write take a minute or more. Jobs that judge or read images (likeness, profile, sheet, overlays) keep a
+ * seconds to write take a minute or more. Jobs that judge or read images (likeness, profile, sheet) keep a
  * little thinking.
  */
-const SHORT_ANSWER: ReadonlySet<TextFeature> = new Set(["cleanup", "pin", "listing"]);
+const SHORT_ANSWER: ReadonlySet<TextFeature> = new Set(["pin", "listing"]);
 const WRITING: ReadonlySet<TextFeature> = new Set(["prompt", "variants", "carousel", "outfit", "condense", "test", "ugc"]);
 
 // `feature` says what the call is for, which is how spend is broken down. Returns the guarded client for a role plus the
@@ -69,7 +69,7 @@ async function pageTextModel(prefs: unknown): Promise<string | null> {
 
 /** One guarded client for a model and key; every call is written to the ledger as it finishes. */
 function makeClient(cfg: OwnRoleConfig, key: string, source: KeySource, userId: string, role: "vision" | "llm", feature: TextFeature) {
-  // Short analysis jobs (spotting overlays, the pin check) get a small output cap and no thinking: their answer is a few
+  // Short analysis jobs (the pin check, listing text) get a small output cap and no thinking: their answer is a few
   // lines of JSON, so a model that wanders off (or refuses at length) is cut off in seconds, not minutes.
   const short = SHORT_ANSWER.has(feature);
   const raw = getTextBackend(cfg.provider, cfg.model, cfg.baseUrl, WRITING.has(feature) || short ? "none" : "low", short ? 3000 : undefined);

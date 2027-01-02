@@ -99,9 +99,7 @@ interface Target {
   state?: "queued" | "busy" | "done" | "error";
   /** The character the versions were written for, so Generate uses the same one if the picker changes. */
   characterId?: string;
-  /** A copy cleaned of overlays (kept, so turning the option off goes back to the original). */
-  clean?: { path: string; removed: string[] };
-  /** The photo the versions were written for (the cleaned copy when cleaning was on). */
+  /** The photo the versions were written for. */
   writtenPath?: string;
   versions?: (Version | null)[];
   /** The prompt so far, while the model is writing it. */
@@ -118,24 +116,6 @@ function loadOptions(): Options {
     return { ...o, ...OUTFIT_CHOICES[outfitChoice(o)].set };
   } catch {
     return { ...INJECT_DEFAULTS };
-  }
-}
-
-/** Clean-up for one target over a plain request (not a server action, which would hold up the page's other actions), given up on after 100 seconds (or at Stop) so the original photo is used instead. */
-async function cleanViaRoute(path: string, stopped: AbortSignal): Promise<{ ok: true; path: string; removed: string[] } | { ok: false; redirectTo?: string; error?: string }> {
-  // Ends at Stop or after 100 seconds (by hand, since AbortSignal.any is missing on older iPhones).
-  const ends = new AbortController();
-  const timer = setTimeout(() => ends.abort(), 100_000);
-  const onStop = () => ends.abort();
-  stopped.addEventListener("abort", onStop);
-  try {
-    const res = await fetch("/api/inject/clean", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }), signal: ends.signal });
-    return await res.json();
-  } catch {
-    return { ok: false, error: "Clean-up took too long, so the original photo is used." };
-  } finally {
-    clearTimeout(timer);
-    stopped.removeEventListener("abort", onStop);
   }
 }
 
@@ -194,7 +174,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
   }, []);
   const [pasteError, setPasteError] = useState<string>();
   const stop = useRef(false);
-  // Dropped by Stop: the writes and clean-ups in flight end at once instead of running on to the end.
+  // Dropped by Stop: the writes in flight end at once instead of running on to the end.
   const abort = useRef<AbortController | null>(null);
   const rerunAfter = useRef(false);
   const lastRunFor = useRef<string | null>(null);
@@ -230,7 +210,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       targets.length
         ? targets.map((t) => {
             const done = t.state === "done" && !!t.versions;
-            return { id: t.id, path: t.path, ratio: t.ratio, clean: t.clean, ...(done ? { state: t.state, status: t.status, characterId: t.characterId, writtenPath: t.writtenPath, versions: t.versions } : {}) };
+            return { id: t.id, path: t.path, ratio: t.ratio, ...(done ? { state: t.state, status: t.status, characterId: t.characterId, writtenPath: t.writtenPath, versions: t.versions } : {}) };
           })
         : null,
     );
@@ -339,25 +319,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       update(t.id, { state: "busy", status: o.count > 1 ? `Writing ${o.count} versions in one call…` : "Reading the target image…" });
       const uploaded = await ensureUploaded(t);
       if (!uploaded) return;
-      let path = uploaded;
-      if (o.clean) {
-        // Cleaned once and reused on later runs; if cleaning fails the original is used.
-        let clean = t.clean;
-        if (!clean) {
-          update(t.id, { status: "Cleaning up overlays…" });
-          const c = await cleanViaRoute(uploaded, stopped.signal);
-          if (stopped.signal.aborted) return void update(t.id, { state: "error", status: "Stopped." });
-          if (c.ok) {
-            clean = { path: c.path, removed: c.removed };
-            update(t.id, { clean });
-          } else if (c.redirectTo) {
-            stop.current = true;
-            return void router.push(c.redirectTo);
-          }
-        }
-        if (clean) path = clean.path;
-        update(t.id, { status: o.count > 1 ? `Writing ${o.count} versions in one call…` : "Reading the target image…" });
-      }
+      const path = uploaded;
       // On a phone the answer can be lost while Safari is in the background; the server still saves the prompts to
       // History, so they are picked up from there when the page comes back.
       const since = new Date().toISOString();
@@ -415,7 +377,7 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       });
       if (n > 1) setSummary({ text: `Target ${i + 1} of ${n} done…`, good: true });
     };
-    // Two targets at a time: one is being cleaned or read while the other is written, so ten photos don't wait in a
+    // Two targets at a time: one is being read while the other is written, so ten photos don't wait in a
     // single line. The second starts a moment after the first, and the calls stay inside the rate limit.
     let next = 0;
     const worker = async (delay: number) => {
@@ -534,7 +496,6 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
       void writeInjectStandalone({
         characterId: t.characterId ?? characterId,
         targetPath: target,
-        cleaned: !!target && !!t.clean && target === t.clean.path,
         versions: written.map((i) => ({ text: t.versions![i]!.text, meta: t.versions![i]!.meta })),
       }).then((r) => {
         // Prompts placed back at their version numbers; an unwritten version has none.
@@ -738,11 +699,6 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={t.preview} alt="" className="thumb h-20 w-20 animate-pop-in object-cover ring-1 ring-white/10 transition-opacity hover:opacity-85" />
                 </button>
-                {o.clean && t.clean && t.clean.removed.length > 0 && (
-                  <span className="absolute bottom-1 left-1 rounded bg-emerald-950/90 px-1.5 py-0.5 text-[10px] text-emerald-300" title={`Removed: ${t.clean.removed.join(", ")}`}>
-                    Cleaned
-                  </span>
-                )}
                 {!running && (
                   <RemoveButton label="Remove image" onClick={() => setTargets((x) => x.filter((y) => y.id !== t.id))} small />
                 )}
@@ -871,8 +827,8 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
             <input type="checkbox" checked={o.hair} onChange={(e) => set("hair", e.target.checked)} /> Hairstyle variant
           </label>
           <label className="flex cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 transition-colors hover:border-neutral-500 has-[:checked]:border-brand-500/70 has-[:checked]:bg-brand-500/15">
-            <input type="checkbox" checked={o.clean} onChange={(e) => set("clean", e.target.checked)} /> Clean up overlays
-            <InfoTip label="About cleaning up overlays">Removes app buttons, watermarks, usernames, stickers and captions laid on top of a screenshot before the prompt is written: cropped off when they sit clear of the person, painted over otherwise. Your original is kept.</InfoTip>
+            <input type="checkbox" checked={o.ignoreOverlays} onChange={(e) => set("ignoreOverlays", e.target.checked)} /> Ignore overlays
+            <InfoTip label="About ignoring overlays">On: the prompt leaves out anything laid on top of the photo, like stickers, captions, usernames, watermarks and app buttons. Off: the prompt describes them as they look in the picture.</InfoTip>
           </label>
           <label className="flex cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 transition-colors hover:border-neutral-500 has-[:checked]:border-brand-500/70 has-[:checked]:bg-brand-500/15">
             <input type="checkbox" checked={xref} onChange={(e) => setXref(e.target.checked)} /> X references
@@ -1013,7 +969,6 @@ export function InjectWriter({ characters, outfits: initialOutfits = [], initial
                       <span role="status" className={`text-xs ${t.state === "error" ? "text-red-400" : "text-neutral-400"}`}>
                         {v ? t.status : t.state === "done" ? "This version was not written." : t.status}
                       </span>
-                      {o.clean && t.clean && t.clean.removed.length > 0 && <span className="text-xs text-emerald-300">Cleaned. Removed: {t.clean.removed.join(", ")}</span>}
                       {/* A prompt that wasn't written: write this target again, leaving the others alone. */}
                       {!v && !running && (t.state === "done" || t.state === "error") && (
                         <button

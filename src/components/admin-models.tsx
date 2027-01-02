@@ -53,7 +53,7 @@ export function ModelsForm({ config }: { config: Config }) {
           <Field
             id="model-main"
             label="Main text model"
-            tip="Does every text job: writing prompts (Inject, Director, Variants, Carousel, UGC), the profile builder, reading sheets, likeness checks, overlay cleanup and shortening prompts. It is sent photos, so it must read images."
+            tip="Does every text job: writing prompts (Inject, Director, Variants, Carousel, UGC), the profile builder, reading sheets, likeness checks and shortening prompts. It is sent photos, so it must read images."
           >
             <Input id="model-main" value={c.serverModel} onChange={(e) => setC((x) => ({ ...x, serverModel: e.target.value }))} className={inputCls} autoComplete="off" spellCheck={false} />
           </Field>

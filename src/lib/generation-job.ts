@@ -7,7 +7,7 @@ import { referencesFor } from "@/lib/character-images";
 import { currentPack, ensureSheetPack, selectCharacter, tattooedOf } from "@/lib/sheet-pack";
 import { getUserTextClient, withDeclineFallback } from "@/lib/ai/text-client";
 import { clampTags, fitCrops, condenseTask, framePrompt, sceneCondenseTask, sheetLines, lockRefs, modelFamily, outfitLock, type RefSet, type SheetPack } from "@/lib/ai/prompts/identity";
-import { fence, OVERLAY_RULE } from "@/lib/ai/prompts/rules";
+import { fence } from "@/lib/ai/prompts/rules";
 import { describeOnly } from "@/lib/ai/prompts/facts";
 import { marksLine, noTattoos } from "@/lib/ai/prompts/lean";
 import { directorEditPrompt } from "@/lib/ai/prompts/director-edit";
@@ -90,7 +90,6 @@ export const leanSwapOptions = (meta: InjectMeta): LeanSwapOptions => ({
   poseChanges: !!meta.chg?.pose,
   outfitChanges: !!meta.chg?.outfit,
   hairChanges: !!meta.chg?.hair,
-  clean: !!meta.clean,
 });
 
 export function injectJob(c: JobCharacter, pack: SheetPack | null, text: string, meta: InjectMeta, model: string, max: number): BuiltJob {
@@ -102,9 +101,9 @@ export function injectJob(c: JobCharacter, pack: SheetPack | null, text: string,
   if (meta.brief) throw new UserFacingError(BRIEF_ONLY_MESSAGE);
   const s = sheetRefs(c, pack, max, 3);
   if (!s.paths.length) throw new UserFacingError("This character needs a reference sheet or photo first.");
-  if (s.isSheet) return { prompt: framePrompt(modelFamily(model), text, s.R, meta.frame, { outfit: meta.outfit, clean: meta.clean, realism: meta.real !== false }), paths: s.paths, photoEdit: false };
+  if (s.isSheet) return { prompt: framePrompt(modelFamily(model), text, s.R, meta.frame, { outfit: meta.outfit, realism: meta.real !== false }), paths: s.paths, photoEdit: false };
   const n = s.paths.length;
-  const ol = outfitLock(n > 1 ? "the reference images" : "@image1", meta.outfit, "", "prompt") + (meta.clean ? " " + OVERLAY_RULE : "");
+  const ol = outfitLock(n > 1 ? "the reference images" : "@image1", meta.outfit, "", "prompt");
   return { prompt: lockRefs(text, n, false, ol), paths: s.paths, photoEdit: false };
 }
 
@@ -187,7 +186,7 @@ export function swapRefs(c: JobCharacter, pack: SheetPack | null, max: number): 
 export function swapJob(c: JobCharacter, pack: SheetPack | null, target: string, meta: InjectMeta, max: number): BuiltJob {
   const { paths, R } = swapRefs(c, pack, max - 1);
   if (!paths.length) throw new UserFacingError("This character needs a reference sheet or photo first.");
-  return { prompt: swapPrompt(R, { who: meta.who, extra: meta.extra, clean: meta.clean, plen: PROMPT_LIMIT }), paths: [target, ...paths], photoEdit: true };
+  return { prompt: swapPrompt(R, { who: meta.who, extra: meta.extra, plen: PROMPT_LIMIT }), paths: [target, ...paths], photoEdit: true };
 }
 
 /** A reference Edit mode can send: her sheets and her photos. */

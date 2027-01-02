@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { harness } from "@/lib/ai/prompts/harness";
 import { PROMPT_CHARS } from "@/lib/ai/prompts/inject";
-import { BODY_LOCK, MODS_RULE, OVERLAY_RULE, REALISM_FIX, SKIN_ART_SHORT, TEXT_RULE, TEXT_SHORT, fence, makeupRule, asksMakeup, skinNote } from "@/lib/ai/prompts/rules";
+import { BODY_LOCK, MODS_RULE, REALISM_FIX, SKIN_ART_SHORT, TEXT_RULE, TEXT_SHORT, fence, makeupRule, asksMakeup, skinNote } from "@/lib/ai/prompts/rules";
 import { identityBlock, priority, realKeep } from "@/lib/ai/prompts/lean";
 import {
   basePrompt,
@@ -251,11 +251,10 @@ describe("framing per model", () => {
     for (const once of ["exactly the woman in the references", "give only the person", "Build:", "Hair:"]) expect(p.split(once)).toHaveLength(2);
   });
 
-  it("is the same framing for every image model, and adds the overlay rule when asked", () => {
-    const p = framePrompt("nb", scene, R, "", { clean: true });
-    expect(p).toBe(framePrompt("pro", scene, R, "", { clean: true }));
-    expect(p).toBe(framePrompt("other", scene, R, "", { clean: true }));
-    expect(p).toContain(OVERLAY_RULE);
+  it("is the same framing for every image model", () => {
+    const p = framePrompt("nb", scene, R, "", {});
+    expect(p).toBe(framePrompt("pro", scene, R, "", {}));
+    expect(p).toBe(framePrompt("other", scene, R, "", {}));
     // Recreate lights her with the scene, never the sheets' studio light.
     expect(p).toContain(QUALITY_SHADING_MATCH);
   });

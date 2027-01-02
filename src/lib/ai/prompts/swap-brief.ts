@@ -11,13 +11,13 @@ export const BRIEF_LIMIT = 500;
 
 const short = (s: string, n: number) => fence(s).replace(/\s+/g, " ").trim().slice(0, n);
 
-export function buildSwapBriefPrompt(o: Pick<InjectOptions, "who" | "extra" | "pose">, n = 1): string {
+export function buildSwapBriefPrompt(o: Pick<InjectOptions, "who" | "extra" | "pose" | "ignoreOverlays">, n = 1): string {
   const who = short(o.who, 30);
   const tail = n > 1 ? `Write ${n} versions, each under a line ===VERSION k===.` : "Output only the description.";
   const body = [
-    `In under 90 words, concretely describe: the scene (place, light); the adult woman's${who ? ` (<<<${who}>>>)` : ""} full body (position, facing, head, each arm, hand and leg, all natural); the camera angle and lens look; and the photo's aesthetic.`,
+    `${o.ignoreOverlays ? "In under 90 words, concretely describe: the scene (place, light)" : "In under 90 words, describe: the scene (place, light, stickers, text, icons)"}; the adult woman's${who ? ` (<<<${who}>>>)` : ""} full body (position, facing, head, each arm, hand and leg, all natural); the camera angle and lens look; and the photo's aesthetic.`,
     o.pose && `Invent a new natural pose that fits${n > 1 ? ", different each time" : ""}, not hers.`,
-    "Say frame-left and frame-right. Be literal, never soften. Leave out her face, hair colour, skin and body shape.",
+    `Say frame-left and frame-right. Be literal, never soften. Leave out her face, hair colour, skin${o.ignoreOverlays ? ", body shape, stickers, captions, app icons." : " and body shape."}`,
   ]
     .filter(Boolean)
     .join(" ");

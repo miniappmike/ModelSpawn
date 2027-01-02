@@ -3,7 +3,7 @@
  * face and body into every image prompt. Ported word for word; only the plumbing differs (crops are stored files, not
  * data URLs). Pure functions, so the server and the tests share them.
  */
-import { ANATOMY_SHORT, hasQualityLine, fence, joinTags, OVERLAY_RULE, REALISM_FIX, skinNote, tagList, TEXT_SHORT, hasTextLine } from "./rules";
+import { ANATOMY_SHORT, hasQualityLine, fence, joinTags, REALISM_FIX, skinNote, tagList, TEXT_SHORT, hasTextLine } from "./rules";
 import { describeOnly, onlyWhatSheHas } from "./facts";
 import { bareLine, identityBlock, isSheetKind, marksScrub, paragraphs, personOnly, priority, realKeep, refRoles, sentences, tattooLine } from "./lean";
 
@@ -315,7 +315,8 @@ export function sceneText(text: string, n: number): string {
   t = t.replace(OPENER, "").replace(SHEET_OPENER, "");
   t = t.replace(/\bthe\s+uploaded\s+(?:character\s+)?(?:reference\s+)?sheet\b/gi, "@image1").replace(/\bthe\s+(?:character|reference)\s+sheet\b/gi, "@image1");
   t = t.replace(/@image(\d+)\b/gi, (_m, d) => (+d >= 1 && +d <= n ? "@image" + d : "@image1"));
-  return t.replace(/@(?!image\d)[A-Za-z][\w-]*\b/g, "@image1");
+  // A username quoted from the photo ("@her.name") stays as written.
+  return t.replace(/"[^"\n]*"|“[^”\n]*”|@(?!image\d)[A-Za-z][\w-]*\b/g, (m) => (m[0] === "@" ? "@image1" : m));
 }
 
 /** OUTFIT LOCK: the references are for identity only, never for clothing. */
@@ -344,7 +345,7 @@ const wearLine = (outfit: string | undefined) => {
 
 /**
  * Identity lock when there is no sheet pack: the whole sheet, or up to 3 reference photos, are the only images sent.
- * `ol` is extra wording for the end (the outfit lock, the overlay rule).
+ * `ol` is extra wording for the end (the outfit lock).
  */
 export function lockRefs(text: string, n: number, isSheet: boolean, ol: string): string {
   n = Math.max(1, Math.min(n || 1, 3));
@@ -391,7 +392,7 @@ export function framePrompt(
   text: string,
   R: RefSet,
   frame: string | undefined,
-  ox: { outfit?: string; clean?: boolean; realism?: boolean } = {},
+  ox: { outfit?: string; realism?: boolean } = {},
 ): string {
   // One framing for every image model: the lean order (image roles, her fixed block, priority, scene, guards).
   const n = R.roles.length;
@@ -405,7 +406,6 @@ export function framePrompt(
     wearLine(ox.outfit),
     personOnly(tags, sheet, R.anchors?.sheetOutfit),
     ANATOMY_SHORT,
-    ox.clean && OVERLAY_RULE,
     // Realism off (Director): the scene's own look stands, with no photo-quality lines added.
     ox.realism === false ? "The look, light and style are as described above." : sentences(QUALITY_SHADING_MATCH, !hasQualityLine(t) && REALISM_FIX.quality),
     !hasTextLine(t) && TEXT_SHORT,
@@ -420,14 +420,14 @@ export interface Changes {
   hair?: boolean;
   who?: string;
   outfitText?: string;
-  clean?: boolean;
+ 
 }
 
 /**
  * A swap into a photo: @image1 is the photo, @image2 onwards are her references. Direct swap and Inject's "Swap into
  * photo" both use it; `change` is what an Inject version alters, and `keep` lists what stays.
  */
-export function swapCore(R: RefSet, o: { who?: string; frame?: string; keep: string[]; change?: string; outfitChanges?: boolean; outfitText?: string; clean?: boolean; poseChanges?: boolean }): string {
+export function swapCore(R: RefSet, o: { who?: string; frame?: string; keep: string[]; change?: string; outfitChanges?: boolean; outfitText?: string; poseChanges?: boolean }): string {
   const tags = R.roles.map((_, i) => "@image" + (i + 2));
   const block = identityBlock(R.anchors, o.frame);
   const sheet = R.kinds.some(isSheetKind);
@@ -446,7 +446,7 @@ export function swapCore(R: RefSet, o: { who?: string; frame?: string; keep: str
     block,
     sentences(priority("the photo"), "Her whole body is hers, with her own skin and marks.", tattooLine(R.anchors)),
     sentences(ch && ch.replace(/\.?$/, "."), o.poseChanges && "The framing fits the new pose.", wear, personOnly(tags, sheet, R.anchors?.sheetOutfit)),
-    sentences(realKeep("@image1"), "It is a real photograph, with short, clean lettering.", o.clean && OVERLAY_RULE),
+    sentences(realKeep("@image1"), "It is a real photograph, with short, clean lettering."),
   );
 }
 
@@ -455,7 +455,7 @@ export function basePrompt(R: RefSet, edit: string | undefined, frame: string | 
   const keep = ["expression and gaze", "makeup", !chg.pose && "pose and hand placement", !chg.outfit && "outfit and accessories", !chg.hair && "hairstyle", "props", "background", "light and shadows", "framing", "camera look"].filter(
     (x): x is string => !!x,
   );
-  return swapCore(R, { who: chg.who, frame, keep, change: edit, outfitChanges: chg.outfit, outfitText: chg.outfitText, clean: chg.clean, poseChanges: chg.pose });
+  return swapCore(R, { who: chg.who, frame, keep, change: edit, outfitChanges: chg.outfit, outfitText: chg.outfitText, poseChanges: chg.pose });
 }
 
 /** Points every @imageN in a prompt at an image that is actually sent (out-of-range tags become @image1). */

@@ -32,7 +32,6 @@ export function AttachStrip({ items, photo, extras = [] }: { items: AttachTile[]
       <ol className="mt-3 flex flex-wrap items-start gap-x-2 gap-y-3 max-sm:-mx-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:pb-1 max-sm:pt-2 max-sm:[contain:inline-size] max-sm:[scrollbar-width:none]" aria-label="Images to attach, in order">
         {items.map((x, i) => {
           const t = tone(x.tag);
-          // The target comes from its link when it was cleaned (a copy only the app has), else from the page.
           const src = x.source === "photo" ? photo : x.source === "extra" ? extras[x.index ?? 0] : x.source === "target" ? (x.url ?? photo) : x.url;
           return (
             <li key={x.tag} className="flex shrink-0 items-start gap-2 max-sm:gap-1">
