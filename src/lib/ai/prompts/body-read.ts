@@ -20,6 +20,15 @@ const WORDS = {
   thighs: { slim: "slim thighs", medium: "softly curved thighs", thick: "thick thighs", very_thick: "very thick thighs" },
 } as const;
 
+/**
+ * Size words alone still came out smaller for the largest busts (owner's second real sheet, Jan 2: read as "huge", drawn
+ * narrower and much shorter than the photo), so these also say where it sits against the rest of her.
+ */
+const BUST_PLACE: Partial<Record<string, string>> = {
+  very_large: "is wider than her ribcage and stands well forward in side view",
+  huge: "is much wider than her ribcage, reaches low on her torso and stands far forward in side view",
+};
+
 type Part = keyof typeof WORDS;
 export type BodyRead = { [P in Part]?: keyof (typeof WORDS)[P] };
 const PARTS = Object.keys(WORDS) as Part[];
@@ -60,5 +69,6 @@ export function bodyReadSentence(read: BodyRead, tune: BodyTune, tags: string, b
   ].filter((x): x is string => !!x);
   if (!parts.length) return null;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-  return `In every view she has ${list}, as in ${tags}.`;
+  const place = tune.bust || !read.bust ? undefined : BUST_PLACE[read.bust];
+  return `In every view she has ${list}, as in ${tags}.${place ? ` Her bust ${place}, as in ${tags}.` : ""}`;
 }
