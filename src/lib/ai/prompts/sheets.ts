@@ -3,9 +3,6 @@ import { fence } from "./rules";
 
 export interface SheetOptions {
   direction?: string;
-  /** "covered" (also the old "default") and "bikini" are the two standard looks; "photo" and "custom" are the extras. */
-  outfit?: "covered" | "bikini" | "default" | "photo" | "custom";
-  outfitText?: string;
   /** Several body photos of different women, combined into one body (otherwise they are one body from several angles). */
   blend?: boolean;
   /** False asks for plain skin, without the word "tattoo" (owner's rule: naming tattoos adds some). Otherwise the references speak for themselves. */
@@ -19,9 +16,8 @@ export interface SheetOptions {
 export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: SheetOptions = {}): { face: string; body: string } {
   const n = typeof bodies === 'number' ? Math.max(1, Math.min(3, Math.floor(bodies))) : bodies ? 2 : 1;
   const blend = n > 1 && !!o.blend;
-  const COVERED = 'a plain white crop tube top and very short plain white shorts, with bare feet';
-  const BIKINI = 'a plain black bikini, a fitted triangle top and a matching bikini bottom, with bare feet';
-  const outfit = o.outfit === 'photo' ? 'the exact outfit she wears in @image2' : o.outfit === 'custom' && o.outfitText?.trim() ? fence(o.outfitText.trim()) : o.outfit === 'bikini' ? BIKINI : COVERED;
+  // No fit or size words (fitted, tight, hip-width) in the bikini or pose: they can pull her body smaller than the body photos.
+  const BIKINI = 'a plain black bikini with a triangle top, and bare feet';
   const bodyTags = ['@image2', '@image3', '@image4'].slice(0, n);
   const bodyRole = blend ? "Blend these bodies into one" : "This is the body";
   const note = fence(o.direction).trim();
@@ -31,8 +27,8 @@ export function sheetPrompts(_hasSheet: boolean, bodies: boolean | number, o: Sh
     body: [
       `This is the face @image1. ${bodyRole} ${bodyTags.join(" ")}.`,
       o.tattoos === false ? "Her skin is plain and natural in every view." : "",
-      "Create a body reference sheet. Four uncropped full-body views side by side in one row, separated by thin white vertical gutters, on one plain seamless mid-grey studio background, borderless with no boxes, frames or outlines, and nothing cut off at the edges. All four at exactly the same scale and standing on the same floor line, head to feet fully visible with a little space above and below: front view, three-quarter view turned to her left, left side profile, and back view. Pose in all four: standing straight and relaxed, arms slightly away from the body, feet hip-width apart, neutral friendly expression. No text, earrings or necklaces.",
-      `Outfit in all four views: ${outfit}.`,
+      "Create a body reference sheet. Four uncropped full-body views side by side in one row, separated by thin white vertical gutters, on one plain seamless mid-grey studio background, borderless with no boxes, frames or outlines, and nothing cut off at the edges. All four at exactly the same scale and standing on the same floor line, head to feet fully visible with a little space above and below: front view, three-quarter view turned to her left, left side profile, and back view. Pose in all four: standing straight and relaxed, arms slightly away from the body, feet slightly apart, neutral friendly expression. No text, earrings or necklaces.",
+      `Outfit in all four views: ${BIKINI}.`,
     ].filter(Boolean).join(" ") + direction,
   };
 }

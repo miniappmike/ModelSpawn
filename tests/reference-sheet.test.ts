@@ -44,15 +44,15 @@ describe("reference sheet prompts (A13b)", () => {
     expect(sheetPrompts(true, 2, sheet)).toEqual(sheetPrompts(true, 2, { tattoos: false }));
   });
 
-  it("outfit choices", () => {
-    expect(sheetPrompts(true, false, { outfit: "photo" }).body).toContain("Outfit in all four views: the exact outfit she wears in @image2.");
-    expect(sheetPrompts(true, false, { outfit: "custom", outfitText: "a red <<<dress" }).body).toContain("Outfit in all four views: a red dress.");
-    expect(sheetPrompts(true, false, { outfit: "custom", outfitText: " " }).body).toContain("plain white crop tube top");
-    const covered = "Outfit in all four views: a plain white crop tube top and very short plain white shorts, with bare feet.";
-    expect(sheetPrompts(true, false).body).toContain(covered);
-    expect(sheetPrompts(true, false, { outfit: "covered" }).body).toContain(covered);
-    expect(sheetPrompts(true, false, { outfit: "default" }).body).toContain(covered); // older saved runs
-    expect(sheetPrompts(true, false, { outfit: "bikini" }).body).toContain("Outfit in all four views: a plain black bikini, a fitted triangle top and a matching bikini bottom, with bare feet.");
+  it("is always the black bikini, even for requests with the retired outfit choice", () => {
+    const old = { kind: "body", outfit: "covered", outfitText: "a red dress", tattoos: false };
+    expect(injectMetaSchema.parse({ sheet: old }).sheet).toEqual({ kind: "body", tattoos: false });
+    expect(sheetPrompts(true, 2).body).toContain("Outfit in all four views: a plain black bikini with a triangle top, and bare feet.");
+    expect(sheetPrompts(true, 2, old).body).toBe(sheetPrompts(true, 2, { tattoos: false }).body);
+  });
+
+  it("the bikini sheet has no fit or size words that could shrink her body", () => {
+    for (const n of [1, 2, 3]) expect(sheetPrompts(true, n, { tattoos: false }).body).not.toMatch(/fitted|tight|hip-width|slim|small|petite|toned|athletic|average/i);
   });
 
   it("blends multiple photos only when requested", () => {
@@ -62,7 +62,7 @@ describe("reference sheet prompts (A13b)", () => {
   });
 
   it("makes each sheet in a shape the image model accepts", () => {
-    expect(SHEET_ASPECT_RATIO).toEqual({ face: "3:2", body: "1:1" });
+    expect(SHEET_ASPECT_RATIO).toEqual({ face: "3:2", body: "16:9" });
     for (const shape of Object.values(SHEET_ASPECT_RATIO)) expect(IMAGE_ASPECT_RATIOS).toContain(shape);
   });
 });
