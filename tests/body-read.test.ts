@@ -26,6 +26,16 @@ describe("her build in words", () => {
     expect(sheetPrompts(true, 1, { read: null }).body).toBe(sheetPrompts(true, 1).body);
   });
 
+  it("says where the largest busts sit against the rest of her", () => {
+    const body = (bust: BodyRead["bust"], tune = {}) => sheetPrompts(true, 1, { read: { bust, hips: "wide" }, tune }).body;
+    expect(body("huge")).toContain(
+      "In every view she has an extremely large, full, round bust and wide hips, as in @image2. Her bust is much wider than her ribcage, reaches low on her torso and stands far forward in side view, as in @image2.",
+    );
+    expect(body("very_large")).toContain("Her bust is wider than her ribcage and stands well forward in side view, as in @image2.");
+    for (const b of ["small", "medium", "large"] as const) expect(body(b)).not.toContain("ribcage");
+    expect(body("huge", { bust: -1 })).not.toContain("ribcage");
+  });
+
   it("leaves a part moved on a slider to the slider", () => {
     const body = sheetPrompts(true, 1, { read: { ...full, glutes: "large" }, tune: { bust: 1, waist: -1, shape: "heart" } }).body;
     expect(body).toContain("In every view she has visible abs, very wide hips and thick thighs, as in @image2. Her bust is slightly fuller than in @image2.");
